@@ -7,35 +7,55 @@ const {
   updateAdminPhone,
   sendOTPForAdminPhoneVerification,
   verifyAdminPhoneOTP,
-  deactivateAdminAccount,
+  getAdminRequests,
+  approveAdminRequest,
+  rejectAdminRequest,
+  getContactMessages,
+  deleteContactMessage,
+  requestSelfDeactivation,
+  cancelSelfDeactivationRequest,
+  superAdminDeactivateAdmin,
+  superAdminReactivateAdmin,
+  approveDeactivationRequest,
+  rejectDeactivationRequest,
+  getDeletionRequests,
 } = require("../controllers/adminController");
+
+const checkAdminAuth = require("../middleware/adminAuth");
+const { checkSuperAdmin } = require("../middleware/adminAuth");
 
 //router object
 const router = express.Router();
 
-//routes
-// POST: Request Admin Access
+// Public admin routes
 router.post("/request-access", requestAdminAccess);
-
-// POST: Admin Login
 router.post("/login", adminLogin);
 
-// POST: Get Dashboard Data
+// Protected admin routes (require valid admin JWT)
+router.use(checkAdminAuth);
+
 router.post("/dashboard", getDashboardData);
-
-// POST: Get Admin Profile
 router.post("/profile", getAdminProfile);
-
-// PUT: Update Admin Phone Number (Legacy - without OTP)
 router.put("/update-phone", updateAdminPhone);
-
-// POST: Send OTP for Admin Phone Verification
 router.post("/send-phone-otp", sendOTPForAdminPhoneVerification);
-
-// POST: Verify Admin Phone OTP and Update Profile
 router.post("/verify-phone-otp", verifyAdminPhoneOTP);
 
-// PUT: Deactivate Admin Account
-router.put("/deactivate", deactivateAdminAccount);
+// Admin self-deactivation request (routed to Super Admin for approval)
+router.post("/deactivation-request", requestSelfDeactivation);
+router.delete("/deactivation-request", cancelSelfDeactivationRequest);
+
+// Read-only views accessible to all active admins
+router.get("/requests", getAdminRequests);
+router.get("/contact-messages", getContactMessages);
+router.delete("/contact-messages/:messageId", deleteContactMessage);
+
+// SUPER ADMIN ONLY lifecycle controls & user deletion requests visibility
+router.get("/deletion-requests", checkSuperAdmin, getDeletionRequests);
+router.post("/requests/:adminId/approve", checkSuperAdmin, approveAdminRequest);
+router.delete("/requests/:adminId/reject", checkSuperAdmin, rejectAdminRequest);
+router.put("/admins/:adminId/deactivate", checkSuperAdmin, superAdminDeactivateAdmin);
+router.put("/admins/:adminId/reactivate", checkSuperAdmin, superAdminReactivateAdmin);
+router.post("/deactivation-requests/:adminId/approve", checkSuperAdmin, approveDeactivationRequest);
+router.post("/deactivation-requests/:adminId/reject", checkSuperAdmin, rejectDeactivationRequest);
 
 module.exports = router;

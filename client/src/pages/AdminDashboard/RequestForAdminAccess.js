@@ -1,13 +1,21 @@
 import React, { useState } from "react";
 import { Form, Input, Button, message, Alert } from "antd";
-import { UserOutlined, MailOutlined, PhoneOutlined, SendOutlined } from "@ant-design/icons";
+import {
+  UserOutlined,
+  MailOutlined,
+  SendOutlined,
+  SafetyCertificateOutlined,
+  TeamOutlined,
+} from "@ant-design/icons";
 import { useNavigate, Link } from "react-router-dom";
+import axios from "axios";
 import Header1 from "../../components/Layout/Header1";
 import Footer from "../../components/Layout/Footer";
-import axios from "axios";
+import PhoneNumberInput, { parsePhoneValue } from "../../components/common/PhoneNumberInput";
 import { BASE_URL } from "../../utils/baseURL";
 import { getResponseError } from "../../utils/getResponseError";
-import "./RequestForAdminAccess.css";
+import logo from "../../Images/logo.png";
+import "../../styles/AuthPages.css";
 
 const RequestForAdminAccess = () => {
   const [loading, setLoading] = useState(false);
@@ -18,178 +26,176 @@ const RequestForAdminAccess = () => {
 
   const submitHandler = async (values) => {
     try {
-      // Validate email format
-      if (!values.email.includes("@") || !values.email.includes(".")) {
-        setRequestError("Please enter a valid email address. Include '@' and '.'");
-        return;
+      const parsedPhone = parsePhoneValue(values.phone, "+91");
+      if (parsedPhone.number) {
+        if (parsedPhone.countryCode === "+91" && !/^[6-9]\d{9}$/.test(parsedPhone.number)) {
+          setRequestError("Please enter a valid 10-digit Indian mobile number.");
+          return;
+        }
+        if (parsedPhone.countryCode !== "+91" && !/^\d{6,15}$/.test(parsedPhone.number)) {
+          setRequestError("Please enter a valid phone number (6–15 digits).");
+          return;
+        }
       }
 
       setLoading(true);
       setRequestError(null);
       setResponseMessage(null);
 
-      const { data } = await axios.post(
-        `${BASE_URL}/api/v1/admin/request-access`,
-        values
-      );
+      const { data } = await axios.post(`${BASE_URL}/api/v1/admin/request-access`, {
+        name: values.name.trim(),
+        email: values.email.trim(),
+        phone: parsedPhone.fullNumber || "Not Provided",
+        phoneCountryCode: parsedPhone.countryCode || "+91",
+      });
 
       setLoading(false);
-      
+
       if (data.status === "success") {
         setResponseMessage(data.message);
         message.success("Request submitted successfully!");
         form.resetFields();
-
-        // Navigate to admin login after 3 seconds
         setTimeout(() => {
           navigate("/admin/login");
         }, 3000);
       } else {
-        setRequestError(data.message || "Something went wrong. Please try again.");
-        message.error(data.message || "Request failed. Please try again.");
+        setRequestError(data.message || "Something went wrong.");
       }
     } catch (error) {
       setLoading(false);
-      setRequestError(getResponseError(error));
-      message.error("Something went wrong. Please try again.");
+      const errMsg = getResponseError(error);
+      setRequestError(errMsg);
+      message.error(errMsg || "Request failed.");
     }
   };
 
   return (
-    <>
+    <div className="modern-auth-page">
       <Header1 />
-      <div className="auth-page-wrapper">
-        <div className="admin-request-content">
-          <div className="admin-request-page">
-            <div className="admin-request-form">
-              <h2 className="admin-request-header">Request Admin Access</h2>
-              <p className="admin-request-description">
-                Please fill out the form below to request admin access. Our team will 
-                review your request and send you a security admin key via email if approved.
-              </p>
-
-              {requestError && (
-                <Alert
-                  message="Error"
-                  description={requestError}
-                  type="error"
-                  showIcon
-                  closable
-                  onClose={() => setRequestError(null)}
-                  className="admin-request-alert"
-                />
-              )}
-
-              {responseMessage && (
-                <Alert
-                  message="Request Submitted"
-                  description={responseMessage}
-                  type="success"
-                  showIcon
-                  closable
-                  onClose={() => setResponseMessage(null)}
-                  className="admin-request-alert"
-                />
-              )}
-
-              <Form
-                form={form}
-                layout="vertical"
-                onFinish={submitHandler}
-                autoComplete="off"
-                className="admin-request-form-fields"
-              >
-                <Form.Item
-                  label="Full Name"
-                  name="name"
-                  rules={[
-                    {
-                      required: true,
-                      message: "Please enter your full name!",
-                    },
-                    {
-                      min: 3,
-                      message: "Name must be at least 3 characters!",
-                    },
-                  ]}
-                >
-                  <Input
-                    prefix={<UserOutlined />}
-                    placeholder="Enter your full name"
-                    size="large"
-                    className="admin-request-input"
-                  />
-                </Form.Item>
-
-                <Form.Item
-                  label="Email"
-                  name="email"
-                  rules={[
-                    {
-                      required: true,
-                      message: "Please enter your email!",
-                    },
-                    {
-                      type: "email",
-                      message: "Please enter a valid email address!",
-                    },
-                  ]}
-                >
-                  <Input
-                    prefix={<MailOutlined />}
-                    placeholder="Enter your email address"
-                    size="large"
-                    className="admin-request-input"
-                  />
-                </Form.Item>
-
-                <Form.Item
-                  label="Phone Number (Optional)"
-                  name="phone"
-                  rules={[
-                    {
-                      pattern: /^[+]?[(]?[0-9]{1,4}[)]?[-\s.]?[(]?[0-9]{1,4}[)]?[-\s.]?[0-9]{1,9}$/,
-                      message: "Please enter a valid phone number!",
-                    },
-                  ]}
-                >
-                  <Input
-                    prefix={<PhoneOutlined />}
-                    placeholder="Enter your phone number (optional)"
-                    size="large"
-                    className="admin-request-input"
-                  />
-                </Form.Item>
-
-                <Form.Item>
-                  <Button
-                    type="primary"
-                    htmlType="submit"
-                    size="large"
-                    loading={loading}
-                    icon={<SendOutlined />}
-                    className="admin-request-submit-btn"
-                    block
-                  >
-                    {loading ? "Submitting Request..." : "Submit Request"}
-                  </Button>
-                </Form.Item>
-              </Form>
-
-              <div className="admin-request-footer-links">
-                <p>
-                  Already have an admin key?{" "}
-                  <Link to="/admin/login" className="admin-request-link">
-                    Login here
-                  </Link>
-                </p>
+      <main className="modern-auth-main">
+        <div className="modern-auth-card">
+          <aside className="auth-brand-panel">
+            <div className="auth-brand-top">
+              <img src={logo} alt="ExpensePro logo" className="auth-brand-logo" />
+              <div>
+                <div className="auth-brand-title">ExpensePro Admin</div>
+                <div className="auth-brand-sub">Access Request</div>
               </div>
             </div>
-          </div>
+            <div className="auth-brand-copy">
+              <h2>Request administrator privileges.</h2>
+              <p>
+                Submit your details for review. Approved administrators receive a
+                16-character security key directly via email.
+              </p>
+            </div>
+            <div className="auth-feature-list">
+              <div className="auth-feature-item">
+                <span className="auth-feature-icon"><SafetyCertificateOutlined /></span>
+                <span>Super Admin-verified approval workflow</span>
+              </div>
+              <div className="auth-feature-item">
+                <span className="auth-feature-icon"><TeamOutlined /></span>
+                <span>View active users &amp; platform insights</span>
+              </div>
+            </div>
+          </aside>
+
+          <section className="auth-form-panel">
+            <div className="auth-form-header">
+              <h1>Request Admin Access</h1>
+              <p>Provide your contact details for administrator review.</p>
+            </div>
+
+            {requestError && (
+              <Alert
+                message={requestError}
+                type="error"
+                showIcon
+                closable
+                onClose={() => setRequestError(null)}
+                style={{ marginBottom: 14, borderRadius: 10 }}
+              />
+            )}
+
+            {responseMessage && (
+              <Alert
+                message={responseMessage}
+                type="success"
+                showIcon
+                style={{ marginBottom: 14, borderRadius: 10 }}
+              />
+            )}
+
+            <Form
+              form={form}
+              layout="vertical"
+              onFinish={submitHandler}
+              autoComplete="off"
+              requiredMark="optional"
+            >
+              <Form.Item
+                label="Full Name"
+                name="name"
+                rules={[
+                  { required: true, message: "Please enter your full name!" },
+                  { min: 3, message: "Name must be at least 3 characters!" },
+                ]}
+              >
+                <Input
+                  prefix={<UserOutlined />}
+                  placeholder="Enter your full name"
+                  size="large"
+                  className="auth-input-modern"
+                />
+              </Form.Item>
+
+              <Form.Item
+                label="Email Address"
+                name="email"
+                rules={[
+                  { required: true, message: "Please enter your email!" },
+                  { type: "email", message: "Please enter a valid email address!" },
+                ]}
+              >
+                <Input
+                  prefix={<MailOutlined />}
+                  placeholder="admin@example.com"
+                  size="large"
+                  className="auth-input-modern"
+                />
+              </Form.Item>
+
+              <Form.Item label="Phone Number" name="phone">
+                <PhoneNumberInput
+                  placeholder="10-digit mobile number"
+                  defaultCountryCode="+91"
+                  size="large"
+                />
+              </Form.Item>
+
+              <Button
+                type="primary"
+                htmlType="submit"
+                loading={loading}
+                icon={<SendOutlined />}
+                className="auth-submit-btn"
+              >
+                {loading ? "Submitting..." : "Submit Request"}
+              </Button>
+            </Form>
+
+            <p className="auth-switch-text">
+              Already have an admin key?{" "}
+              <Link to="/admin/login" className="auth-link">
+                Admin Sign In
+              </Link>
+            </p>
+          </section>
         </div>
-      </div>
+      </main>
       <Footer />
-    </>
+    </div>
   );
 };
 

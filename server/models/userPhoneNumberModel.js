@@ -6,6 +6,10 @@ const userPhoneNumberSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+    countryCode: {
+      type: String,
+      default: "+91",
+    },
     otp: {
       type: String,
       required: true,

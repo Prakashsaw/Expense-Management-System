@@ -2,9 +2,17 @@
 .auth-page-wrapper {
   min-height: 100vh;
   width: 100%;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background:
+    radial-gradient(ellipse 70% 40% at 50% 0%, rgba(37, 99, 235, 0.08) 0%, transparent 70%),
+    var(--bg-secondary);
   position: relative;
   overflow: hidden;
+}
+
+.dark-mode .auth-page-wrapper {
+  background:
+    radial-gradient(ellipse 70% 40% at 50% 0%, rgba(59, 130, 246, 0.12) 0%, transparent 70%),
+    var(--bg-secondary);
 }
 
 .legal-content {
@@ -51,14 +59,19 @@
 }
 
 .legal-document {
-  background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(20px);
+  background: var(--bg-primary);
   padding: var(--spacing-2xl);
   border-radius: var(--radius-xl);
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: var(--shadow-lg);
+  border: 1px solid var(--border-subtle);
   animation: fadeIn 0.6s ease-out;
   line-height: 1.8;
+}
+
+.dark-mode .legal-document {
+  background: var(--bg-primary);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-xl);
 }
 
 .legal-title {

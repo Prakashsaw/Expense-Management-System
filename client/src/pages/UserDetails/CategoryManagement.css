@@ -1,0 +1,308 @@
+.category-management-container {
+  min-height: auto;
+  padding: 0;
+  width: 100%;
+  box-sizing: border-box;
+  overflow-x: hidden;
+  background: transparent;
+}
+
+.dark-mode .category-management-container {
+  background: transparent;
+}
+
+.category-management-card {
+  max-width: 1400px;
+  margin: 0 auto;
+  border-radius: 16px;
+  box-shadow: var(--shadow-sm);
+  background: var(--bg-primary);
+  border: 1px solid var(--gray-200);
+}
+
+.dark-mode .category-management-card {
+  background: var(--bg-primary);
+  border: 1px solid var(--gray-200);
+}
+
+.category-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+  margin-bottom: 2rem;
+  padding-bottom: 1.5rem;
+  border-bottom: 2px solid rgba(37, 99, 235, 0.1);
+}
+
+.dark-mode .category-header {
+  border-bottom-color: rgba(37, 99, 235, 0.3);
+}
+
+.category-title {
+  font-size: 2rem;
+  font-weight: 700;
+  margin: 0;
+  background: linear-gradient(135deg, #2563eb 0%, #1e3a8a 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.dark-mode .category-title {
+  background: linear-gradient(135deg, #60a5fa 0%, #93c5fd 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.category-subtitle {
+  color: #64748b;
+  margin: 0.5rem 0 0 0;
+  font-size: 1rem;
+}
+
+.dark-mode .category-subtitle {
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.add-category-btn {
+  background: linear-gradient(135deg, #2563eb 0%, #1e3a8a 100%);
+  border: none;
+  height: 48px;
+  padding: 0 24px;
+  font-weight: 600;
+  box-shadow: 0 4px 15px rgba(37, 99, 235, 0.4);
+  transition: all 0.3s ease;
+}
+
+.add-category-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(37, 99, 235, 0.6);
+}
+
+.loading-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 4rem;
+}
+
+.categories-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 1.5rem;
+  margin-top: 2rem;
+}
+
+.category-card {
+  border-radius: 12px;
+  transition: all 0.3s ease;
+  background: #ffffff;
+}
+
+.dark-mode .category-card {
+  background: rgba(51, 65, 85, 0.5);
+  border-color: rgba(37, 99, 235, 0.3);
+}
+
+.category-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 8px 25px rgba(37, 99, 235, 0.2);
+}
+
+.dark-mode .category-card:hover {
+  box-shadow: 0 8px 25px rgba(37, 99, 235, 0.4);
+}
+
+.category-card-content {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.category-icon-wrapper {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 12px;
+  background: rgba(37, 99, 235, 0.1);
+  margin: 0 auto;
+}
+
+.dark-mode .category-icon-wrapper {
+  background: rgba(37, 99, 235, 0.2);
+}
+
+.category-info {
+  text-align: center;
+}
+
+.category-name {
+  font-size: 1.25rem;
+  font-weight: 600;
+  margin: 0 0 0.5rem 0;
+  color: #1f2937;
+}
+
+.dark-mode .category-name {
+  color: #ffffff;
+}
+
+.category-meta {
+  display: flex;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.category-actions {
+  display: flex;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(37, 99, 235, 0.1);
+}
+
+.dark-mode .category-actions {
+  border-top-color: rgba(37, 99, 235, 0.3);
+}
+
+.edit-btn,
+.delete-btn {
+  transition: all 0.3s ease;
+}
+
+.edit-btn:hover {
+  color: #2563eb;
+  background: rgba(37, 99, 235, 0.1);
+}
+
+.delete-btn:hover {
+  background: rgba(239, 68, 68, 0.1);
+}
+
+/* Modal Styles */
+.category-modal .ant-modal-content {
+  border-radius: 12px;
+}
+
+.dark-mode .category-modal .ant-modal-content {
+  background: rgba(30, 41, 59, 0.98);
+  border: 1px solid rgba(37, 99, 235, 0.3);
+}
+
+.category-modal .ant-modal-header {
+  border-bottom: 1px solid rgba(37, 99, 235, 0.1);
+  border-radius: 12px 12px 0 0;
+}
+
+.dark-mode .category-modal .ant-modal-header {
+  background: rgba(30, 41, 59, 0.98);
+  border-bottom-color: rgba(37, 99, 235, 0.3);
+}
+
+.category-modal .ant-modal-title {
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: #1f2937;
+}
+
+.dark-mode .category-modal .ant-modal-title {
+  color: #ffffff;
+}
+
+.category-modal .ant-form-item-label > label {
+  font-weight: 500;
+  color: #374151;
+}
+
+.dark-mode .category-modal .ant-form-item-label > label {
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.category-modal .ant-input,
+.category-modal .ant-select-selector {
+  border-radius: 8px;
+  border: 2px solid rgba(37, 99, 235, 0.2);
+  transition: all 0.3s ease;
+}
+
+.dark-mode .category-modal .ant-input,
+.dark-mode .category-modal .ant-select-selector {
+  background: rgba(51, 65, 85, 0.9);
+  border-color: rgba(37, 99, 235, 0.3);
+  color: #ffffff;
+}
+
+.category-modal .ant-input:focus,
+.category-modal .ant-select-focused .ant-select-selector {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+}
+
+.dark-mode .category-modal .ant-input:focus,
+.dark-mode .category-modal .ant-select-focused .ant-select-selector {
+  border-color: #60a5fa;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2);
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .category-management-container {
+    padding: 1.25rem 1rem 1.5rem;
+  }
+
+  .category-header {
+    flex-direction: column;
+    gap: 1rem;
+    align-items: flex-start;
+  }
+
+  .categories-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .add-category-btn {
+    width: 100%;
+    text-align: center;
+  }
+
+  .category-title {
+    font-size: 1.7rem;
+  }
+
+  .category-subtitle {
+    font-size: 0.95rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .category-management-container {
+    padding: 1rem 0.75rem 1.25rem;
+  }
+
+  .category-management-card {
+    border-radius: 12px;
+  }
+
+  .category-title {
+    font-size: 1.5rem;
+  }
+
+  .category-card {
+    border-radius: 10px;
+  }
+
+  .category-actions {
+    flex-direction: column;
+  }
+
+  .edit-btn,
+  .delete-btn {
+    width: 100%;
+  }
+}

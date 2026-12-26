@@ -41,6 +41,11 @@ export const useAuth = () => {
     navigate("/");
   };
 
+  const getRefreshToken = () => {
+    const user = getUser();
+    return user?.refreshToken || null;
+  };
+
   const getAuthHeaders = () => {
     const token = getToken();
     return token
@@ -50,12 +55,28 @@ export const useAuth = () => {
       : {};
   };
 
+  const updateToken = (newToken, newRefreshToken = null) => {
+    const user = getUser();
+    if (user) {
+      const updatedUser = {
+        ...user,
+        token: newToken,
+      };
+      if (newRefreshToken) {
+        updatedUser.refreshToken = newRefreshToken;
+      }
+      setUser(updatedUser);
+    }
+  };
+
   return {
     getUser,
     getToken,
+    getRefreshToken,
     isAuthenticated,
     setUser,
     updateUser,
+    updateToken,
     logout,
     getAuthHeaders,
   };
@@ -69,7 +90,7 @@ export const useRequireAuth = (redirectTo = "/") => {
   const { isAuthenticated } = useAuth();
 
   useEffect(() => {
-    if (!isAuthenticated()) {
+    if (!localStorage.getItem("user")) {
       navigate(redirectTo);
     }
   }, [navigate, redirectTo]);
@@ -82,10 +103,9 @@ export const useRequireAuth = (redirectTo = "/") => {
  */
 export const usePreventAuth = (redirectTo = "/user") => {
   const navigate = useNavigate();
-  const { isAuthenticated } = useAuth();
 
   useEffect(() => {
-    if (isAuthenticated()) {
+    if (localStorage.getItem("user")) {
       navigate(redirectTo);
     }
   }, [navigate, redirectTo]);

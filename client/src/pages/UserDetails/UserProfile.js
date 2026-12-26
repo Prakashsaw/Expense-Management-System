@@ -1,9 +1,8 @@
 import React, { useEffect, useState } from "react";
-import Header from "../../components/Layout/Header";
-import Footer from "../../components/Layout/Footer";
-import { useNavigate } from "react-router-dom";
+import Layout from "../../components/Layout/Layout";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { getResponseError } from "../../utils/getResponseError";
-import { message, Card, Tag, Button, Input, Select, Spin, Alert, Modal, Form } from "antd";
+import { message, Card, Tag, Button, Input, Select, Spin, Alert, Modal, Form, Progress, Popconfirm } from "antd";
 import {
   UserOutlined,
   MailOutlined,
@@ -16,16 +15,21 @@ import {
   EditOutlined,
   CheckOutlined,
   CloseOutlined,
-  ProfileOutlined,
   CheckCircleOutlined,
   CloseCircleOutlined,
   DeleteOutlined,
   PlusOutlined,
+  LockOutlined,
+  ExclamationCircleOutlined,
+  SafetyCertificateOutlined,
+  WarningOutlined,
+  UndoOutlined,
 } from "@ant-design/icons";
 import axios from "axios";
 import { BASE_URL } from "../../utils/baseURL";
 import moment from "moment";
 import OTPInput from "../../components/OTPInput";
+import PhoneNumberInput, { parsePhoneValue } from "../../components/common/PhoneNumberInput";
 import "./UserProfile.css";
 
 const { Option } = Select;
@@ -60,6 +64,16 @@ const UserProfile = () => {
   const [phoneOTP, setPhoneOTP] = useState("");
   const [phoneOTPError, setPhoneOTPError] = useState(null);
   const [tempPhoneNumber, setTempPhoneNumber] = useState("");
+  const [phoneOTPCooldown, setPhoneOTPCooldown] = useState(0);
+
+  // Tick down phone OTP resend cooldown timer
+  useEffect(() => {
+    if (phoneOTPCooldown <= 0) return;
+    const timer = setInterval(() => {
+      setPhoneOTPCooldown((prev) => (prev > 1 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [phoneOTPCooldown]);
 
   // Secondary Email states
   const [secondaryEmailModalVisible, setSecondaryEmailModalVisible] = useState(false);
@@ -70,8 +84,61 @@ const UserProfile = () => {
   const [secondaryEmailOTPError, setSecondaryEmailOTPError] = useState(null);
   const [tempSecondaryEmail, setTempSecondaryEmail] = useState("");
   const [removingSecondaryEmail, setRemovingSecondaryEmail] = useState(false);
+  const [removeEmailModalVisible, setRemoveEmailModalVisible] = useState(false);
+  const [isGoogleUser, setIsGoogleUser] = useState(false);
+  const [changingPassword, setChangingPassword] = useState(false);
+  const [passwordChangeError, setPasswordChangeError] = useState(null);
+  const [passwordForm] = Form.useForm();
+  // Account deletion (7-day grace period) states
+  const [deletionRequest, setDeletionRequest] = useState(null);
+  const [deletionModalVisible, setDeletionModalVisible] = useState(false);
+  const [deletionPassword, setDeletionPassword] = useState("");
+  const [deletionConfirmText, setDeletionConfirmText] = useState("");
+  const [deletionReason, setDeletionReason] = useState("");
+  const [submittingDeletion, setSubmittingDeletion] = useState(false);
+  const [cancellingDeletion, setCancellingDeletion] = useState(false);
+  const [deletionError, setDeletionError] = useState(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [activeTab, setActiveTab] = useState(
+    searchParams.get("tab") === "security" ? "security" : "details"
+  );
 
   const navigate = useNavigate();
+
+  useEffect(() => {
+    setActiveTab(searchParams.get("tab") === "security" ? "security" : "details");
+  }, [searchParams]);
+
+  const switchTab = (tab) => {
+    setActiveTab(tab);
+    if (tab === "security") {
+      setSearchParams({ tab: "security" }, { replace: true });
+    } else {
+      setSearchParams({}, { replace: true });
+    }
+  };
+
+  const isFilled = (val) => val && String(val).trim() !== "" && val !== "Not Provided";
+  const profileCompletionFields = [
+    userData.name,
+    userData.email,
+    userData.phoneNumber,
+    userData.birthDate,
+    userData.address,
+    userData.favouriteSport,
+    userData.gender,
+  ];
+  const completionPercent = Math.round(
+    (profileCompletionFields.filter(isFilled).length / profileCompletionFields.length) * 100
+  );
+  const initials = userData.name
+    ? userData.name
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((p) => p[0]?.toUpperCase() || "")
+        .join("")
+    : "U";
 
   useEffect(() => {
     const fetchUserDetails = async () => {
@@ -95,6 +162,27 @@ const UserProfile = () => {
           ...response.data.user,
           gender: response.data.user.gender ?? prev.gender,
         }));
+
+        // Check if user is a Google auth user
+        const user = JSON.parse(localStorage.getItem("user"));
+        if (user && user.registeredWith === "GOOGLE") {
+          setIsGoogleUser(true);
+        }
+
+        // Fetch any pending account deletion request
+        try {
+          const delRes = await axios.get(
+            `${BASE_URL}/api/v1/users/account-deletion-status`,
+            {
+              headers: {
+                Authorization: `Bearer ${user.token}`,
+              },
+            }
+          );
+          setDeletionRequest(delRes.data?.deletionRequest || null);
+        } catch {
+          setDeletionRequest(null);
+        }
 
         setLoading(false);
       } catch (error) {
@@ -189,9 +277,13 @@ const UserProfile = () => {
       setSendingPhoneOTP(true);
       setPhoneOTPError(null);
 
+      const parsed = parsePhoneValue(tempPhoneNumber, "+91");
       const response = await axios.post(
         `${BASE_URL}/api/v1/users/send-phone-otp-profile`,
-        { phoneNumber: tempPhoneNumber },
+        {
+          phoneNumber: parsed.fullNumber || tempPhoneNumber,
+          phoneCountryCode: parsed.countryCode,
+        },
         {
           headers: {
             Authorization: `Bearer ${
@@ -203,11 +295,17 @@ const UserProfile = () => {
 
       if (response.data.status === "success") {
         setPhoneOTPSent(true);
+        setPhoneOTPCooldown(response.data.cooldownSeconds || 60);
         message.success("OTP sent successfully to your phone number!");
       }
     } catch (error) {
-      setPhoneOTPError(getResponseError(error));
-      message.error("Failed to send OTP. Please try again.");
+      const retryAfter = error.response?.data?.retryAfterSeconds;
+      if (retryAfter && Number(retryAfter) > 0) {
+        setPhoneOTPCooldown(Number(retryAfter));
+      }
+      const errMsg = getResponseError(error);
+      setPhoneOTPError(errMsg);
+      message.error(errMsg || "Failed to send OTP. Please try again.");
     } finally {
       setSendingPhoneOTP(false);
     }
@@ -223,9 +321,14 @@ const UserProfile = () => {
       setVerifyingPhoneOTP(true);
       setPhoneOTPError(null);
 
+      const parsed = parsePhoneValue(tempPhoneNumber, "+91");
       const response = await axios.post(
         `${BASE_URL}/api/v1/users/verify-phone-otp-profile`,
-        { phoneNumber: tempPhoneNumber, otp: phoneOTP },
+        {
+          phoneNumber: parsed.fullNumber || tempPhoneNumber,
+          phoneCountryCode: parsed.countryCode,
+          otp: phoneOTP,
+        },
         {
           headers: {
             Authorization: `Bearer ${
@@ -367,7 +470,11 @@ const UserProfile = () => {
     }
   };
 
-  const handleRemoveSecondaryEmail = async () => {
+  const handleRemoveSecondaryEmailClick = () => {
+    setRemoveEmailModalVisible(true);
+  };
+
+  const handleConfirmRemoveSecondaryEmail = async () => {
     try {
       setRemovingSecondaryEmail(true);
 
@@ -390,12 +497,62 @@ const UserProfile = () => {
           isSecondaryEmailVerified: false,
         };
         setUserData(updatedData);
+        setRemoveEmailModalVisible(false);
         message.success("Secondary email removed successfully!");
       }
     } catch (error) {
       message.error("Failed to remove secondary email. Please try again.");
     } finally {
       setRemovingSecondaryEmail(false);
+    }
+  };
+
+  const handleCancelRemoveEmail = () => {
+    setRemoveEmailModalVisible(false);
+  };
+
+  // Change Password Functions
+  const handleChangePasswordSubmit = async (values) => {
+    try {
+      if (values.newPassword.length < 8) {
+        setPasswordChangeError("Password must be at least 8 characters long.");
+        return;
+      }
+      if (values.newPassword !== values.confirmPassword) {
+        setPasswordChangeError("Password and confirm password must match.");
+        return;
+      }
+      if (values.newPassword === values.oldPassword) {
+        setPasswordChangeError("New password must be different from old password.");
+        return;
+      }
+
+      setChangingPassword(true);
+      setPasswordChangeError(null);
+
+      await axios.post(`${BASE_URL}/api/v1/users/change-password`, values, {
+        headers: {
+          Authorization: `Bearer ${
+            JSON.parse(localStorage.getItem("user")).token
+          }`,
+        },
+      });
+
+      setChangingPassword(false);
+      setPasswordChangeError(null);
+      passwordForm.resetFields();
+      message.success(
+        "Password changed successfully. Redirecting to login..."
+      );
+
+      setTimeout(() => {
+        localStorage.removeItem("user");
+        navigate("/login");
+      }, 2000);
+    } catch (error) {
+      setChangingPassword(false);
+      setPasswordChangeError(getResponseError(error));
+      message.error(getResponseError(error) || "Failed to change password.");
     }
   };
 
@@ -407,38 +564,171 @@ const UserProfile = () => {
     setSecondaryEmailOTPError(null);
   };
 
+  // Account Deletion Functions (7-day grace period)
+  const openDeletionModal = () => {
+    setDeletionPassword("");
+    setDeletionConfirmText("");
+    setDeletionReason("");
+    setDeletionError(null);
+    setDeletionModalVisible(true);
+  };
+
+  const handleRequestAccountDeletion = async () => {
+    try {
+      if (!isGoogleUser && !deletionPassword) {
+        setDeletionError("Please enter your current password to confirm.");
+        return;
+      }
+      if (isGoogleUser && deletionConfirmText.trim().toUpperCase() !== "DELETE") {
+        setDeletionError('Please type "DELETE" to confirm account deletion.');
+        return;
+      }
+
+      setSubmittingDeletion(true);
+      setDeletionError(null);
+
+      const user = JSON.parse(localStorage.getItem("user"));
+      const { data } = await axios.post(
+        `${BASE_URL}/api/v1/users/request-account-deletion`,
+        {
+          password: isGoogleUser ? "" : deletionPassword,
+          confirmText: isGoogleUser ? deletionConfirmText.trim() : "",
+          reason: deletionReason.trim(),
+        },
+        {
+          headers: { Authorization: `Bearer ${user.token}` },
+        }
+      );
+
+      if (data.status === "success") {
+        setDeletionRequest(data.deletionRequest);
+        setDeletionModalVisible(false);
+        setDeletionPassword("");
+        setDeletionConfirmText("");
+        setDeletionReason("");
+        message.success(data.message);
+      }
+    } catch (error) {
+      const errMsg = getResponseError(error) || "Failed to request account deletion.";
+      setDeletionError(errMsg);
+      message.error(errMsg);
+    } finally {
+      setSubmittingDeletion(false);
+    }
+  };
+
+  const handleCancelAccountDeletion = async () => {
+    try {
+      setCancellingDeletion(true);
+      const user = JSON.parse(localStorage.getItem("user"));
+      const { data } = await axios.delete(
+        `${BASE_URL}/api/v1/users/cancel-account-deletion`,
+        {
+          headers: { Authorization: `Bearer ${user.token}` },
+        }
+      );
+      if (data.status === "success") {
+        setDeletionRequest(null);
+        message.success(data.message);
+      }
+    } catch (error) {
+      message.error(getResponseError(error) || "Failed to cancel account deletion request.");
+    } finally {
+      setCancellingDeletion(false);
+    }
+  };
+
+  const deletionDaysLeft = deletionRequest?.scheduledDeletionAt
+    ? Math.max(
+        0,
+        Math.ceil(
+          (new Date(deletionRequest.scheduledDeletionAt).getTime() - Date.now()) /
+            (24 * 60 * 60 * 1000)
+        )
+      )
+    : 0;
+
   const handleInputChange = (field, value) => {
     setEditValues({ [field]: value });
   };
 
   if (loading) {
     return (
-      <>
-        <Header />
+      <Layout>
         <div className="user-profile-wrapper">
           <div style={{ display: "flex", justifyContent: "center", alignItems: "center", minHeight: "60vh" }}>
             <Spin size="large" tip="Loading profile..." />
           </div>
         </div>
-        <Footer />
-      </>
+      </Layout>
     );
   }
 
   return (
-    <>
-      <Header />
+    <Layout>
       <div className="user-profile-wrapper">
         <div className="user-profile-container">
-          <Card className="user-profile-card">
-            <div className="user-profile-header">
-              <ProfileOutlined className="profile-header-icon" />
-              <div className="profile-header-text">
-                <h1 className="profile-header-title">User Profile</h1>
-                <p className="profile-header-subtitle">Manage your account information</p>
+          {/* Modern Profile Hero Banner */}
+          <div className="profile-hero-card">
+            <div className="profile-hero-left">
+              <div className="profile-avatar-lg">{initials}</div>
+              <div className="profile-hero-info">
+                <div className="profile-hero-name-row">
+                  <h1 className="profile-hero-name">{userData.name || "User"}</h1>
+                  <Tag color={isGoogleUser ? "blue" : "purple"} style={{ margin: 0 }}>
+                    {isGoogleUser ? "Google Account" : "Email & Password"}
+                  </Tag>
+                </div>
+                <p className="profile-hero-email">
+                  {userData.email}{" "}
+                  <CheckCircleOutlined style={{ color: "#6ee7b7", marginLeft: 4 }} />
+                </p>
+                {userData.createdAt && (
+                  <span className="profile-hero-meta">
+                    Member since {moment(userData.createdAt).format("MMMM YYYY")}
+                  </span>
+                )}
               </div>
             </div>
 
+            <div className="profile-hero-completion">
+              <div className="profile-completion-top">
+                <span>Profile Completion</span>
+                <strong>{completionPercent}%</strong>
+              </div>
+              <Progress
+                percent={completionPercent}
+                showInfo={false}
+                strokeColor="#6ee7b7"
+                trailColor="rgba(255,255,255,0.22)"
+                size="small"
+              />
+            </div>
+          </div>
+
+          {/* Tab Switcher */}
+          <div className="profile-tabs-bar" role="tablist" aria-label="Profile sections">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "details"}
+              className={`profile-tab-btn ${activeTab === "details" ? "active" : ""}`}
+              onClick={() => switchTab("details")}
+            >
+              <UserOutlined /> Personal Details
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "security"}
+              className={`profile-tab-btn ${activeTab === "security" ? "active" : ""}`}
+              onClick={() => switchTab("security")}
+            >
+              <SafetyCertificateOutlined /> Security &amp; Password
+            </button>
+          </div>
+
+          <Card className="user-profile-card">
             {userUpdateError && (
               <Alert
                 message={userUpdateError}
@@ -446,16 +736,19 @@ const UserProfile = () => {
                 showIcon
                 closable
                 onClose={() => setUserUpdateError(null)}
-                style={{ marginBottom: "24px" }}
+                style={{ marginBottom: "20px", borderRadius: 10 }}
               />
             )}
 
-            <div className="user-profile-content">
+            <div
+              className="user-profile-content"
+              style={{ display: activeTab === "details" ? "block" : "none" }}
+            >
               <div className="detail-section-horizontal">
                 <div className="detail-row">
                   <div className="detail-item-horizontal">
                     <span className="detail-label">
-                      <UserOutlined style={{ marginRight: 8, color: "#667eea" }} />
+                      <UserOutlined style={{ marginRight: 8, color: "#2563eb" }} />
                       Full Name
                     </span>
                     {editingField === "name" ? (
@@ -464,7 +757,7 @@ const UserProfile = () => {
                           value={editValues.name !== undefined ? editValues.name : (userData.name && userData.name !== "Not Provided" ? userData.name : "")}
                           onChange={(e) => handleInputChange("name", e.target.value)}
                           placeholder="Enter full name"
-                          prefix={<UserOutlined style={{ color: "#667eea" }} />}
+                          prefix={<UserOutlined style={{ color: "#2563eb" }} />}
                           style={{ marginTop: "8px", marginBottom: "8px" }}
                           allowClear
                         />
@@ -507,7 +800,7 @@ const UserProfile = () => {
 
                   <div className="detail-item-horizontal">
                     <span className="detail-label">
-                      <MailOutlined style={{ marginRight: 8, color: "#667eea" }} />
+                      <MailOutlined style={{ marginRight: 8, color: "#2563eb" }} />
                       Email Address
                     </span>
                     <div className="field-display-section">
@@ -523,18 +816,17 @@ const UserProfile = () => {
                 <div className="detail-row">
                   <div className="detail-item-horizontal">
                     <span className="detail-label">
-                      <PhoneOutlined style={{ marginRight: 8, color: "#667eea" }} />
+                      <PhoneOutlined style={{ marginRight: 8, color: "#2563eb" }} />
                       Phone Number
                     </span>
                     {editingField === "phoneNumber" ? (
                       <div className="field-edit-section">
-                        <Input
+                        <PhoneNumberInput
                           value={editValues.phoneNumber !== undefined ? editValues.phoneNumber : (userData.phoneNumber && userData.phoneNumber !== "Not Provided" ? userData.phoneNumber : "")}
-                          onChange={(e) => handleInputChange("phoneNumber", e.target.value)}
-                          placeholder="Enter phone number"
-                          prefix={<PhoneOutlined style={{ color: "#667eea" }} />}
-                          style={{ marginTop: "8px", marginBottom: "8px" }}
-                          allowClear
+                          onChange={(val) => handleInputChange("phoneNumber", val)}
+                          placeholder="Enter mobile number"
+                          defaultCountryCode={userData.phoneCountryCode || "+91"}
+                          size="large"
                         />
                         <div className="field-edit-buttons">
                           <Button
@@ -594,7 +886,7 @@ const UserProfile = () => {
 
                   <div className="detail-item-horizontal">
                     <span className="detail-label">
-                      <CalendarOutlined style={{ marginRight: 8, color: "#667eea" }} />
+                      <CalendarOutlined style={{ marginRight: 8, color: "#2563eb" }} />
                       Birth Date
                     </span>
                     {editingField === "birthDate" ? (
@@ -650,7 +942,7 @@ const UserProfile = () => {
                 <div className="detail-row">
                   <div className="detail-item-horizontal full-width">
                     <span className="detail-label">
-                      <HomeOutlined style={{ marginRight: 8, color: "#667eea" }} />
+                      <HomeOutlined style={{ marginRight: 8, color: "#2563eb" }} />
                       Address
                     </span>
                     {editingField === "address" ? (
@@ -659,7 +951,7 @@ const UserProfile = () => {
                           value={editValues.address !== undefined ? editValues.address : (userData.address && userData.address !== "Not Provided" ? userData.address : "")}
                           onChange={(e) => handleInputChange("address", e.target.value)}
                           placeholder="Enter address"
-                          prefix={<HomeOutlined style={{ color: "#667eea" }} />}
+                          prefix={<HomeOutlined style={{ color: "#2563eb" }} />}
                           style={{ marginTop: "8px", marginBottom: "8px" }}
                           allowClear
                         />
@@ -708,7 +1000,7 @@ const UserProfile = () => {
                 <div className="detail-row">
                   <div className="detail-item-horizontal">
                     <span className="detail-label">
-                      <TrophyOutlined style={{ marginRight: 8, color: "#667eea" }} />
+                      <TrophyOutlined style={{ marginRight: 8, color: "#2563eb" }} />
                       Favorite Sport
                     </span>
                     {editingField === "favouriteSport" ? (
@@ -717,7 +1009,7 @@ const UserProfile = () => {
                           value={editValues.favouriteSport !== undefined ? editValues.favouriteSport : (userData.favouriteSport && userData.favouriteSport !== "Not Provided" ? userData.favouriteSport : "")}
                           onChange={(e) => handleInputChange("favouriteSport", e.target.value)}
                           placeholder="Enter favorite sport"
-                          prefix={<TrophyOutlined style={{ color: "#667eea" }} />}
+                          prefix={<TrophyOutlined style={{ color: "#2563eb" }} />}
                           style={{ marginTop: "8px", marginBottom: "8px" }}
                           allowClear
                         />
@@ -765,11 +1057,11 @@ const UserProfile = () => {
                   <div className="detail-item-horizontal">
                     <span className="detail-label">
                       {userData.gender === "Male" ? (
-                        <ManOutlined style={{ marginRight: 8, color: "#667eea" }} />
+                        <ManOutlined style={{ marginRight: 8, color: "#2563eb" }} />
                       ) : userData.gender === "Female" ? (
-                        <WomanOutlined style={{ marginRight: 8, color: "#667eea" }} />
+                        <WomanOutlined style={{ marginRight: 8, color: "#2563eb" }} />
                       ) : (
-                        <UserOutlined style={{ marginRight: 8, color: "#667eea" }} />
+                        <UserOutlined style={{ marginRight: 8, color: "#2563eb" }} />
                       )}
                       Gender
                     </span>
@@ -828,7 +1120,7 @@ const UserProfile = () => {
                   <div className="detail-row">
                     <div className="detail-item-horizontal full-width">
                       <span className="detail-label">
-                        <CalendarOutlined style={{ marginRight: 8, color: "#667eea" }} />
+                        <CalendarOutlined style={{ marginRight: 8, color: "#2563eb" }} />
                         Account Created
                       </span>
                       <span className="detail-value">
@@ -838,69 +1130,285 @@ const UserProfile = () => {
                   </div>
                 )}
 
-                {/* Secondary Email Section */}
-                <div className="detail-row">
-                  <div className="detail-item-horizontal full-width">
-                    <span className="detail-label">
-                      <MailOutlined style={{ marginRight: 8, color: "#667eea" }} />
-                      Secondary Email
-                    </span>
+              </div>
+            </div>
+
+            {/* Security & Password Tab */}
+            {activeTab === "security" && (
+              <div className="profile-security-tab">
+                {/* Verification Status Summary */}
+                <div className="security-status-grid">
+                  <div className="security-status-item">
+                    <span className="security-status-label">Primary Email</span>
+                    <Tag color="success" icon={<CheckCircleOutlined />}>
+                      Verified
+                    </Tag>
+                  </div>
+                  <div className="security-status-item">
+                    <span className="security-status-label">Phone Number</span>
+                    <Tag
+                      color={userData.isPhoneVerified ? "success" : "warning"}
+                      icon={
+                        userData.isPhoneVerified ? (
+                          <CheckCircleOutlined />
+                        ) : (
+                          <CloseCircleOutlined />
+                        )
+                      }
+                    >
+                      {userData.isPhoneVerified ? "Verified" : "Not Verified"}
+                    </Tag>
+                  </div>
+                  <div className="security-status-item">
+                    <span className="security-status-label">Sign-In Method</span>
+                    <Tag color={isGoogleUser ? "blue" : "purple"}>
+                      {isGoogleUser ? "Google OAuth" : "Email & Password"}
+                    </Tag>
+                  </div>
+                </div>
+
+                {/* Secondary Email Management Card */}
+                <div className="security-section-card">
+                  <div className="security-section-head">
+                    <div>
+                      <h3>
+                        <MailOutlined /> Secondary Email
+                      </h3>
+                      <p>Add a backup verified email address for your account.</p>
+                    </div>
                     {userData.secondaryEmail ? (
-                      <div className="field-display-section">
-                        <span className="detail-value">
-                          {userData.secondaryEmail}
-                          {userData.isSecondaryEmailVerified ? (
-                            <Tag color="green" style={{ marginLeft: "8px" }}>
-                              <CheckCircleOutlined style={{ marginRight: 4 }} />
-                              Verified
-                            </Tag>
-                          ) : (
-                            <Tag color="orange" style={{ marginLeft: "8px" }}>
-                              <CloseCircleOutlined style={{ marginRight: 4 }} />
-                              Not Verified
-                            </Tag>
-                          )}
-                        </span>
-                        <Button
-                          type="link"
-                          size="small"
-                          danger
-                          icon={<DeleteOutlined />}
-                          onClick={handleRemoveSecondaryEmail}
-                          loading={removingSecondaryEmail}
-                          style={{ marginLeft: "8px", padding: 0 }}
-                        >
-                          Remove
-                        </Button>
+                      <Button
+                        danger
+                        icon={<DeleteOutlined />}
+                        onClick={handleRemoveSecondaryEmailClick}
+                        loading={removingSecondaryEmail}
+                      >
+                        Remove
+                      </Button>
+                    ) : (
+                      <Button
+                        type="primary"
+                        icon={<PlusOutlined />}
+                        onClick={handleAddSecondaryEmail}
+                      >
+                        Add Email
+                      </Button>
+                    )}
+                  </div>
+                  <div className="security-section-body">
+                    {userData.secondaryEmail ? (
+                      <div className="secondary-email-display">
+                        <strong>{userData.secondaryEmail}</strong>
+                        <Tag color={userData.isSecondaryEmailVerified ? "success" : "warning"}>
+                          {userData.isSecondaryEmailVerified ? "Verified" : "Not Verified"}
+                        </Tag>
                       </div>
                     ) : (
-                      <div className="field-display-section">
-                        <Tag color="default" style={{ marginRight: "8px" }}>Not Added</Tag>
-                        <Button
-                          type="link"
-                          size="small"
-                          icon={<PlusOutlined />}
-                          onClick={handleAddSecondaryEmail}
-                          style={{ padding: 0 }}
+                      <span className="security-muted">No secondary email configured yet.</span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Change Password Inline Card */}
+                <div className="security-section-card">
+                  <div className="security-section-head">
+                    <div>
+                      <h3>
+                        <LockOutlined /> Change Password
+                      </h3>
+                      <p>
+                        {isGoogleUser
+                          ? "Your account uses Google Sign-In."
+                          : "Use a strong password with uppercase, lowercase, numbers, and symbols."}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="security-section-body">
+                    {isGoogleUser ? (
+                      <Alert
+                        type="info"
+                        showIcon
+                        message="Password Managed by Google"
+                        description="Because you signed in with Google, password changes are handled directly through your Google account security settings."
+                        style={{ borderRadius: 10 }}
+                      />
+                    ) : (
+                      <Form
+                        form={passwordForm}
+                        layout="vertical"
+                        onFinish={handleChangePasswordSubmit}
+                        autoComplete="off"
+                        className="inline-password-form"
+                        requiredMark="optional"
+                      >
+                        <Form.Item
+                          label="Current Password"
+                          name="oldPassword"
+                          rules={[
+                            { required: true, message: "Please enter your current password." },
+                          ]}
                         >
-                          Add Secondary Email
+                          <Input.Password
+                            prefix={<LockOutlined />}
+                            placeholder="Enter current password"
+                            size="large"
+                          />
+                        </Form.Item>
+
+                        <div className="password-grid-2">
+                          <Form.Item
+                            label="New Password"
+                            name="newPassword"
+                            rules={[
+                              { required: true, message: "Please enter a new password." },
+                              { min: 8, message: "At least 8 characters." },
+                            ]}
+                          >
+                            <Input.Password
+                              prefix={<LockOutlined />}
+                              placeholder="Create new password"
+                              size="large"
+                            />
+                          </Form.Item>
+
+                          <Form.Item
+                            label="Confirm New Password"
+                            name="confirmPassword"
+                            dependencies={["newPassword"]}
+                            rules={[
+                              { required: true, message: "Please confirm your new password." },
+                              ({ getFieldValue }) => ({
+                                validator(_, value) {
+                                  if (!value || getFieldValue("newPassword") === value) {
+                                    return Promise.resolve();
+                                  }
+                                  return Promise.reject(new Error("Passwords do not match."));
+                                },
+                              }),
+                            ]}
+                          >
+                            <Input.Password
+                              prefix={<LockOutlined />}
+                              placeholder="Re-enter new password"
+                              size="large"
+                            />
+                          </Form.Item>
+                        </div>
+
+                        {passwordChangeError && (
+                          <Alert
+                            message={passwordChangeError}
+                            type="error"
+                            showIcon
+                            style={{ marginBottom: 14, borderRadius: 10 }}
+                          />
+                        )}
+
+                        <div className="inline-password-actions">
+                          <Button
+                            onClick={() => {
+                              passwordForm.resetFields();
+                              setPasswordChangeError(null);
+                            }}
+                            disabled={changingPassword}
+                          >
+                            Clear
+                          </Button>
+                          <Button
+                            type="primary"
+                            htmlType="submit"
+                            loading={changingPassword}
+                            icon={<LockOutlined />}
+                          >
+                            Update Password
+                          </Button>
+                        </div>
+                      </Form>
+                    )}
+                  </div>
+                </div>
+
+                {/* Danger Zone — Account Deletion (7-Day Grace Period) */}
+                <div className="security-section-card danger-zone-card">
+                  <div className="security-section-head">
+                    <div>
+                      <h3 style={{ color: "#dc2626" }}>
+                        <WarningOutlined /> Danger Zone — Delete Account
+                      </h3>
+                      <p>
+                        Permanently delete your account and associated personal data after a 7-day grace period.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="security-section-body">
+                    {deletionRequest && deletionRequest.status === "PENDING" ? (
+                      <Alert
+                        type="warning"
+                        showIcon
+                        icon={<ExclamationCircleOutlined />}
+                        style={{ borderRadius: 10 }}
+                        message={
+                          <span style={{ fontWeight: 700 }}>
+                            Account deletion scheduled for{" "}
+                            {moment(deletionRequest.scheduledDeletionAt).format("DD MMM YYYY, hh:mm A")} (
+                            {deletionDaysLeft === 0
+                              ? "Due today"
+                              : `${deletionDaysLeft} day${deletionDaysLeft === 1 ? "" : "s"} remaining`}
+                            )
+                          </span>
+                        }
+                        description={
+                          <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 6 }}>
+                            <span>
+                              Daily reminder emails are sent at 09:00 AM IST until the deletion date. Your
+                              personal transactions, budgets, bills, categories, and goals will be permanently
+                              removed. Shared group entries will be anonymized as &ldquo;Deleted User&rdquo;.
+                            </span>
+                            {deletionRequest.reason && (
+                              <span style={{ fontStyle: "italic" }}>
+                                Reason: {deletionRequest.reason}
+                              </span>
+                            )}
+                            <div>
+                              <Popconfirm
+                                title="Cancel account deletion?"
+                                description="Your account and all data will remain safe and active."
+                                okText="Yes, Keep My Account"
+                                onConfirm={handleCancelAccountDeletion}
+                              >
+                                <Button
+                                  type="primary"
+                                  icon={<UndoOutlined />}
+                                  loading={cancellingDeletion}
+                                >
+                                  Cancel Deletion Request
+                                </Button>
+                              </Popconfirm>
+                            </div>
+                          </div>
+                        }
+                      />
+                    ) : (
+                      <div className="danger-zone-content">
+                        <p className="security-muted" style={{ margin: 0 }}>
+                          When you request deletion, we wait <strong>7 days</strong> before removing your data.
+                          You will receive a daily reminder email at 09:00 AM IST and can cancel anytime before
+                          Day 7. Solo groups are deleted completely; shared groups keep their history with your
+                          name anonymized as &ldquo;Deleted User&rdquo;.
+                        </p>
+                        <Button
+                          danger
+                          icon={<DeleteOutlined />}
+                          onClick={openDeletionModal}
+                        >
+                          Request Account Deletion
                         </Button>
                       </div>
                     )}
                   </div>
                 </div>
               </div>
-            </div>
-
-            <div className="user-profile-footer">
-              <Button
-                type="default"
-                onClick={() => navigate("/user")}
-                style={{ marginRight: "12px" }}
-              >
-                Back to Home
-              </Button>
-            </div>
+            )}
           </Card>
         </div>
       </div>
@@ -909,7 +1417,7 @@ const UserProfile = () => {
       <Modal
         title={
           <span style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-            <PhoneOutlined style={{ color: "#667eea" }} />
+            <PhoneOutlined style={{ color: "#2563eb" }} />
             Verify Phone Number
           </span>
         }
@@ -926,13 +1434,13 @@ const UserProfile = () => {
               <p style={{ marginBottom: "16px", fontSize: "15px" }}>
                 Enter your phone number to receive OTP:
               </p>
-              <Input
+              <PhoneNumberInput
                 value={tempPhoneNumber}
-                onChange={(e) => setTempPhoneNumber(e.target.value)}
-                placeholder="Enter phone number"
-                prefix={<PhoneOutlined style={{ color: "#667eea" }} />}
+                onChange={(val) => setTempPhoneNumber(val)}
+                placeholder="Enter mobile number"
+                defaultCountryCode={userData.phoneCountryCode || "+91"}
+                size="large"
                 style={{ marginBottom: "16px" }}
-                allowClear
               />
               {phoneOTPError && (
                 <Alert
@@ -948,9 +1456,9 @@ const UserProfile = () => {
                   type="primary"
                   onClick={handleSendPhoneOTP}
                   loading={sendingPhoneOTP}
-                  disabled={!tempPhoneNumber || tempPhoneNumber.trim() === ""}
+                  disabled={!tempPhoneNumber || tempPhoneNumber.trim() === "" || phoneOTPCooldown > 0}
                 >
-                  Send OTP
+                  {phoneOTPCooldown > 0 ? `Send OTP (${phoneOTPCooldown}s)` : "Send OTP"}
                 </Button>
               </div>
             </>
@@ -978,9 +1486,11 @@ const UserProfile = () => {
                   type="link"
                   onClick={handleSendPhoneOTP}
                   loading={sendingPhoneOTP}
-                  disabled={sendingPhoneOTP}
+                  disabled={sendingPhoneOTP || phoneOTPCooldown > 0}
                 >
-                  Resend OTP
+                  {phoneOTPCooldown > 0
+                    ? `Resend OTP in ${phoneOTPCooldown}s`
+                    : "Resend OTP"}
                 </Button>
                 <div style={{ display: "flex", gap: "8px" }}>
                   <Button onClick={handleCancelPhoneOTP}>Cancel</Button>
@@ -999,11 +1509,51 @@ const UserProfile = () => {
         </div>
       </Modal>
 
+      {/* Remove Secondary Email Confirmation Modal */}
+      <Modal
+        title={
+          <span style={{ display: "flex", alignItems: "center", gap: "8px", color: "#ff4d4f" }}>
+            <ExclamationCircleOutlined style={{ color: "#ff4d4f" }} />
+            Confirm Removal
+          </span>
+        }
+        open={removeEmailModalVisible}
+        onCancel={handleCancelRemoveEmail}
+        footer={[
+          <Button
+            key="cancel"
+            onClick={handleCancelRemoveEmail}
+          >
+            Cancel
+          </Button>,
+          <Button
+            key="remove"
+            type="primary"
+            danger
+            icon={<DeleteOutlined />}
+            onClick={handleConfirmRemoveSecondaryEmail}
+            loading={removingSecondaryEmail}
+          >
+            Remove Email
+          </Button>,
+        ]}
+        width={500}
+        closable={!removingSecondaryEmail}
+        maskClosable={!removingSecondaryEmail}
+      >
+        <div style={{ padding: "10px 0" }}>
+          <p style={{ fontSize: "15px", marginBottom: "0", fontWeight: 500 }}>
+            Are you sure you want to remove the secondary email <strong>{userData.secondaryEmail}</strong>? 
+            This action cannot be undone.
+          </p>
+        </div>
+      </Modal>
+
       {/* Secondary Email OTP Verification Modal */}
       <Modal
         title={
           <span style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-            <MailOutlined style={{ color: "#667eea" }} />
+            <MailOutlined style={{ color: "#2563eb" }} />
             Add Secondary Email
           </span>
         }
@@ -1024,7 +1574,7 @@ const UserProfile = () => {
                 value={tempSecondaryEmail}
                 onChange={(e) => setTempSecondaryEmail(e.target.value)}
                 placeholder="Enter secondary email"
-                prefix={<MailOutlined style={{ color: "#667eea" }} />}
+                prefix={<MailOutlined style={{ color: "#2563eb" }} />}
                 style={{ marginBottom: "16px" }}
                 allowClear
                 type="email"
@@ -1094,8 +1644,111 @@ const UserProfile = () => {
         </div>
       </Modal>
 
-      <Footer />
-    </>
+      {/* Request Account Deletion Modal */}
+      <Modal
+        title={
+          <span style={{ color: "#ef4444" }}>
+            <ExclamationCircleOutlined style={{ marginRight: 8 }} />
+            Request Account Deletion
+          </span>
+        }
+        open={deletionModalVisible}
+        onCancel={() => !submittingDeletion && setDeletionModalVisible(false)}
+        footer={[
+          <Button
+            key="cancel"
+            disabled={submittingDeletion}
+            onClick={() => setDeletionModalVisible(false)}
+          >
+            Cancel
+          </Button>,
+          <Button
+            key="confirm"
+            type="primary"
+            danger
+            loading={submittingDeletion}
+            disabled={
+              isGoogleUser
+                ? deletionConfirmText.trim().toUpperCase() !== "DELETE"
+                : !deletionPassword
+            }
+            onClick={handleRequestAccountDeletion}
+          >
+            Schedule Deletion (7 Days)
+          </Button>,
+        ]}
+        width={520}
+        closable={!submittingDeletion}
+        maskClosable={!submittingDeletion}
+      >
+        <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+          <Alert
+            type="error"
+            showIcon
+            message="Permanent Deletion After 7 Days"
+            description="Your account, transactions, budgets, bill reminders, categories, and savings goals will be permanently deleted after 7 days. You will receive daily reminder emails at 09:00 AM IST and can cancel anytime before Day 7."
+            style={{ borderRadius: 10 }}
+          />
+
+          <div>
+            <label
+              htmlFor="deletion-reason"
+              style={{ display: "block", fontWeight: 600, marginBottom: 6 }}
+            >
+              Reason for leaving (Optional)
+            </label>
+            <Input.TextArea
+              id="deletion-reason"
+              rows={2}
+              maxLength={400}
+              showCount
+              placeholder="Help us improve (optional)..."
+              value={deletionReason}
+              onChange={(e) => setDeletionReason(e.target.value)}
+            />
+          </div>
+
+          {isGoogleUser ? (
+            <div>
+              <label
+                htmlFor="deletion-confirm-text"
+                style={{ display: "block", fontWeight: 600, marginBottom: 6 }}
+              >
+                Type <code>DELETE</code> to confirm
+              </label>
+              <Input
+                id="deletion-confirm-text"
+                placeholder="Type DELETE"
+                value={deletionConfirmText}
+                onChange={(e) => setDeletionConfirmText(e.target.value)}
+                size="large"
+              />
+            </div>
+          ) : (
+            <div>
+              <label
+                htmlFor="deletion-password"
+                style={{ display: "block", fontWeight: 600, marginBottom: 6 }}
+              >
+                Enter your current password to confirm
+              </label>
+              <Input.Password
+                id="deletion-password"
+                prefix={<LockOutlined />}
+                placeholder="Current password"
+                value={deletionPassword}
+                onChange={(e) => setDeletionPassword(e.target.value)}
+                size="large"
+              />
+            </div>
+          )}
+
+          {deletionError && (
+            <Alert type="error" showIcon message={deletionError} style={{ borderRadius: 8 }} />
+          )}
+        </div>
+      </Modal>
+    </Layout>
   );
 };
 

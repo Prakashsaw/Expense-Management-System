@@ -1,12 +1,13 @@
 import { LoadingOutlined, PhoneFilled } from "@ant-design/icons";
-import { Alert, Form, Input, message } from "antd";
-import React, { useState } from "react";
+import { Alert, Button, Form, Input, message } from "antd";
+import React, { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import "../OTPEmailVerification/OTPVerificationForm.css";
 import { BASE_URL } from "../../utils/baseURL";
 import axios from "axios";
 import { getResponseError } from "../../utils/getResponseError";
 import OTPInput from "../../components/OTPInput";
+import PhoneNumberInput from "../../components/common/PhoneNumberInput";
 import Header1 from "../../components/Layout/Header1";
 import Footer from "../../components/Layout/Footer";
 
@@ -33,8 +34,18 @@ const SendOTPAndVerifyPhone = () => {
   const [loading, setLoading] = useState(false);
   const [sendingOTPError, setSendingOTPError] = useState(null);
   const [response, setResponse] = useState([]);
+  const [lastPhone, setLastPhone] = useState("");
+  const [cooldown, setCooldown] = useState(0);
   const [verifyForm] = Form.useForm();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = setInterval(() => {
+      setCooldown((prev) => (prev > 1 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [cooldown]);
 
   const submitHandlerForSendOTP = async (values) => {
     try {
@@ -44,15 +55,20 @@ const SendOTPAndVerifyPhone = () => {
         values
       );
       setResponse(res.data);
+      setLastPhone(res.data?.phoneNumber || values.phoneNumber);
+      setCooldown(res.data?.cooldownSeconds || 60);
       setLoading(false);
       setSendingOTPError(null);
-      message.success("OTP sent successfully on your email address...!");
+      message.success("OTP sent successfully to your phone number!");
     } catch (error) {
-      setResponse([]);
+      const retryAfter = error.response?.data?.retryAfterSeconds;
+      if (retryAfter && Number(retryAfter) > 0) {
+        setCooldown(Number(retryAfter));
+      }
       setLoading(false);
-      setSendingOTPError(getResponseError(error));
-      message.error("Something went wrong in sending OTP...!");
-      console.log(error);
+      const errMsg = getResponseError(error);
+      setSendingOTPError(errMsg);
+      message.error(errMsg || "Failed to send OTP.");
     }
   };
 
@@ -75,9 +91,9 @@ const SendOTPAndVerifyPhone = () => {
     }
   };
 
-  const handleClick = () => {
-    // set response to empty array
-    setResponse([]);
+  const handleResendOTP = () => {
+    if (cooldown > 0 || !lastPhone) return;
+    submitHandlerForSendOTP({ phoneNumber: lastPhone });
   };
 
   return (
@@ -172,12 +188,14 @@ const SendOTPAndVerifyPhone = () => {
                     {loading ? <LoadingOutlined /> : "Submit OTP"}
                   </button>
                 </div>
-                <div
-                  className="text pt-2 d-flex justify-content-center"
-                  onClick={handleClick}
-                >
-                  Resend OTP?
-                  <Link to="/email-verification-otp">click here!</Link>
+                <div className="text pt-2 d-flex justify-content-center">
+                  <Button
+                    type="link"
+                    onClick={handleResendOTP}
+                    disabled={loading || cooldown > 0}
+                  >
+                    {cooldown > 0 ? `Resend OTP in ${cooldown}s` : "Resend OTP"}
+                  </Button>
                 </div>
               </Form>
             ) : (
@@ -201,15 +219,13 @@ const SendOTPAndVerifyPhone = () => {
                   rules={[
                     {
                       required: true,
-                      message: "Please enter your phone number...!",
+                      message: "Please enter your phone number.",
                     },
                   ]}
                 >
-                  <Input
-                    prefix={<PhoneFilled />}
-                    className="form-input"
-                    type="number"
-                    placeholder="Phone Number"
+                  <PhoneNumberInput
+                    placeholder="Enter mobile number"
+                    defaultCountryCode="+91"
                     size="large"
                   />
                 </Form.Item>
@@ -224,8 +240,14 @@ const SendOTPAndVerifyPhone = () => {
                 )}
 
                 <div className="loading-text pb-2 mt-2 d-flex justify-content-center">
-                  <button className="btn" disabled={loading}>
-                    {loading ? <LoadingOutlined /> : "Send OTP"}
+                  <button className="btn" disabled={loading || cooldown > 0}>
+                    {loading ? (
+                      <LoadingOutlined />
+                    ) : cooldown > 0 ? (
+                      `Send OTP (${cooldown}s)`
+                    ) : (
+                      "Send OTP"
+                    )}
                   </button>
                 </div>
                 <div className="text pt-2 d-flex justify-content-center">

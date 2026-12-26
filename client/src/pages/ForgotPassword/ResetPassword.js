@@ -1,32 +1,30 @@
 import React, { useState } from "react";
-import { Alert, Form, Input, message } from "antd";
-import { LoadingOutlined, LockOutlined } from "@ant-design/icons";
-import "./ForgotPassword.css";
-import { useNavigate, useParams } from "react-router-dom";
-import { getResponseError } from "../../utils/getResponseError";
+import { Alert, Button, Form, Input, message } from "antd";
+import { LockOutlined, SafetyCertificateOutlined, CheckCircleOutlined } from "@ant-design/icons";
+import { useNavigate, useParams, Link } from "react-router-dom";
 import axios from "axios";
+import { getResponseError } from "../../utils/getResponseError";
 import { BASE_URL } from "../../utils/baseURL";
-import Spinner from "../../components/Spinner";
 import Header1 from "../../components/Layout/Header1";
 import Footer from "../../components/Layout/Footer";
+import logo from "../../Images/logo.png";
+import "../../styles/AuthPages.css";
 
 const ResetPassword = () => {
   const [loading, setLoading] = useState(false);
   const [resetPasswordError, setResetPasswordError] = useState(null);
   const navigate = useNavigate();
-  const params = useParams();
-  const { expenseAppUserId, token } = params;
+  const { expenseAppUserId, token } = useParams();
 
   const submitHandler = async (values) => {
     try {
+      setResetPasswordError(null);
       if (values.password.length < 8) {
-        setResetPasswordError("Password must be atleast 8 characters long...!");
+        setResetPasswordError("Password must be at least 8 characters long.");
         return;
       }
       if (values.password !== values.confirmPassword) {
-        setResetPasswordError(
-          "Password and confirm password should be same...!"
-        );
+        setResetPasswordError("Password and confirm password must match.");
         return;
       }
 
@@ -36,95 +34,130 @@ const ResetPassword = () => {
         values
       );
       setLoading(false);
-      message.success("Password reset Successfully...");
+      message.success("Password reset successfully!");
       navigate("/password-reset-success");
     } catch (error) {
-      console.log(error);
       setLoading(false);
-      setResetPasswordError(getResponseError(error));
-      message.error("Something went wrong in sending reset password email...!");
+      const errMsg = getResponseError(error);
+      setResetPasswordError(errMsg);
+      message.error(errMsg || "Failed to reset password.");
     }
   };
 
   return (
-    <>
+    <div className="modern-auth-page">
       <Header1 />
-      <div className="auth-page-wrapper">
-        <div className="forgot-password-content">
-          <div className="forgot-password-page">
-            {loading && <Spinner />}
-            <div className="forgot-password-form">
+      <main className="modern-auth-main">
+        <div className="modern-auth-card">
+          <aside className="auth-brand-panel">
+            <div className="auth-brand-top">
+              <img src={logo} alt="ExpensePro logo" className="auth-brand-logo" />
+              <div>
+                <div className="auth-brand-title">ExpensePro</div>
+                <div className="auth-brand-sub">Secure Password Reset</div>
+              </div>
+            </div>
+            <div className="auth-brand-copy">
+              <h2>Choose a strong new password.</h2>
+              <p>
+                Pick a password you don&rsquo;t use elsewhere to keep your financial
+                records and groups safe.
+              </p>
+            </div>
+            <div className="auth-feature-list">
+              <div className="auth-feature-item">
+                <span className="auth-feature-icon"><CheckCircleOutlined /></span>
+                <span>Minimum 8 characters with uppercase, lowercase, number &amp; symbol</span>
+              </div>
+              <div className="auth-feature-item">
+                <span className="auth-feature-icon"><SafetyCertificateOutlined /></span>
+                <span>Instant update across all sessions</span>
+              </div>
+            </div>
+          </aside>
+
+          <section className="auth-form-panel">
+            <div className="auth-form-header">
+              <h1>Create new password</h1>
+              <p>Enter and confirm your new password below.</p>
+            </div>
+
             <Form
               layout="vertical"
-              initialValues={{
-                remember: true,
-              }}
               onFinish={submitHandler}
               autoComplete="off"
+              requiredMark="optional"
             >
-              <h2 className="header-name">Reset Password</h2>
-              <p className="forgot-password-description">
-                Please enter your new password below.<br></br> Fields marked
-                with (*) are required.
-              </p>
-
               <Form.Item
                 label="New Password"
                 name="password"
                 rules={[
-                  {
-                    required: true,
-                    message: "Please enter new password here...!",
-                  },
+                  { required: true, message: "Please enter a new password." },
+                  { min: 8, message: "At least 8 characters." },
                 ]}
               >
                 <Input.Password
                   prefix={<LockOutlined />}
-                  className="form-input"
-                  type="password"
-                  placeholder="New Password"
+                  className="auth-input-modern"
+                  placeholder="Enter new password"
                   size="large"
                 />
               </Form.Item>
+
               <Form.Item
-                label="Re-enter Your New Password"
+                label="Confirm New Password"
                 name="confirmPassword"
+                dependencies={["password"]}
                 rules={[
-                  {
-                    required: true,
-                    message: "Please enter confirm password...!",
-                  },
+                  { required: true, message: "Please confirm your new password." },
+                  ({ getFieldValue }) => ({
+                    validator(_, value) {
+                      if (!value || getFieldValue("password") === value) {
+                        return Promise.resolve();
+                      }
+                      return Promise.reject(new Error("Passwords do not match."));
+                    },
+                  }),
                 ]}
               >
                 <Input.Password
                   prefix={<LockOutlined />}
-                  className="form-input"
-                  type="password"
-                  placeholder="Re-enter New password"
+                  className="auth-input-modern"
+                  placeholder="Re-enter new password"
                   size="large"
                 />
               </Form.Item>
+
               {resetPasswordError && (
                 <Alert
                   message={resetPasswordError}
                   type="error"
                   showIcon
-                  style={{ marginBottom: 10 }}
+                  style={{ marginBottom: 14, borderRadius: 10 }}
                 />
               )}
 
-              <div className="loading-text pb-2 mt-4 d-flex justify-content-center">
-                <button className="btn" disabled={loading}>
-                  {loading ? <LoadingOutlined /> : "Reset Password"}
-                </button>
-              </div>
+              <Button
+                type="primary"
+                htmlType="submit"
+                loading={loading}
+                className="auth-submit-btn"
+              >
+                {loading ? "Updating..." : "Reset Password"}
+              </Button>
             </Form>
-            </div>
-          </div>
+
+            <p className="auth-switch-text">
+              Remembered it?{" "}
+              <Link to="/login" className="auth-link">
+                Sign in
+              </Link>
+            </p>
+          </section>
         </div>
-      </div>
+      </main>
       <Footer />
-    </>
+    </div>
   );
 };
 

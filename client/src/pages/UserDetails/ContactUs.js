@@ -1,18 +1,19 @@
-import React, { useState } from "react";
-import "./ContactUs.css";
-import Footer from "../../components/Layout/Footer";
-import Header1 from "../../components/Layout/Header1";
-import { Alert, message } from "antd";
-import { getResponseError } from "../../utils/getResponseError";
-import axios from "axios";
-import { BASE_URL } from "../../utils/baseURL";
+import React, { useState, useEffect } from "react";
+import { Alert, Button, message } from "antd";
 import {
   HomeOutlined,
-  LoadingOutlined,
   MailOutlined,
   PhoneOutlined,
+  SendOutlined,
+  ClockCircleOutlined,
 } from "@ant-design/icons";
+import axios from "axios";
 import { useNavigate } from "react-router-dom";
+import PublicOrAuthLayout from "../../components/Layout/PublicOrAuthLayout";
+import { getResponseError } from "../../utils/getResponseError";
+import { BASE_URL } from "../../utils/baseURL";
+import "./ContactUs.css";
+
 const ContactUs = () => {
   const [formData, setFormData] = useState({
     name: "",
@@ -22,172 +23,240 @@ const ContactUs = () => {
   const [loading, setLoading] = useState(false);
   const [messageSendingError, setMessageSendingError] = useState(null);
   const [responseMessage, setResponseMessage] = useState(null);
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
   const navigate = useNavigate();
 
+  // Pre-fill name & email when user is signed in
+  useEffect(() => {
+    try {
+      const user = JSON.parse(localStorage.getItem("user"));
+      if (user && typeof user === "object") {
+        setIsLoggedIn(true);
+        setFormData((prev) => ({
+          ...prev,
+          name: prev.name || user.name || "",
+          email: prev.email || user.email || "",
+        }));
+      }
+    } catch {
+      setIsLoggedIn(false);
+    }
+  }, []);
+
   const handleChange = (e) => {
-    e.preventDefault();
-    setFormData({ ...formData, [e.target.name]: e.target.value });
+    const { name, value } = e.target;
+    setFormData((prev) => ({ ...prev, [name]: value }));
+    if (messageSendingError) setMessageSendingError(null);
   };
 
   const handleFormSubmit = async (e) => {
     e.preventDefault();
     try {
       setResponseMessage(null);
-      // validate form data
-      if (!formData.name || !formData.email || !formData.message) {
+      setMessageSendingError(null);
+
+      const trimmedName = formData.name.trim();
+      const trimmedEmail = formData.email.trim();
+      const trimmedMessage = formData.message.trim();
+
+      if (!trimmedName || !trimmedEmail || !trimmedMessage) {
         setMessageSendingError("All fields are required.");
         return;
       }
-      // validate email format
-      if (
-        !/^[a-zA-Z0-9._:$!%-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,4}$/.test(
-          formData.email
-        )
-      ) {
-        setMessageSendingError("Invalid email. Please enter valid email.");
+
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(trimmedEmail)) {
+        setMessageSendingError("Please enter a valid email address.");
         return;
       }
 
       setLoading(true);
-      const response = await axios.post(
-        `${BASE_URL}/api/v1/user-information/contact-us`,
-        formData
-      );
+      await axios.post(`${BASE_URL}/api/v1/user-information/contact-us`, {
+        name: trimmedName,
+        email: trimmedEmail,
+        message: trimmedMessage,
+      });
+
       setLoading(false);
-      setMessageSendingError(null);
       setResponseMessage(
-        "Message sent successfully. We will reach out to you soon."
+        "Message sent successfully! We will reach out to you soon."
       );
-      message.success(
-        "Message sent successfully. We will reach out to you soon."
-      );
-      setTimeout(() => {
-        navigate("/");
-      }, 2000);
+      message.success("Message sent successfully!");
+      setFormData((prev) => ({ ...prev, message: "" }));
+
+      if (!isLoggedIn) {
+        setTimeout(() => {
+          navigate("/");
+        }, 2000);
+      }
     } catch (error) {
       setLoading(false);
       setResponseMessage(null);
       setMessageSendingError(getResponseError(error));
-      message.error(
-        "Something went wrong in sending message. Please try again."
-      );
+      message.error("Something went wrong while sending your message.");
     }
   };
 
   return (
-    <>
-      <Header1 />
-      <div className="auth-page-wrapper">
-        <div className="contact-content">
-          <div className="contact-container">
-            <div className="contact-form-wrapper">
-              <div className="contact-info">
-                <div className="contact-detail">
-                  <div className="contact-icon">
-                    <HomeOutlined />
-                  </div>
-                  <div className="contact-info-content">
-                    <div className="contact-topic">Address</div>
-                    <div className="contact-text">Prakash & Company Pvt. Ltd, BCIT Park</div>
-                    <div className="contact-text">Bangalore, Karnataka, India 560064</div>
-                  </div>
-                </div>
-                <div className="contact-detail">
-                  <div className="contact-icon">
-                    <PhoneOutlined />
-                  </div>
-                  <div className="contact-info-content">
-                    <div className="contact-topic">Phone</div>
-                    <div className="contact-text">+91 8873323323</div>
-                    <div className="contact-text">+91 8873323323</div>
-                  </div>
-                </div>
-                <div className="contact-detail">
-                  <div className="contact-icon">
-                    <MailOutlined />
-                  </div>
-                  <div className="contact-info-content">
-                    <div className="contact-topic">Email</div>
-                    <div className="contact-text">
-                      <a href="mailto:prakash8873saw@gmail.com">
-                        prakash8873saw@gmail.com
-                      </a>
-                    </div>
-                    <div className="contact-text">
-                      <a href="mailto:info.prakash.company@gmail.com">
-                        info.prakash.company@gmail.com
-                      </a>
-                    </div>
+    <PublicOrAuthLayout>
+      <div className="contact-page-shell">
+        <div className="contact-card">
+          {/* Left Info Panel */}
+          <aside className="contact-info-panel">
+            <div>
+              <span className="contact-eyebrow">Support &amp; Feedback</span>
+              <h2 className="contact-info-heading">Let&rsquo;s get in touch</h2>
+              <p className="contact-info-sub">
+                Have a question, feature idea, or need help with your account?
+                Send us a note and our team will respond promptly.
+              </p>
+            </div>
+
+            <div className="contact-info-items">
+              <div className="contact-info-row">
+                <span className="contact-info-icon">
+                  <HomeOutlined />
+                </span>
+                <div>
+                  <div className="contact-info-label">Office Address</div>
+                  <div className="contact-info-value">
+                    Prakash &amp; Company Pvt. Ltd, BCIT Park, Bangalore, Karnataka, India 560064
                   </div>
                 </div>
               </div>
-              <div className="contact-form">
-                <h2 className="header-name">Send Us Message</h2>
-                <p className="contact-description">
-                  If you have any inquiries, feedback, or require assistance related to
-                  the Expense Management System application, please feel free to send us
-                  a message. We are here to help and will respond to you as soon as possible.
-                </p>
-                <form onSubmit={handleFormSubmit}>
-                  <div className="input-box">
-                    <input
-                      type="text"
-                      id="name"
-                      name="name"
-                      placeholder="Enter your name"
-                      onChange={handleChange}
-                      value={formData.name}
-                    />
-                  </div>
-                  <div className="input-box">
-                    <input
-                      type="text"
-                      id="email"
-                      name="email"
-                      placeholder="Enter your email"
-                      onChange={handleChange}
-                      value={formData.email}
-                    />
-                  </div>
-                  <div className="input-box message-box">
-                    <textarea
-                      id="message"
-                      name="message"
-                      placeholder="How can we help you?..."
-                      onChange={handleChange}
-                      value={formData.message}
-                    />
-                  </div>
 
-                  {messageSendingError && (
-                    <Alert
-                      message={messageSendingError}
-                      type="error"
-                      showIcon
-                      style={{ marginBottom: 10 }}
-                    />
-                  )}
-                  {responseMessage && (
-                    <Alert
-                      message={responseMessage}
-                      type="success"
-                      showIcon
-                      style={{ marginBottom: 10 }}
-                    />
-                  )}
-                  <div className="button pb-0 mt-0 d-flex justify-content-center">
-                    <button className="btn" type="submit" disabled={loading}>
-                      {loading ? <LoadingOutlined /> : "Send Now"}
-                    </button>
+              <div className="contact-info-row">
+                <span className="contact-info-icon">
+                  <PhoneOutlined />
+                </span>
+                <div>
+                  <div className="contact-info-label">Phone</div>
+                  <a href="tel:+918873323323" className="contact-info-link">
+                    +91 8873323323
+                  </a>
+                </div>
+              </div>
+
+              <div className="contact-info-row">
+                <span className="contact-info-icon">
+                  <MailOutlined />
+                </span>
+                <div>
+                  <div className="contact-info-label">Email</div>
+                  <div className="contact-email-stack">
+                    <a
+                      href="mailto:info.prakash.company@gmail.com"
+                      className="contact-info-link"
+                    >
+                      info.prakash.company@gmail.com
+                    </a>
+                    <a
+                      href="mailto:prakash8873saw@gmail.com"
+                      className="contact-info-link"
+                    >
+                      prakash8873saw@gmail.com
+                    </a>
                   </div>
-                </form>
+                </div>
+              </div>
+
+              <div className="contact-info-row">
+                <span className="contact-info-icon">
+                  <ClockCircleOutlined />
+                </span>
+                <div>
+                  <div className="contact-info-label">Response Time</div>
+                  <div className="contact-info-value">
+                    Typically within 24 business hours (Mon &ndash; Sat)
+                  </div>
+                </div>
               </div>
             </div>
-          </div>
+          </aside>
+
+          {/* Right Form Panel */}
+          <section className="contact-form-panel">
+            <div className="contact-form-header">
+              <h1>Send Us a Message</h1>
+              <p>
+                Fill out the form below and we&rsquo;ll get back to you as soon as possible.
+              </p>
+            </div>
+
+            <form onSubmit={handleFormSubmit} className="contact-modern-form" noValidate>
+              <div className="contact-grid-2">
+                <div className="contact-field">
+                  <label htmlFor="contact-name">Full Name</label>
+                  <input
+                    id="contact-name"
+                    name="name"
+                    type="text"
+                    placeholder="Enter your name"
+                    value={formData.name}
+                    onChange={handleChange}
+                  />
+                </div>
+
+                <div className="contact-field">
+                  <label htmlFor="contact-email">Email Address</label>
+                  <input
+                    id="contact-email"
+                    name="email"
+                    type="email"
+                    placeholder="you@example.com"
+                    value={formData.email}
+                    onChange={handleChange}
+                  />
+                </div>
+              </div>
+
+              <div className="contact-field">
+                <label htmlFor="contact-message">Message</label>
+                <textarea
+                  id="contact-message"
+                  name="message"
+                  rows={5}
+                  placeholder="Tell us how we can help you..."
+                  value={formData.message}
+                  onChange={handleChange}
+                  maxLength={1000}
+                />
+                <span className="contact-char-count">
+                  {formData.message.length}/1000
+                </span>
+              </div>
+
+              {messageSendingError && (
+                <Alert
+                  message={messageSendingError}
+                  type="error"
+                  showIcon
+                  style={{ borderRadius: 10 }}
+                />
+              )}
+
+              {responseMessage && (
+                <Alert
+                  message={responseMessage}
+                  type="success"
+                  showIcon
+                  style={{ borderRadius: 10 }}
+                />
+              )}
+
+              <Button
+                type="primary"
+                htmlType="submit"
+                loading={loading}
+                icon={<SendOutlined />}
+                className="contact-submit-btn"
+              >
+                {loading ? "Sending..." : "Send Message"}
+              </Button>
+            </form>
+          </section>
         </div>
       </div>
-      <Footer />
-    </>
+    </PublicOrAuthLayout>
   );
 };
 

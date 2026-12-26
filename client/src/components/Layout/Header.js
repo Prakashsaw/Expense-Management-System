@@ -1,162 +1,110 @@
-import React, { useState, useEffect } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import React from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Dropdown, Button } from "antd";
 import {
+  MenuOutlined,
+  PlusOutlined,
   UserOutlined,
+  LockOutlined,
   DownOutlined,
-  EditOutlined,
-  PoweroffOutlined,
-  LogoutOutlined,
-  ExclamationCircleOutlined,
+  MenuFoldOutlined,
+  MenuUnfoldOutlined,
 } from "@ant-design/icons";
-import { Dropdown, message, Button, Modal } from "antd";
-import "../../styles/HeaderStyles.css";
-import logo from "../../../src/Images/logo.png";
-const Header = () => {
-  const [loginUser, setLoginUser] = useState("");
-  const [isLogoutModalVisible, setIsLogoutModalVisible] = useState(false);
+import ThemeToggle from "../common/ThemeToggle";
+import "./TopBar.css";
+
+const PAGE_META = [
+  { match: "/user/transactions", title: "Transactions", subtitle: "Track, filter & export every entry" },
+  { match: "/user/analytics", title: "Analytics", subtitle: "Visual insights into income & spending" },
+  { match: "/user/budgets", title: "Budgets", subtitle: "Monitor spending limits & alerts" },
+  { match: "/user/bills", title: "Bill Reminders", subtitle: "Stay ahead of upcoming due dates" },
+  { match: "/user/categories", title: "Categories", subtitle: "Organize income & expense labels" },
+  { match: "/user/groups", title: "Group Expenses", subtitle: "Split bills & settle balances" },
+  { match: "/user/user-profile", title: "My Profile", subtitle: "Manage your account details & security" },
+  { match: "/contact-us", title: "Contact Us", subtitle: "Get help or send us feedback" },
+  { match: "/about-us", title: "About Us", subtitle: "Learn about ExpensePro & our mission" },
+  { match: "/user/goals", title: "Savings Goals", subtitle: "Track targets and allocate your savings" },
+  { match: "/terms-conditions", title: "Terms & Conditions", subtitle: "Service terms and usage guidelines" },
+  { match: "/privacy-policy", title: "Privacy Policy", subtitle: "How we protect your personal data" },
+  { match: "/user", title: "Dashboard", subtitle: "Your financial overview at a glance" },
+];
+
+const Header = ({
+  user,
+  collapsed,
+  onToggleCollapse,
+  onOpenMobile,
+}) => {
+  const location = useLocation();
   const navigate = useNavigate();
-  useEffect(() => {
-    const user = JSON.parse(localStorage.getItem("user"));
-    if (user) {
-      setLoginUser(user);
-    }
-  }, []);
 
-  // Handle user logout - show confirmation modal
-  const logoutHandler = () => {
-    setIsLogoutModalVisible(true);
-  };
+  const currentMeta =
+    PAGE_META.find((item) =>
+      item.match === "/user"
+        ? location.pathname === "/user"
+        : location.pathname.startsWith(item.match)
+    ) || PAGE_META[PAGE_META.length - 1];
 
-  // Confirm logout and perform actual logout
-  const confirmLogout = () => {
-    localStorage.removeItem("user");
-    message.success("Logout Successfully");
-    navigate("/");
-  };
-
-  // Check if user is a Google auth user (they don't have change password option)
-  const isGoogleUser = loginUser && loginUser.registeredWith === "GOOGLE";
-
-  const items = [
+  const menuItems = [
     {
-      label: <Link to="/user/user-profile">My Profile</Link>,
-      key: "1",
+      key: "profile",
       icon: <UserOutlined />,
-      link: "/login",
-    },
-    // Only show Change Password for email/password users, not Google users
-    ...(isGoogleUser ? [] : [{
-      label: <Link to="/user/change-password">Change Password</Link>,
-      key: "2",
-      icon: <EditOutlined />,
-    }]),
-    {
-      type: "divider",
+      label: <Link to="/user/user-profile">My Profile</Link>,
     },
     {
-      label: (
-        <div 
-          className="logout-menu-item"
-          onClick={logoutHandler}
-        >
-          <LogoutOutlined />
-          <span>Logout</span>
-        </div>
-      ),
-      key: "3",
-      danger: true,
+      key: "security",
+      icon: <LockOutlined />,
+      label: <Link to="/user/user-profile?tab=security">Security &amp; Password</Link>,
     },
   ];
-  const menuProps = {
-    items,
-  };
 
   return (
-    <>
-      <nav className="navbar navbar-expand-lg bg-dark sticky-top">
-        <Link className="navbar-brand" to="/user">
-          <img src={logo} alt="logo" />
-          Expense Management System
-        </Link>
-        <div className="container-fluid">
-          <button
-            className="responsive-btn navbar-toggler"
-            type="button"
-            data-bs-toggle="collapse"
-            data-bs-target="#navbarToggleExternalContent"
-            aria-controls="navbarToggleExternalContent"
-            aria-expanded="false"
-            aria-label="Toggle navigation"
-          >
-            <span className="navbar-toggler-icon align-end" />
-          </button>
-          <div
-            className="collapse navbar-collapse"
-            id="navbarToggleExternalContent"
-          >
-            <ul className="navbar-nav ms-auto mb-2 mb-lg-0 ">
-              <li className="nav-item">
-                <h6 className="nav-link">
-                  <Button className="nav-item home-btn">
-                    <Link to="/user" style={{ color: 'inherit', textDecoration: 'none' }}>Home</Link>
-                  </Button>
-                </h6>
-              </li>
-              <li className="nav-item">
-                {" "}
-                <h6 className="nav-link ">
-                  <Dropdown.Button
-                    menu={menuProps}
-                    placement="bottom"
-                    // icon={<UserOutlined />}
-                    icon={<DownOutlined />}
-                  >
-                    {loginUser && loginUser.name}
-                  </Dropdown.Button>
-                </h6>{" "}
-              </li>
-            </ul>
-          </div>
-        </div>
-      </nav>
+    <header className="app-topbar">
+      <div className="topbar-left">
+        <button
+          type="button"
+          className="topbar-icon-btn mobile-only"
+          onClick={onOpenMobile}
+          aria-label="Open navigation menu"
+        >
+          <MenuOutlined />
+        </button>
 
-      {/* Logout Confirmation Modal */}
-      <Modal
-        title={
-          <span style={{ color: "#ff4d4f" }}>
-            <ExclamationCircleOutlined style={{ marginRight: 8, color: "#ff4d4f" }} />
-            Confirm Logout
-          </span>
-        }
-        open={isLogoutModalVisible}
-        onCancel={() => setIsLogoutModalVisible(false)}
-        footer={[
-          <Button
-            key="cancel"
-            onClick={() => setIsLogoutModalVisible(false)}
-          >
-            Cancel
-          </Button>,
-          <Button
-            key="logout"
-            type="primary"
-            danger
-            icon={<LogoutOutlined />}
-            onClick={confirmLogout}
-          >
-            Logout
-          </Button>,
-        ]}
-        width={500}
-        className="logout-confirmation-modal"
-      >
-        <div style={{ padding: "10px 0" }}>
-          <p style={{ fontSize: "15px", marginBottom: "0", fontWeight: 500 }}>
-            Are you sure you want to logout from the Expense Management System?
-          </p>
+        <button
+          type="button"
+          className="topbar-icon-btn desktop-only"
+          onClick={onToggleCollapse}
+          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+        >
+          {collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
+        </button>
+
+        <div className="topbar-title-group">
+          <h1 className="topbar-title">{currentMeta.title}</h1>
+          <span className="topbar-subtitle">{currentMeta.subtitle}</span>
         </div>
-      </Modal>
-    </>
+      </div>
+
+      <div className="topbar-right">
+        <Button
+          type="primary"
+          icon={<PlusOutlined />}
+          className="topbar-add-btn"
+          onClick={() => navigate("/user/transactions?new=1")}
+        >
+          <span className="topbar-add-btn-text">Add Transaction</span>
+        </Button>
+
+        <ThemeToggle />
+
+        <Dropdown menu={{ items: menuItems }} placement="bottomRight" trigger={["click"]}>
+          <button type="button" className="topbar-user-btn" aria-label="Account menu">
+            <span className="topbar-user-name">{user?.name || "Account"}</span>
+            <DownOutlined className="topbar-user-chevron" />
+          </button>
+        </Dropdown>
+      </div>
+    </header>
   );
 };
 

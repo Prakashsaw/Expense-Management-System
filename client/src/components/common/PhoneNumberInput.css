@@ -5,9 +5,10 @@
   align-items: stretch !important;
   gap: 0 !important;
   position: relative;
-  border: 1px solid #d9d9d9;
+  border: 1px solid var(--border-subtle, #cbd5e1);
   border-radius: 6px;
-  background: #fff;
+  background: var(--bg-primary, #fff);
+  color: var(--text-primary);
   transition: all 0.3s;
   overflow: hidden;
 }
@@ -20,8 +21,8 @@
 .phone-number-input-group .country-code-select {
   flex-shrink: 0 !important;
   width: auto !important;
-  min-width: 85px;
-  max-width: 120px;
+  min-width: 76px;
+  max-width: 110px;
   border: none !important;
 }
 
@@ -62,7 +63,7 @@
   transform: translateY(-50%);
   width: 1px;
   height: 60%;
-  background: #d9d9d9;
+  background: var(--border-subtle, #d9d9d9);
 }
 
 /* Focus state for the entire group */
@@ -91,14 +92,31 @@
 
 .country-code {
   font-weight: 500;
-  color: #1f2937;
+  color: var(--text-primary);
 }
 
 .country-name-hover {
   display: none;
   margin-left: auto;
-  color: #6b7280;
+  color: var(--text-secondary);
   font-size: 13px;
+}
+
+.dark-mode .phone-number-input-group {
+  background: var(--bg-elevated) !important;
+  border-color: var(--border-subtle) !important;
+}
+
+.dark-mode .phone-number-input-group .ant-input,
+.dark-mode .phone-number-input-group .ant-select-selection-item,
+.dark-mode .phone-number-input-group .ant-select-arrow,
+.dark-mode .phone-number-input-group .anticon {
+  color: var(--text-primary) !important;
+  background: transparent !important;
+}
+
+.dark-mode .phone-number-input-group .ant-input::placeholder {
+  color: var(--text-light) !important;
 }
 
 /* Show country name on hover */

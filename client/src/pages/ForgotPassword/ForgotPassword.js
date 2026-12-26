@@ -1,14 +1,19 @@
 import React, { useState } from "react";
-import { Alert, Form, Input, message } from "antd";
-import { LoadingOutlined, MailOutlined } from "@ant-design/icons";
+import { Alert, Button, Form, Input, message } from "antd";
+import {
+  MailOutlined,
+  SafetyCertificateOutlined,
+  LockOutlined,
+  ArrowLeftOutlined,
+} from "@ant-design/icons";
 import { Link, useNavigate } from "react-router-dom";
-import "./ForgotPassword.css";
-import Spinner from "../../components/Spinner";
 import axios from "axios";
 import { BASE_URL } from "../../utils/baseURL";
 import { getResponseError } from "../../utils/getResponseError";
 import Header1 from "../../components/Layout/Header1";
 import Footer from "../../components/Layout/Footer";
+import logo from "../../Images/logo.png";
+import "../../styles/AuthPages.css";
 
 const ForgotPassword = () => {
   const [loading, setLoading] = useState(false);
@@ -17,93 +22,112 @@ const ForgotPassword = () => {
 
   const submitHandler = async (values) => {
     try {
-      // Email validation
-      if (!values.email.includes("@") || !values.email.includes(".")) {
-        setForgotPasswordError(
-          "Please enter a valid email address. Include '@' and ' . '"
-        );
-        return;
-      }
+      setForgotPasswordError(null);
       setLoading(true);
-      await axios.post(
-        `${BASE_URL}/api/v1/users/send-reset-password-email`,
-        values
-      );
+      await axios.post(`${BASE_URL}/api/v1/users/send-reset-password-email`, {
+        email: values.email.trim(),
+      });
       setLoading(false);
-      message.success("Forgot Password Email sent Successfully...");
+      message.success("Password reset link sent to your email!");
       navigate("/forgot-email-sent");
     } catch (error) {
-      console.log(error);
       setLoading(false);
-      setForgotPasswordError(getResponseError(error));
-      message.error("Something went wrong in sending reset password email...!");
+      const errMsg = getResponseError(error);
+      setForgotPasswordError(errMsg);
+      message.error(errMsg || "Failed to send password reset email.");
     }
   };
+
   return (
-    <>
+    <div className="modern-auth-page">
       <Header1 />
-      <div className="auth-page-wrapper">
-        <div className="forgot-password-content">
-          <div className="forgot-password-page">
-            {loading && <Spinner />}
-            <div className="forgot-password-form">
+      <main className="modern-auth-main">
+        <div className="modern-auth-card">
+          <aside className="auth-brand-panel">
+            <div className="auth-brand-top">
+              <img src={logo} alt="ExpensePro logo" className="auth-brand-logo" />
+              <div>
+                <div className="auth-brand-title">ExpensePro</div>
+                <div className="auth-brand-sub">Account Recovery</div>
+              </div>
+            </div>
+            <div className="auth-brand-copy">
+              <h2>Forgot your password? No worries.</h2>
+              <p>
+                Enter the email address registered with your account and we&rsquo;ll
+                send a secure, time-limited link to reset your password.
+              </p>
+            </div>
+            <div className="auth-feature-list">
+              <div className="auth-feature-item">
+                <span className="auth-feature-icon"><SafetyCertificateOutlined /></span>
+                <span>One-time encrypted reset token</span>
+              </div>
+              <div className="auth-feature-item">
+                <span className="auth-feature-icon"><LockOutlined /></span>
+                <span>All passwords hashed with Bcrypt</span>
+              </div>
+            </div>
+          </aside>
+
+          <section className="auth-form-panel">
+            <div className="auth-form-header">
+              <h1>Reset access</h1>
+              <p>We&rsquo;ll email you instructions to create a new password.</p>
+            </div>
+
             <Form
               layout="vertical"
-              initialValues={{
-                remember: true,
-              }}
               onFinish={submitHandler}
               autoComplete="off"
+              requiredMark="optional"
             >
-              <h2 className="header-name">Forgot Password?</h2>
-              <p className="forgot-password-description">
-                Please enter your email address you use to sign in. You will
-                receive a link to create a new password via email.
-              </p>
-
               <Form.Item
-                label="Email"
+                label="Email Address"
                 name="email"
                 rules={[
-                  {
-                    required: true,
-                    message: "Please enter your valid email...!",
-                  },
+                  { required: true, message: "Please enter your email address." },
+                  { type: "email", message: "Please enter a valid email address." },
                 ]}
               >
                 <Input
                   prefix={<MailOutlined />}
-                  className="form-input"
-                  type="text"
-                  placeholder="Email"
+                  className="auth-input-modern"
+                  type="email"
+                  placeholder="you@example.com"
                   size="large"
                 />
               </Form.Item>
+
               {forgotPasswordError && (
                 <Alert
                   message={forgotPasswordError}
                   type="error"
                   showIcon
-                  style={{ marginBottom: 15 }}
+                  style={{ marginBottom: 14, borderRadius: 10 }}
                 />
               )}
 
-              <div className="pb-2 mt-2 d-flex justify-content-center">
-                <button className="btn" disabled={loading}>
-                  {loading ? <LoadingOutlined /> : "Get Password Reset Link"}
-                </button>
-              </div>
-              <div className="link1  pt-2 d-flex justify-content-center">
-                Remember your password?
-                <Link to="/login">Login!</Link>
-              </div>
+              <Button
+                type="primary"
+                htmlType="submit"
+                loading={loading}
+                className="auth-submit-btn"
+              >
+                {loading ? "Sending link..." : "Send Reset Link"}
+              </Button>
             </Form>
-            </div>
-          </div>
+
+            <p className="auth-switch-text">
+              <Link to="/login" className="auth-link">
+                <ArrowLeftOutlined /> Back to Sign In
+              </Link>
+            </p>
+          </section>
         </div>
-      </div>
+      </main>
       <Footer />
-    </>
+    </div>
   );
 };
 

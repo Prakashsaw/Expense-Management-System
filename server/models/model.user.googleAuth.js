@@ -28,6 +28,10 @@ const googleAuthUserSchema = new mongoose.Schema(
       type: String,
       default: "Not Provided",
     },
+    phoneCountryCode: {
+      type: String,
+      default: "+91",
+    },
     isPhoneVerified: {
       type: Boolean,
       default: false,
@@ -55,6 +59,18 @@ const googleAuthUserSchema = new mongoose.Schema(
     gender: {
       type: String,
       default: "Prefer not to say",
+    },
+    acceptedTerms: {
+      type: Boolean,
+      default: false,
+    },
+    acceptedTermsAt: {
+      type: Date,
+      default: null,
+    },
+    termsVersion: {
+      type: String,
+      default: null,
     },
   },
   { timestamps: true }

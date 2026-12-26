@@ -1,218 +1,301 @@
 import React, { useState, useEffect } from "react";
-import { Form, Input, message, Alert, Checkbox } from "antd";
+import { Form, Input, Button, message, Alert, Checkbox } from "antd";
 import { Link, useNavigate } from "react-router-dom";
 import axios from "axios";
-import "../styles/RegisterPage.css";
-import { getResponseError } from "../utils/getResponseError";
-import { BASE_URL } from "../utils/baseURL";
 import {
-  LoadingOutlined,
   LockOutlined,
   MailOutlined,
-  PhoneFilled,
   UserOutlined,
+  SafetyCertificateOutlined,
+  AreaChartOutlined,
+  WalletOutlined,
+  TeamOutlined,
 } from "@ant-design/icons";
+import PhoneNumberInput, { parsePhoneValue } from "../components/common/PhoneNumberInput";
+import { getResponseError } from "../utils/getResponseError";
+import { BASE_URL } from "../utils/baseURL";
 import Footer from "../components/Layout/Footer";
 import Header1 from "../components/Layout/Header1";
+import logo from "../Images/logo.png";
+import "../styles/AuthPages.css";
+
+const TERMS_VERSION = "2026-12";
+
+const GoogleIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+    <path
+      fill="#4285F4"
+      d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+    />
+    <path
+      fill="#34A853"
+      d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+    />
+    <path
+      fill="#FBBC05"
+      d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"
+    />
+    <path
+      fill="#EA4335"
+      d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
+    />
+  </svg>
+);
 
 const Register = () => {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [registerError, setRegisterError] = useState(null);
   const [responseMessage, setResponseMessage] = useState(null);
-  //from submit
+
   const submitHandler = async (values) => {
     try {
-      // validate all frontend validation
-      // Email validation
-      if (!values.email.includes("@") || !values.email.includes(".")) {
+      setRegisterError(null);
+      setResponseMessage(null);
+
+      // Double-check explicit Terms & Privacy consent
+      if (values.acceptedTerms !== true) {
         setRegisterError(
-          "Please enter a valid email address. Include '@' and ' . '"
+          "You must agree to the Terms & Conditions and Privacy Policy to sign up."
         );
         return;
       }
-      // Phone number is optional here but if provided then if firt digit is 0 then it should be 11 digits long and if not then it should be 10 digits long only
-      if (values.phoneNumber) {
-        if (values.phoneNumber.length < 10) {
-          setRegisterError("Phone number must be atleast 10 digits long...!");
+
+      // Optional phone validation with country code
+      const parsedPhone = parsePhoneValue(values.phoneNumber, "+91");
+      if (parsedPhone.number) {
+        if (parsedPhone.countryCode === "+91" && !/^[6-9]\d{9}$/.test(parsedPhone.number)) {
+          setRegisterError("Please enter a valid 10-digit Indian mobile number.");
           return;
         }
-        if (values.phoneNumber[0] === "0" && values.phoneNumber.length !== 11) {
-          setRegisterError(
-            "Phone number must be 11 digits long if it starts with 0...!"
-          );
+        if (parsedPhone.countryCode !== "+91" && !/^\d{6,15}$/.test(parsedPhone.number)) {
+          setRegisterError("Please enter a valid phone number (6–15 digits).");
           return;
         }
-        if (values.phoneNumber[0] !== "0" && values.phoneNumber.length !== 10) {
-          setRegisterError(
-            "Phone number must be 10 digits long if it does not start with 0...!"
-          );
-          return;
-        }
-        if (isNaN(values.phoneNumber)) {
-          setRegisterError("Phone number must be a number...!");
-          return;
-        }
-      }
-      
-      // Password validation
-      if (values.password.length < 8) {
-        setRegisterError("Password must be atleast 8 characters long...!");
-        return;
       }
 
       if (values.password !== values.confirmPassword) {
-        setRegisterError("Password and confirm password should be same...!");
+        setRegisterError("Password and confirm password must match.");
         return;
       }
 
       setLoading(true);
-      await axios.post(`${BASE_URL}/api/v1/users/register`, values);
+      await axios.post(`${BASE_URL}/api/v1/users/register`, {
+        name: values.name.trim(),
+        email: values.email.trim(),
+        phoneNumber: parsedPhone.fullNumber || "Not Provided",
+        phoneCountryCode: parsedPhone.countryCode || "+91",
+        password: values.password,
+        acceptedTerms: true,
+        termsVersion: TERMS_VERSION,
+      });
+
       setLoading(false);
-      message.success("Registration Successfull");
+      message.success("Registration successful!");
       setResponseMessage(
-        "Successfully Registered. Please check your email for email verification link."
+        "Account created! Please check your email for the verification link."
       );
-      setRegisterError(null);
       setTimeout(() => {
         navigate("/signup-success");
       }, 1000);
     } catch (error) {
       setLoading(false);
       setResponseMessage(null);
-      setRegisterError(getResponseError(error));
-      message.error("Something went wrong");
+      const errMsg = getResponseError(error);
+      setRegisterError(errMsg);
+      message.error(errMsg || "Registration failed");
     }
   };
 
-  const handleClickSignUpWithGoogle = async () => {
+  const handleClickSignUpWithGoogle = () => {
     window.open(`${BASE_URL}/auth/google`, "_self");
   };
 
-  //prevent for login user
   useEffect(() => {
     if (localStorage.getItem("user")) {
       navigate("/user");
     }
   }, [navigate]);
+
   return (
-    <div className="auth-page-wrapper">
+    <div className="modern-auth-page">
       <Header1 />
-      <div className="register-content">
-        <div className="register-page">
-          <div className="col-md-5 register-form">
+      <main className="modern-auth-main">
+        <div className="modern-auth-card signup-card">
+          {/* Left Branding Panel */}
+          <aside className="auth-brand-panel">
+            <div className="auth-brand-top">
+              <img src={logo} alt="ExpensePro logo" className="auth-brand-logo" />
+              <div>
+                <div className="auth-brand-title">ExpensePro</div>
+                <div className="auth-brand-sub">Expense Management System</div>
+              </div>
+            </div>
+
+            <div className="auth-brand-copy">
+              <h2>Start tracking every rupee in minutes.</h2>
+              <p>
+                Create your free account to organize expenses, hit monthly
+                budgets, and split bills with roommates, friends, or family.
+              </p>
+            </div>
+
+            <div className="auth-feature-list">
+              <div className="auth-feature-item">
+                <span className="auth-feature-icon"><SafetyCertificateOutlined /></span>
+                <span>Bcrypt-encrypted passwords &amp; JWT sessions</span>
+              </div>
+              <div className="auth-feature-item">
+                <span className="auth-feature-icon"><AreaChartOutlined /></span>
+                <span>Visual insights &amp; one-click Excel exports</span>
+              </div>
+              <div className="auth-feature-item">
+                <span className="auth-feature-icon"><WalletOutlined /></span>
+                <span>Custom categories &amp; flexible budgets</span>
+              </div>
+              <div className="auth-feature-item">
+                <span className="auth-feature-icon"><TeamOutlined /></span>
+                <span>Shared groups with balance settlements</span>
+              </div>
+            </div>
+          </aside>
+
+          {/* Right Compact Form Panel */}
+          <section className="auth-form-panel compact">
+            <div className="auth-form-header">
+              <h1>Create account</h1>
+              <p>Fill in your details below to get started.</p>
+            </div>
+
             <Form
               layout="vertical"
-              initialValues={{
-                remember: true,
-              }}
+              initialValues={{ acceptedTerms: false }}
               onFinish={submitHandler}
               autoComplete="off"
+              requiredMark="optional"
             >
-              <h2 className="header-name">Sign Up</h2>
+              <div className="auth-grid-2">
+                <Form.Item
+                  label="Full Name"
+                  name="name"
+                  rules={[{ required: true, message: "Please enter your name." }]}
+                >
+                  <Input
+                    prefix={<UserOutlined />}
+                    className="auth-input-modern"
+                    placeholder="John Doe"
+                  />
+                </Form.Item>
+
+                <Form.Item
+                  label="Phone Number"
+                  name="phoneNumber"
+                >
+                  <PhoneNumberInput
+                    placeholder="Mobile number"
+                    defaultCountryCode="+91"
+                    size="large"
+                    className="auth-phone-input"
+                  />
+                </Form.Item>
+              </div>
 
               <Form.Item
-                label="Name"
-                name="name"
-                rules={[
-                  {
-                    required: true,
-                    message: "Please enter your name...!",
-                  },
-                ]}
-              >
-                <Input
-                  prefix={<UserOutlined />}
-                  className="form-input"
-                  type="text"
-                  placeholder="Please enter your name"
-                  size="large"
-                />
-              </Form.Item>
-              <Form.Item
-                label="Email"
+                label="Email Address"
                 name="email"
                 rules={[
-                  {
-                    required: true,
-                    message: "Please enter your valid eamil...!",
-                  },
+                  { required: true, message: "Please enter your email address." },
+                  { type: "email", message: "Please enter a valid email address." },
                 ]}
               >
                 <Input
                   prefix={<MailOutlined />}
-                  className="form-input"
-                  type="text"
-                  placeholder="Enter your valid email address"
-                  size="large"
-                />
-              </Form.Item>
-              <Form.Item
-                label="Phone Number"
-                name="phoneNumber"
-                rules={[
-                  {
-                    required: false,
-                    message: "Enter your phone number...!",
-                  },
-                ]}
-              >
-                <Input
-                  prefix={<PhoneFilled />}
-                  className="form-input"
-                  type="number"
-                  placeholder="Phone Number"
-                  size="large"
-                />
-              </Form.Item>
-              <Form.Item
-                label="Password"
-                name="password"
-                rules={[
-                  {
-                    required: true,
-                    message: "Password must be a strong password...!",
-                  },
-                ]}
-              >
-                <Input.Password
-                  prefix={<LockOutlined />}
-                  className="form-input"
-                  type="password"
-                  placeholder="Create password"
-                  size="large"
-                />
-              </Form.Item>
-              <Form.Item
-                label="Confirm Password"
-                name="confirmPassword"
-                rules={[
-                  {
-                    required: true,
-                    message: "Password must be a strong password...!",
-                  },
-                ]}
-              >
-                <Input.Password
-                  prefix={<LockOutlined />}
-                  className="form-input"
-                  type="password"
-                  placeholder="Re-enter password"
-                  size="large"
+                  className="auth-input-modern"
+                  type="email"
+                  placeholder="you@example.com"
                 />
               </Form.Item>
 
-              <Form.Item name="remember" valuePropName="checked" noStyle>
+              <div className="auth-grid-2">
+                <Form.Item
+                  label="Password"
+                  name="password"
+                  rules={[
+                    { required: true, message: "Please create a password." },
+                    { min: 8, message: "At least 8 characters." },
+                  ]}
+                  tooltip="Use 8+ chars with uppercase, lowercase, number, and symbol."
+                >
+                  <Input.Password
+                    prefix={<LockOutlined />}
+                    className="auth-input-modern"
+                    placeholder="Strong password"
+                  />
+                </Form.Item>
+
+                <Form.Item
+                  label="Confirm Password"
+                  name="confirmPassword"
+                  dependencies={["password"]}
+                  rules={[
+                    { required: true, message: "Please confirm your password." },
+                    ({ getFieldValue }) => ({
+                      validator(_, value) {
+                        if (!value || getFieldValue("password") === value) {
+                          return Promise.resolve();
+                        }
+                        return Promise.reject(new Error("Passwords do not match."));
+                      },
+                    }),
+                  ]}
+                >
+                  <Input.Password
+                    prefix={<LockOutlined />}
+                    className="auth-input-modern"
+                    placeholder="Re-enter password"
+                  />
+                </Form.Item>
+              </div>
+
+              <Form.Item
+                name="acceptedTerms"
+                valuePropName="checked"
+                className="auth-terms-item"
+                rules={[
+                  {
+                    validator: (_, value) =>
+                      value === true
+                        ? Promise.resolve()
+                        : Promise.reject(
+                            new Error(
+                              "Please accept the Terms & Conditions and Privacy Policy."
+                            )
+                          ),
+                  },
+                ]}
+              >
                 <Checkbox>
-                  I agree to the{" "}
-                  <Link className="link link1" to="/terms-conditions">
-                    Terms & Conditions
-                  </Link>{" "}
-                  and{" "}
-                  <Link className="link link1" to="/privacy-policy">
-                    Privacy policy
-                  </Link>
-                  .
+                  <span className="auth-terms-text">
+                    I agree to the{" "}
+                    <Link
+                      className="auth-link"
+                      to="/terms-conditions"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Terms &amp; Conditions
+                    </Link>{" "}
+                    and{" "}
+                    <Link
+                      className="auth-link"
+                      to="/privacy-policy"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Privacy Policy
+                    </Link>
+                    .
+                  </span>
                 </Checkbox>
               </Form.Item>
 
@@ -221,7 +304,7 @@ const Register = () => {
                   message={registerError}
                   type="error"
                   showIcon
-                  style={{ marginTop: 10 }}
+                  style={{ marginBottom: 12, borderRadius: 10 }}
                 />
               )}
               {responseMessage && (
@@ -229,34 +312,51 @@ const Register = () => {
                   message={responseMessage}
                   type="success"
                   showIcon
-                  style={{ marginTop: 10 }}
+                  style={{ marginBottom: 12, borderRadius: 10 }}
                 />
               )}
 
-              <div className="button pb-0 mt-0 d-flex justify-content-center">
-                <button className="btn" disabled={loading}>
-                  {loading ? <LoadingOutlined /> : "Sign Up"}
-                </button>
-              </div>
-              <div className="pt-2 d-flex justify-content-center">
-                <div className="text">
-                  Already Registered?
-                  <Link to="/login">Login!</Link>
-                </div>
-              </div>
+              <Button
+                type="primary"
+                htmlType="submit"
+                loading={loading}
+                className="auth-submit-btn"
+              >
+                {loading ? "Creating account..." : "Create Account"}
+              </Button>
             </Form>
 
-            <div className="line"></div>
+            <div className="auth-divider">or</div>
 
             <button
-              className="login-with-google-btn"
+              type="button"
+              className="auth-google-btn"
               onClick={handleClickSignUpWithGoogle}
             >
-              SignUp with Google
+              <GoogleIcon />
+              <span>Sign up with Google</span>
             </button>
-          </div>
+            <p className="auth-google-note">
+              By signing up with Google, you agree to our{" "}
+              <Link to="/terms-conditions" target="_blank" rel="noopener noreferrer" className="auth-link">
+                Terms
+              </Link>{" "}
+              and{" "}
+              <Link to="/privacy-policy" target="_blank" rel="noopener noreferrer" className="auth-link">
+                Privacy Policy
+              </Link>
+              .
+            </p>
+
+            <p className="auth-switch-text">
+              Already have an account?{" "}
+              <Link to="/login" className="auth-link">
+                Sign in
+              </Link>
+            </p>
+          </section>
         </div>
-      </div>
+      </main>
       <Footer />
     </div>
   );

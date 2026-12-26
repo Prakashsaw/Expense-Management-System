@@ -20,7 +20,30 @@ const app = express();
 //middlewares
 app.use(morgan("dev"));
 app.use(express.json());
-app.use(cors());
+
+// Configurable CORS allowlist (set CORS_ORIGINS comma-separated in production)
+const defaultAllowedOrigins = [
+  "http://localhost:3000",
+  "http://127.0.0.1:3000",
+  "https://expense-management-system-prakash.netlify.app",
+];
+const envAllowedOrigins = process.env.CORS_ORIGINS
+  ? process.env.CORS_ORIGINS.split(",").map((origin) => origin.trim()).filter(Boolean)
+  : [];
+const allowedOrigins = [...new Set([...defaultAllowedOrigins, ...envAllowedOrigins])];
+
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      // Allow requests with no origin (curl, mobile apps, server-to-server)
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error(`Origin ${origin} not allowed by CORS`));
+    },
+    credentials: true,
+  })
+);
 app.set("trust proxy", 1);
 
 //routes
@@ -36,11 +59,32 @@ app.use("/api/v1/transections", require("./routes/transectionRoutes"));
 // user information/help routes
 app.use("/api/v1/user-information", require("./routes/userInfoRoutes"));
 
+// category routes
+app.use("/api/v1/categories", require("./routes/categoryRoutes"));
+
+// budget routes
+app.use("/api/v1/budgets", require("./routes/budgetRoutes"));
+
+// bill reminder routes
+app.use("/api/v1/bills", require("./routes/billReminderRoutes"));
+
+// group expense routes
+app.use("/api/v1/groups", require("./routes/groupRoutes"));
+
+// financial savings goals routes
+app.use("/api/v1/goals", require("./routes/goalRoutes"));
+
 // admin routes
 app.use("/api/v1/admin", require("./routes/adminRoutes"));
 
 //port
-const PORT = 8000 || process.env.PORT;
+const PORT = process.env.PORT || 8000;
+
+// For backend keep-alive health check route
+app.get("/health", (req, res) => {
+  console.log("HEALTH CHECK HIT at: ", new Date().toISOString());
+  res.status(200).json({ status: "OK", timestamp: new Date().toISOString() });
+});
 
 //it is a test route just to see our server is working
 app.get("/", (req, res) => {
@@ -57,14 +101,15 @@ app.get("/", (req, res) => {
     </div>`);
 });
 
+// Initialize bill reminder scheduler
+const { initializeBillReminderScheduler } = require("./services/billReminderScheduler");
+initializeBillReminderScheduler();
+
+// Initialize 7-day account deletion & daily reminder scheduler (09:00 AM IST)
+const { initializeAccountDeletionScheduler } = require("./services/accountDeletionScheduler");
+initializeAccountDeletionScheduler();
+
 //listen server
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
-});
-
-
-// For backedn keep alive health check route
-app.get("/health", (req, res) => {
-  console.log("HEALTH CHECK HIT at: ", new Date().toISOString());
-  res.status(200).send("Backend server health check. Status: OK");
 });

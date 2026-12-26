@@ -3,7 +3,7 @@
   min-height: 100vh;
   width: 100%;
   max-width: 100vw;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: linear-gradient(135deg, #2563eb 0%, #1e3a8a 100%);
   position: relative;
   overflow: hidden;
   overflow-x: hidden;
@@ -72,6 +72,12 @@
   transition: all var(--transition-base);
 }
 
+.dark-mode .admin-login-form {
+  background: rgba(30, 41, 59, 0.95);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+}
+
 .admin-login-form:hover {
   box-shadow: 0 25px 70px rgba(0, 0, 0, 0.35);
   transform: translateY(-5px);
@@ -129,15 +135,21 @@
   background: rgba(255, 255, 255, 0.9);
 }
 
+.dark-mode .admin-login-input {
+  background: rgba(51, 65, 85, 0.9);
+  border-color: rgba(255, 255, 255, 0.1);
+  color: var(--text-primary);
+}
+
 .admin-login-input:hover {
   border-color: var(--primary-color);
-  box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.1);
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.1);
 }
 
 .admin-login-input:focus,
 .admin-login-input.ant-input-affix-wrapper-focused {
   border-color: var(--primary-color);
-  box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.2);
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2);
 }
 
 .admin-login-input .ant-input-prefix {
@@ -154,13 +166,13 @@
   font-weight: 600;
   margin-top: var(--spacing-md);
   transition: all var(--transition-base);
-  box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+  box-shadow: 0 4px 15px rgba(37, 99, 235, 0.4);
 }
 
 .admin-login-submit-btn:hover {
   background: linear-gradient(135deg, var(--primary-dark) 0%, var(--primary-color) 100%);
   transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(102, 126, 234, 0.5);
+  box-shadow: 0 6px 20px rgba(37, 99, 235, 0.5);
 }
 
 .admin-login-submit-btn:active {
@@ -172,6 +184,10 @@
   margin-top: var(--spacing-lg);
   padding-top: var(--spacing-lg);
   border-top: 1px solid rgba(0, 0, 0, 0.1);
+}
+
+.dark-mode .admin-login-footer-links {
+  border-top-color: rgba(255, 255, 255, 0.1);
 }
 
 .admin-login-footer-links p {

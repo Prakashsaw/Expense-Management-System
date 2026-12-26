@@ -5,6 +5,7 @@ const validator = require("validator");
 const transporter = require("../config/emailConfig");
 const CLIENT_URL = require("../utils/baseURL");
 const UserTokenModel = require("../models/userTokenModel");
+const refreshTokenModel = require("../models/refreshTokenModel");
 const emailVerificationEmail = require("../utils/emailTemplates/emailVerificationEmail");
 const resetPasswordEmail = require("../utils/emailTemplates/resetPasswordEmail");
 const resetPasswordSuccess = require("../utils/emailTemplates/resetPasswordSuccess");
@@ -13,6 +14,8 @@ const UserOTPModel = require("../models/userOTPModel");
 const OTPVerificationEmail = require("../utils/emailTemplates/OTPVerificationEmail");
 const axios = require("axios");
 const UserPhoneNumberModel = require("../models/userPhoneNumberModel");
+const { parsePhoneInput } = require("../utils/phoneUtils");
+const crypto = require("crypto");
 
 const { customAlphabet } = require("nanoid");
 const GoogleAuthUserModel = require("../models/model.user.googleAuth");
@@ -20,6 +23,7 @@ const sendMailThroughBrevo = require("../services/brevoEmailService");
 const alphabet =
   "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 
+// Create access token (short-lived)
 const createToken = (expenseAppUserId) => {
   const jwtSecreteKey = process.env.JWT_SECRETE_KEY;
 
@@ -28,11 +32,52 @@ const createToken = (expenseAppUserId) => {
   });
 };
 
+// Create refresh token (long-lived - 7 days)
+const createRefreshToken = () => {
+  // Generate a secure random token
+  return crypto.randomBytes(64).toString("hex");
+};
+
+// Save refresh token to database
+const saveRefreshToken = async (expenseAppUserId, refreshToken, req = null) => {
+  try {
+    // Deactivate old refresh tokens for this user (optional: keep only one active token per user)
+    // Or keep multiple tokens for multiple devices
+    // For now, we'll keep multiple tokens (one per device/session)
+    
+    const expirationDate = new Date();
+    expirationDate.setDate(expirationDate.getDate() + 7); // 7 days from now
+
+    const refreshTokenDoc = new refreshTokenModel({
+      expenseAppUserId,
+      refreshToken,
+      expiresAt: expirationDate,
+      isActive: true,
+      deviceInfo: req?.headers["user-agent"] || null,
+      ipAddress: req?.ip || req?.connection?.remoteAddress || null,
+    });
+
+    await refreshTokenDoc.save();
+    return refreshTokenDoc;
+  } catch (error) {
+    console.error("Error saving refresh token:", error);
+    throw error;
+  }
+};
+
 //Register Callback: Login not required
 const registerController = async (req, res) => {
-  const { name, email, phoneNumber, password } = req.body;
+  const { name, email, phoneNumber, phoneCountryCode, password, acceptedTerms, termsVersion } = req.body;
 
   try {
+    // Require explicit acceptance of Terms & Conditions and Privacy Policy
+    if (acceptedTerms !== true) {
+      return res.status(400).json({
+        status: "failed",
+        message: "You must accept the Terms & Conditions and Privacy Policy to create an account.",
+      });
+    }
+
     // Ckeck for any field should not be empty
     if (!name || !email || !password) {
       console.log("All fields are required!");
@@ -86,19 +131,38 @@ const registerController = async (req, res) => {
     const nanoid = customAlphabet(alphabet, 10); // 10 is the length of the Nano ID
     const nanoId = nanoid();
 
+    // Parse optional phone number with country code (default +91)
+    const parsedPhone = parsePhoneInput(phoneNumber, phoneCountryCode || "+91");
+    if (!parsedPhone.isEmpty && !parsedPhone.isValid) {
+      return res.status(400).json({
+        status: "failed",
+        message: parsedPhone.isIndian
+          ? "Please enter a valid 10-digit Indian mobile number."
+          : "Please enter a valid phone number (6-15 digits).",
+      });
+    }
+
     // Now create and save the user in database
     const newUser = new userModel({
       expenseAppUserId: nanoId,
       name: name,
       email: email,
-      phoneNumber: phoneNumber,
+      phoneNumber: parsedPhone.isEmpty ? "Not Provided" : parsedPhone.fullNumber,
+      phoneCountryCode: parsedPhone.countryCode || "+91",
       password: passwordHashingCode,
+      acceptedTerms: true,
+      acceptedTermsAt: new Date(),
+      termsVersion: termsVersion || "2026-12",
     });
 
     await newUser.save();
 
-    // For jwt token
+    // For jwt token (access token)
     const jwt_token = createToken(newUser.expenseAppUserId);
+    
+    // Generate refresh token
+    const refresh_token = createRefreshToken();
+    await saveRefreshToken(newUser.expenseAppUserId, refresh_token, req);
 
     // Now create model in UserTokenModel for verification of email and save it
     const userToken = new UserTokenModel({
@@ -154,6 +218,7 @@ const registerController = async (req, res) => {
         expenseAppUserId: newUser.expenseAppUserId,
         name: newUser.name,
         token: jwt_token,
+        refreshToken: refresh_token,
         isVerified: newUser.isVerified,
       },
       Status: "Success",
@@ -379,6 +444,10 @@ const loginControllerThroughEmail = async (req, res) => {
 
     // Now start the JWT process here
     const jwt_token = createToken(user.expenseAppUserId);
+    
+    // Generate refresh token
+    const refresh_token = createRefreshToken();
+    await saveRefreshToken(user.expenseAppUserId, refresh_token, req);
 
     // If user is not verified then send email verification link again
     if (!user.isVerified) {
@@ -433,6 +502,7 @@ const loginControllerThroughEmail = async (req, res) => {
         expenseAppUserId: user.expenseAppUserId,
         name: user.name,
         token: jwt_token,
+        refreshToken: refresh_token,
         isVerified: user.isVerified,
       },
       Status: "Success",
@@ -888,12 +958,49 @@ const sendOTPForMobileVerification = async (req, res) => {
       //   },
       // });
 
+      const parsedPhone = parsePhoneInput(phoneNumber, req.body.phoneCountryCode || "+91");
+      if (!parsedPhone.isIndian) {
+        return res.status(400).json({
+          status: "failed",
+          message: "Fast2SMS currently supports India (+91) numbers only. International OTP will be supported with WhatsApp OTP.",
+        });
+      }
+      if (!parsedPhone.isValid) {
+        return res.status(400).json({
+          status: "failed",
+          message: "Please enter a valid 10-digit Indian mobile number.",
+        });
+      }
+      const cleanPhone = parsedPhone.nationalNumber;
+      const fullPhone = parsedPhone.fullNumber;
+
+      if (!process.env.FAST2SMS_API_KEY) {
+        return res.status(500).json({
+          status: "failed",
+          message: "SMS service is not configured on the server (missing FAST2SMS_API_KEY).",
+        });
+      }
+
+      // Enforce 60-second cooldown between OTP requests for the same phone number
+      const existingOtpRecord = await UserPhoneNumberModel.findOne({
+        phoneNumber: cleanPhone,
+      });
+      if (existingOtpRecord && existingOtpRecord.otp && existingOtpRecord.otp !== "null") {
+        const elapsedSec = Math.floor((Date.now() - new Date(existingOtpRecord.updatedAt).getTime()) / 1000);
+        if (elapsedSec < OTP_RESEND_COOLDOWN_SECONDS) {
+          const retryAfterSeconds = OTP_RESEND_COOLDOWN_SECONDS - elapsedSec;
+          return res.status(429).json({
+            status: "failed",
+            message: `Please wait ${retryAfterSeconds}s before requesting another OTP.`,
+            retryAfterSeconds,
+          });
+        }
+      }
+
       const messageData = {
-        sender_id: "FSTSMS",
-        message: `Your OTP for phone number verification is ${OTP} - Expense Management System.`,
-        language: "english",
         route: "q",
-        numbers: phoneNumber,
+        message: `Your OTP for phone number verification is ${OTP} - Expense Management System.`,
+        numbers: cleanPhone,
       };
 
       const response = await axios.post(
@@ -902,43 +1009,72 @@ const sendOTPForMobileVerification = async (req, res) => {
         {
           headers: {
             Authorization: process.env.FAST2SMS_API_KEY,
+            "Content-Type": "application/json",
           },
+          timeout: 10000,
         }
       );
 
-      console.log("SMS Response: ", response);
+      if (response.data?.return === false) {
+        const providerMsg = Array.isArray(response.data?.message)
+          ? response.data.message.join(" ")
+          : response.data?.message || "SMS provider rejected the request.";
+        return res.status(400).json({
+          status: "failed",
+          message: providerMsg,
+        });
+      }
 
-      // Now create model in UserMobileNumberModel for verification of mobile number and save it
-      const newUserPhoneNumber = new UserPhoneNumberModel({
-        phoneNumber: phoneNumber,
-        otp: String(OTP),
-      });
-      await newUserPhoneNumber.save();
+      // Save or update OTP record (timestamps.updatedAt powers cooldown)
+      if (existingOtpRecord) {
+        existingOtpRecord.otp = String(OTP);
+        existingOtpRecord.countryCode = parsedPhone.countryCode;
+        existingOtpRecord.isVerified = false;
+        await existingOtpRecord.save();
+      } else {
+        const newUserPhoneNumber = new UserPhoneNumberModel({
+          phoneNumber: cleanPhone,
+          countryCode: parsedPhone.countryCode,
+          otp: String(OTP),
+        });
+        await newUserPhoneNumber.save();
+      }
 
-      res.json({
+      return res.json({
         success: true,
         message:
-          "OTP sent successfully. Check your phone and verify with your OTP...!",
-        phoneNumber: phoneNumber,
+          "OTP sent successfully. Check your phone and verify with your OTP!",
+        phoneNumber: fullPhone,
+        phoneCountryCode: parsedPhone.countryCode,
+        cooldownSeconds: OTP_RESEND_COOLDOWN_SECONDS,
       });
     }
   } catch (error) {
-    console.log(error);
-    res.status(400).json({
+    const providerData = error.response?.data;
+    const providerMsg = Array.isArray(providerData?.message)
+      ? providerData.message.join(" ")
+      : providerData?.message;
+    console.error("sendOTPForMobileVerification error:", {
+      status: error.response?.status,
+      data: providerData,
+      message: error.message,
+    });
+    res.status(error.response?.status === 401 ? 502 : 400).json({
       status: "failed",
       message:
-        "Something went wrong in sending OTP for phone number verification...!",
+        providerMsg ||
+        "Failed to send SMS OTP. Please verify your Fast2SMS API key and phone number.",
     });
   }
 };
 
 // Verify Mobile Number through OTP: Login not required
 const verifyMobileNumberThroughOTP = async (req, res) => {
-  const { phoneNumber } = req.body;
-  const { otp } = req.body;
+  const { phoneNumber, phoneCountryCode, otp } = req.body;
   try {
+    const parsedPhone = parsePhoneInput(phoneNumber, phoneCountryCode || "+91");
     const user = await UserPhoneNumberModel.findOne({
-      phoneNumber: phoneNumber,
+      phoneNumber: parsedPhone.nationalNumber || phoneNumber,
     });
     if (!user) {
       return res.status(400).json({
@@ -975,6 +1111,18 @@ const verifyMobileNumberThroughOTP = async (req, res) => {
   }
 };
 
+// Mobile OTP resend cooldown (prevents spamming paid SMS requests)
+const OTP_RESEND_COOLDOWN_SECONDS = 60;
+
+// Helper: normalize Indian phone number to 10 digits
+const normalizePhoneNumber = (raw) => {
+  if (!raw) return "";
+  const digits = String(raw).replace(/\D/g, "");
+  if (digits.length === 12 && digits.startsWith("91")) return digits.slice(2);
+  if (digits.length === 11 && digits.startsWith("0")) return digits.slice(1);
+  return digits;
+};
+
 // Send OTP for phone verification during profile update: Login required
 const sendPhoneOTPForProfileUpdate = async (req, res) => {
   const { phoneNumber } = req.body;
@@ -984,20 +1132,57 @@ const sendPhoneOTPForProfileUpdate = async (req, res) => {
     if (!phoneNumber) {
       return res.status(400).json({
         status: "failed",
-        message: "Phone number field required...!",
+        message: "Phone number is required.",
       });
+    }
+
+    const parsedPhone = parsePhoneInput(phoneNumber, req.body.phoneCountryCode || "+91");
+    if (!parsedPhone.isIndian) {
+      return res.status(400).json({
+        status: "failed",
+        message: "Fast2SMS currently supports India (+91) numbers only. International OTP will be supported with WhatsApp OTP.",
+      });
+    }
+    if (!parsedPhone.isValid) {
+      return res.status(400).json({
+        status: "failed",
+        message: "Please enter a valid 10-digit Indian mobile number.",
+      });
+    }
+    const cleanPhone = parsedPhone.nationalNumber;
+    const fullPhone = parsedPhone.fullNumber;
+
+    if (!process.env.FAST2SMS_API_KEY) {
+      return res.status(500).json({
+        status: "failed",
+        message: "SMS service is not configured on the server (missing FAST2SMS_API_KEY).",
+      });
+    }
+
+    // Enforce 60-second cooldown between OTP requests for the same phone number
+    const existingPhoneCheck = await UserPhoneNumberModel.findOne({
+      phoneNumber: cleanPhone,
+    });
+    if (existingPhoneCheck && existingPhoneCheck.otp && existingPhoneCheck.otp !== "null") {
+      const elapsedSec = Math.floor((Date.now() - new Date(existingPhoneCheck.updatedAt).getTime()) / 1000);
+      if (elapsedSec < OTP_RESEND_COOLDOWN_SECONDS) {
+        const retryAfterSeconds = OTP_RESEND_COOLDOWN_SECONDS - elapsedSec;
+        return res.status(429).json({
+          status: "failed",
+          message: `Please wait ${retryAfterSeconds}s before requesting another OTP.`,
+          retryAfterSeconds,
+        });
+      }
     }
 
     // Generate OTP: 6 digit random number
     const OTP = Math.floor(100000 + Math.random() * 900000);
 
-    // Send OTP via SMS
+    // Send OTP via Fast2SMS Quick SMS route (route "q" does not use legacy sender_id/language)
     const messageData = {
-      sender_id: "FSTSMS",
-      message: `Your OTP for phone number verification is ${OTP} - Expense Management System.`,
-      language: "english",
       route: "q",
-      numbers: phoneNumber,
+      message: `Your OTP for phone number verification is ${OTP} - Expense Management System.`,
+      numbers: cleanPhone,
     };
 
     const response = await axios.post(
@@ -1006,27 +1191,38 @@ const sendPhoneOTPForProfileUpdate = async (req, res) => {
       {
         headers: {
           Authorization: process.env.FAST2SMS_API_KEY,
+          "Content-Type": "application/json",
         },
+        timeout: 10000,
       }
     );
 
-    console.log("SMS Response: ", response);
+    if (response.data?.return === false) {
+      const providerMsg = Array.isArray(response.data?.message)
+        ? response.data.message.join(" ")
+        : response.data?.message || "SMS provider rejected the request.";
+      console.error("Fast2SMS rejected OTP:", response.data);
+      return res.status(400).json({
+        status: "failed",
+        message: providerMsg,
+      });
+    }
 
-    // Check if phone number already exists in UserPhoneNumberModel
+    // Save/update OTP record only after provider accepts request
     const existingPhone = await UserPhoneNumberModel.findOne({
-      phoneNumber: phoneNumber,
+      phoneNumber: cleanPhone,
     });
 
     if (existingPhone) {
-      // Update OTP
       existingPhone.otp = String(OTP);
+      existingPhone.countryCode = parsedPhone.countryCode;
       existingPhone.isVerified = false;
       existingPhone.expenseAppUserId = expenseAppUserId;
       await existingPhone.save();
     } else {
-      // Create new entry
       const newUserPhoneNumber = new UserPhoneNumberModel({
-        phoneNumber: phoneNumber,
+        phoneNumber: cleanPhone,
+        countryCode: parsedPhone.countryCode,
         otp: String(OTP),
         expenseAppUserId: expenseAppUserId,
         isVerified: false,
@@ -1036,14 +1232,28 @@ const sendPhoneOTPForProfileUpdate = async (req, res) => {
 
     return res.status(200).json({
       status: "success",
-      message: "OTP sent successfully. Check your phone and verify with your OTP...!",
-      phoneNumber: phoneNumber,
+      message: "OTP sent successfully. Check your phone and verify with your OTP!",
+      phoneNumber: fullPhone,
+      phoneCountryCode: parsedPhone.countryCode,
+      cooldownSeconds: OTP_RESEND_COOLDOWN_SECONDS,
     });
   } catch (error) {
-    console.log(error);
-    return res.status(400).json({
+    const providerData = error.response?.data;
+    const providerMsg = Array.isArray(providerData?.message)
+      ? providerData.message.join(" ")
+      : providerData?.message;
+
+    console.error("sendPhoneOTPForProfileUpdate error:", {
+      status: error.response?.status,
+      data: providerData,
+      message: error.message,
+    });
+
+    return res.status(error.response?.status === 401 ? 502 : 400).json({
       status: "failed",
-      message: "Something went wrong in sending OTP for phone number verification...!",
+      message:
+        providerMsg ||
+        "Failed to send SMS OTP. Please verify your Fast2SMS API key, wallet balance, and phone number.",
     });
   }
 };
@@ -1057,26 +1267,29 @@ const verifyPhoneOTPAndUpdateProfile = async (req, res) => {
     if (!phoneNumber || !otp) {
       return res.status(400).json({
         status: "failed",
-        message: "Phone number and OTP are required...!",
+        message: "Phone number and OTP are required.",
       });
     }
 
+    const parsedPhone = parsePhoneInput(phoneNumber, req.body.phoneCountryCode || "+91");
+    const cleanPhone = parsedPhone.nationalNumber;
+    const fullPhone = parsedPhone.fullNumber || cleanPhone;
     const phoneRecord = await UserPhoneNumberModel.findOne({
-      phoneNumber: phoneNumber,
+      phoneNumber: cleanPhone,
       expenseAppUserId: expenseAppUserId,
     });
 
     if (!phoneRecord) {
       return res.status(400).json({
         status: "failed",
-        message: "Invalid or Expired OTP...!",
+        message: "Invalid or expired OTP.",
       });
     }
 
     if (phoneRecord.otp !== String(otp)) {
       return res.status(400).json({
         status: "failed",
-        message: "Invalid or Expired OTP...!",
+        message: "Invalid or expired OTP.",
       });
     }
 
@@ -1087,7 +1300,7 @@ const verifyPhoneOTPAndUpdateProfile = async (req, res) => {
     if (!user && !googleUser) {
       return res.status(400).json({
         status: "failed",
-        message: "User doesn't exist or Unauthorized user...!",
+        message: "User doesn't exist or Unauthorized user.",
       });
     }
 
@@ -1097,7 +1310,8 @@ const verifyPhoneOTPAndUpdateProfile = async (req, res) => {
         { expenseAppUserId: expenseAppUserId },
         {
           $set: {
-            phoneNumber: phoneNumber,
+            phoneNumber: fullPhone,
+            phoneCountryCode: parsedPhone.countryCode || "+91",
             isPhoneVerified: true,
           },
         }
@@ -1109,7 +1323,8 @@ const verifyPhoneOTPAndUpdateProfile = async (req, res) => {
         { expenseAppUserId: expenseAppUserId },
         {
           $set: {
-            phoneNumber: phoneNumber,
+            phoneNumber: fullPhone,
+            phoneCountryCode: parsedPhone.countryCode || "+91",
             isPhoneVerified: true,
           },
         }
@@ -1360,6 +1575,102 @@ const removeSecondaryEmail = async (req, res) => {
   }
 };
 
+// Refresh Token Controller: No login required (but refresh token required)
+const refreshTokenController = async (req, res) => {
+  try {
+    const { refreshToken } = req.body;
+
+    if (!refreshToken) {
+      return res.status(400).json({
+        status: "failed",
+        message: "Refresh token is required",
+      });
+    }
+
+    // Find the refresh token in database
+    const tokenDoc = await refreshTokenModel.findOne({
+      refreshToken,
+      isActive: true,
+    });
+
+    if (!tokenDoc) {
+      return res.status(401).json({
+        status: "failed",
+        message: "Invalid or expired refresh token. Please login again.",
+        code: "REFRESH_TOKEN_INVALID",
+      });
+    }
+
+    // Check if refresh token is expired
+    if (new Date() > tokenDoc.expiresAt) {
+      // Deactivate expired token
+      await refreshTokenModel.findOneAndUpdate(
+        { refreshToken },
+        { $set: { isActive: false } }
+      );
+
+      return res.status(401).json({
+        status: "failed",
+        message: "Refresh token has expired. Please login again.",
+        code: "REFRESH_TOKEN_EXPIRED",
+      });
+    }
+
+    // Verify user exists
+    const user =
+      (await userModel
+        .findOne({ expenseAppUserId: tokenDoc.expenseAppUserId })
+        .select("-password")
+        .lean()) ||
+      (await GoogleAuthUserModel.findOne({ expenseAppUserId: tokenDoc.expenseAppUserId })
+        .select("-googleId")
+        .lean());
+
+    if (!user) {
+      // Deactivate token if user doesn't exist
+      await refreshTokenModel.findOneAndUpdate(
+        { refreshToken },
+        { $set: { isActive: false } }
+      );
+
+      return res.status(401).json({
+        status: "failed",
+        message: "User not found. Please login again.",
+        code: "USER_NOT_FOUND",
+      });
+    }
+
+    // Generate new access token
+    const newAccessToken = createToken(user.expenseAppUserId);
+
+    // Optionally, generate a new refresh token (rotate refresh token for security)
+    // For now, we'll keep the same refresh token until it expires
+    // You can uncomment below to rotate refresh tokens:
+    /*
+    const newRefreshToken = createRefreshToken();
+    await refreshTokenModel.findOneAndUpdate(
+      { refreshToken },
+      { $set: { isActive: false } }
+    );
+    await saveRefreshToken(user.expenseAppUserId, newRefreshToken, req);
+    */
+
+    return res.status(200).json({
+      status: "success",
+      message: "Token refreshed successfully",
+      accessToken: newAccessToken,
+      refreshToken: refreshToken, // Return same refresh token (or new one if rotating)
+    });
+  } catch (error) {
+    console.error("Error refreshing token:", error);
+    return res.status(500).json({
+      status: "failed",
+      message: "Failed to refresh token. Please login again.",
+      code: "REFRESH_TOKEN_ERROR",
+    });
+  }
+};
+
 module.exports = {
   registerController,
   verifyEmail,
@@ -1378,4 +1689,5 @@ module.exports = {
   sendSecondaryEmailOTP,
   verifySecondaryEmailOTP,
   removeSecondaryEmail,
+  refreshTokenController,
 };

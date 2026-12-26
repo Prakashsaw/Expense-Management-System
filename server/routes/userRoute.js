@@ -17,9 +17,15 @@ const {
   sendSecondaryEmailOTP,
   verifySecondaryEmailOTP,
   removeSecondaryEmail,
+  refreshTokenController,
 } = require("../controllers/userController");
 
 const checkUserAuth = require("../middleware/userAuth");
+const {
+  getAccountDeletionStatus,
+  requestAccountDeletion,
+  cancelAccountDeletion,
+} = require("../controllers/accountDeletionController");
 
 //router object
 const router = express.Router();
@@ -31,6 +37,8 @@ router.post("/register", registerController);
 router.post("/verify-email/:expenseAppUserId/:token", verifyEmail);
 // POST : LOGIN USER
 router.post("/login", loginControllerThroughEmail);
+// POST : Refresh Access Token
+router.post("/refresh-token", refreshTokenController);
 // POST : Send reset password email
 router.post("/send-reset-password-email", sendUserPasswordResetEmail);
 // Reset password through forgot password email
@@ -68,6 +76,11 @@ router.post("/send-secondary-email-otp", checkUserAuth, sendSecondaryEmailOTP);
 router.post("/verify-secondary-email-otp", checkUserAuth, verifySecondaryEmailOTP);
 // POST : REMOVE SECONDARY EMAIL
 router.post("/remove-secondary-email", checkUserAuth, removeSecondaryEmail);
+
+// Account Deletion Scheduling (7-day grace period with daily reminders)
+router.get("/account-deletion-status", checkUserAuth, getAccountDeletionStatus);
+router.post("/request-account-deletion", checkUserAuth, requestAccountDeletion);
+router.delete("/cancel-account-deletion", checkUserAuth, cancelAccountDeletion);
 
 // Export the router
 module.exports = router;

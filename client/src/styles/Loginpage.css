@@ -3,7 +3,7 @@
   min-height: 100vh;
   width: 100%;
   max-width: 100vw;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: linear-gradient(135deg, #2563eb 0%, #1e3a8a 100%);
   position: relative;
   overflow: hidden;
   overflow-x: hidden;
@@ -71,6 +71,12 @@
   transition: all var(--transition-base);
 }
 
+.dark-mode .login-form {
+  background: rgba(30, 41, 59, 0.95);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+}
+
 .login-form:hover {
   box-shadow: 0 25px 70px rgba(0, 0, 0, 0.35);
   transform: translateY(-5px);
@@ -121,15 +127,21 @@
   background: rgba(255, 255, 255, 0.9);
 }
 
+.dark-mode .login-form .form-input {
+  background: rgba(51, 65, 85, 0.9);
+  border-color: rgba(255, 255, 255, 0.1);
+  color: var(--text-primary);
+}
+
 .login-form .form-input:hover {
   border-color: var(--primary-color);
-  box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.1);
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.1);
 }
 
 .login-form .form-input:focus,
 .login-form .form-input.ant-input-affix-wrapper-focused {
   border-color: var(--primary-color);
-  box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.2);
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2);
 }
 
 .login-form .form-input .ant-input-prefix {
@@ -148,7 +160,7 @@
 
 .login-form .ant-input-password-icon:hover {
   color: var(--primary-color);
-  background-color: rgba(99, 102, 241, 0.1);
+  background-color: rgba(37, 99, 235, 0.1);
   transform: scale(1.1);
 }
 
@@ -214,6 +226,11 @@
   font-size: 0.875rem;
 }
 
+.dark-mode .login-form .line::before {
+  background: rgba(30, 41, 59, 0.95);
+  color: var(--text-secondary);
+}
+
 .login-page .login-with-google-btn {
   width: 100%;
   transition: all var(--transition-base);
@@ -237,11 +254,21 @@
   justify-content: center;
 }
 
+.dark-mode .login-page .login-with-google-btn {
+  border-color: var(--gray-600);
+  background-color: var(--bg-primary);
+}
+
 .login-page .login-with-google-btn:hover {
   box-shadow: var(--shadow-md);
   border-color: var(--gray-400);
   transform: translateY(-2px);
   background-color: var(--gray-50);
+}
+
+.dark-mode .login-page .login-with-google-btn:hover {
+  border-color: var(--gray-500);
+  background-color: var(--gray-100);
 }
 
 .login-page .login-with-google-btn:active {
@@ -251,7 +278,7 @@
 
 .login-page .login-with-google-btn:focus {
   outline: none;
-  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
   border-color: var(--primary-color);
 }
 
@@ -283,16 +310,6 @@
     margin-bottom: var(--spacing-lg);
   }
 
-  .login-form .ant-input,
-  .login-form .ant-input-password {
-    padding: 12px 14px;
-    font-size: 0.95rem;
-  }
-
-  .login-form .ant-input-affix-wrapper .ant-input {
-    padding: 12px 14px;
-  }
-
 }
 
 @media screen and (max-width: 480px) {
@@ -309,16 +326,6 @@
   .login-form h2 {
     font-size: 1.5rem;
     margin-bottom: var(--spacing-md);
-  }
-
-  .login-form .ant-input,
-  .login-form .ant-input-password {
-    padding: 10px 12px;
-    font-size: 16px; /* Prevents zoom on iOS */
-  }
-
-  .login-form .ant-input-affix-wrapper .ant-input {
-    padding: 10px 12px;
   }
 
   .login-form .button button,

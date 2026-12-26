@@ -16,8 +16,7 @@ const adminSchema = new mongoose.Schema(
     },
     adminKey: {
       type: String,
-      unique: true,
-      sparse: true, // Allows multiple null values but enforces uniqueness for non-null values
+      default: undefined,
     },
     name: {
       type: String,
@@ -26,6 +25,10 @@ const adminSchema = new mongoose.Schema(
     phone: {
       type: String,
       default: "Not Provided",
+    },
+    phoneCountryCode: {
+      type: String,
+      default: "+91",
     },
     isPhoneVerified: {
       type: Boolean,
@@ -39,11 +42,28 @@ const adminSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    role: {
+      type: String,
+      enum: ["ADMIN", "SUPER_ADMIN"],
+      default: "ADMIN",
+    },
+    deactivationRequest: {
+      isPending: { type: Boolean, default: false },
+      reason: { type: String, default: "" },
+      requestedAt: { type: Date, default: null },
+      reviewedAt: { type: Date, default: null },
+      reviewedBy: { type: String, default: null },
+    },
     lastLogin: {
       type: Date,
     },
   },
   { timestamps: true }
+);
+
+adminSchema.index(
+  { adminKey: 1 },
+  { unique: true, partialFilterExpression: { adminKey: { $type: "string" } } }
 );
 
 const adminModel = mongoose.model("admins", adminSchema);

@@ -1,87 +1,251 @@
 import React, { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { Button } from "antd";
+import { Link, useLocation } from "react-router-dom";
+import { Dropdown } from "antd";
+import {
+  MenuOutlined,
+  CloseOutlined,
+  HomeOutlined,
+  SafetyCertificateOutlined,
+  DashboardOutlined,
+  LoginOutlined,
+  UserAddOutlined,
+  DownOutlined,
+  InfoCircleOutlined,
+  MailOutlined,
+} from "@ant-design/icons";
 import "../../styles/HomeHeader.css";
 import logo from "../../../src/Images/logo.png";
+import ThemeToggle from "../common/ThemeToggle";
 
 const Header1 = () => {
-  const navigate = useNavigate();
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const location = useLocation();
 
-  //prevent for loggedIn user
   useEffect(() => {
     const user = localStorage.getItem("user");
-    if (user) {
-      setIsLoggedIn(true);
-      navigate("/user");
-    } else {
-      setIsLoggedIn(false);
-    }
-  }, [navigate]);
+    setIsLoggedIn(!!user);
+  }, []);
+
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") setMobileMenuOpen(false);
+    };
+
+    const handleResize = () => {
+      if (window.innerWidth > 991) setMobileMenuOpen(false);
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("resize", handleResize);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("resize", handleResize);
+    };
+  }, [mobileMenuOpen]);
+
+  const closeMenu = () => setMobileMenuOpen(false);
+  const isActive = (path) =>
+    path === "/" ? location.pathname === "/" : location.pathname.startsWith(path);
+
+  const adminMenuItems = [
+    {
+      key: "admin-login",
+      icon: <DashboardOutlined />,
+      label: <Link to="/admin/login">Admin Dashboard</Link>,
+    },
+    {
+      key: "admin-request",
+      icon: <SafetyCertificateOutlined />,
+      label: <Link to="/admin/request-access">Request Admin Access</Link>,
+    },
+  ];
+
   return (
     <>
-      <nav className="navbar navbar-expand-lg bg-dark sticky-top">
-        <Link className="navbar-brand" to="/">
-          <img src={logo} alt="logo" />
-          Expense Management System
-        </Link>
-        <div className="container-fluid">
-          <button
-            className="responsive-btn navbar-toggler"
-            type="button"
-            data-bs-toggle="collapse"
-            data-bs-target="#navbarToggleExternalContent"
-            aria-controls="navbarToggleExternalContent"
-            aria-expanded="false"
-            aria-label="Toggle navigation"
-          >
-            <span className="navbar-toggler-icon align-right" />
-          </button>
-          <div
-            className="collapse navbar-collapse"
-            id="navbarToggleExternalContent"
-          >
-            <ul className="navbar-nav ms-auto mb-2 mb-lg-0 ">
-              <li className="nav-item">
-                <h6 className="nav-link">
-                  <Button className="nav-item home-btn">
-                    <Link to="/" style={{ color: 'inherit', textDecoration: 'none' }}>Home</Link>
-                  </Button>
-                </h6>
-              </li>
+      {mobileMenuOpen && (
+        <div
+          className="header1-backdrop"
+          onClick={closeMenu}
+          aria-hidden="true"
+        />
+      )}
+
+      <header className="header1-modern">
+        <div className="header1-inner">
+          {/* Unified Brand Wordmark */}
+          <Link className="header1-brand" to="/" onClick={closeMenu}>
+            <img src={logo} alt="ExpensePro logo" className="header1-logo" />
+            <div className="header1-brand-copy">
+              <span className="header1-brand-name">ExpensePro</span>
+              <span className="header1-brand-tag">Expense Manager</span>
+            </div>
+          </Link>
+
+          {/* Desktop Navigation — Clean Minimal Links + Single Primary CTA */}
+          <nav className="header1-desktop-nav" aria-label="Primary navigation">
+            <div className="header1-nav-links">
+              <Link
+                to="/"
+                className={`header1-link ${isActive("/") ? "active" : ""}`}
+              >
+                Home
+              </Link>
+              <Link
+                to="/about-us"
+                className={`header1-link ${isActive("/about-us") ? "active" : ""}`}
+              >
+                About
+              </Link>
+              <Link
+                to="/contact-us"
+                className={`header1-link ${isActive("/contact-us") ? "active" : ""}`}
+              >
+                Contact
+              </Link>
               {!isLoggedIn && (
-                <>
-                  <li className="nav-item admin-buttons-group">
-                    <h6 className="nav-link">
-                      <Button className="nav-item admin-request-btn">
-                        <Link to="/admin/request-access" style={{ color: 'inherit', textDecoration: 'none' }}>Request Admin Access</Link>
-                      </Button>
-                    </h6>
-                  </li>
-                  <li className="nav-item admin-buttons-group">
-                    <h6 className="nav-link">
-                      <Button className="nav-item admin-dashboard-btn">
-                        <Link to="/admin/login" style={{ color: 'inherit', textDecoration: 'none' }}>Admin Dashboard</Link>
-                      </Button>
-                    </h6>
-                  </li>
-                </>
+                <Dropdown
+                  menu={{ items: adminMenuItems }}
+                  trigger={["click"]}
+                  placement="bottomRight"
+                >
+                  <button
+                    type="button"
+                    className={`header1-link header1-dropdown-trigger ${
+                      isActive("/admin") ? "active" : ""
+                    }`}
+                  >
+                    Admin <DownOutlined style={{ fontSize: 10 }} />
+                  </button>
+                </Dropdown>
               )}
-              <li className="nav-item">
-                {" "}
-                <h6 className="nav-link ">
-                  <Button className=" nav-item login-btn">
-                    <Link to="/login">Login</Link>
-                  </Button>
-                  <Button className="nav-item register-btn">
-                    <Link to="/register">Sign Up</Link>
-                  </Button>
-                </h6>{" "}
-              </li>
-            </ul>
+            </div>
+
+            <span className="header1-divider" aria-hidden="true" />
+
+            <div className="header1-actions">
+              <div className="header1-theme-wrap">
+                <ThemeToggle />
+              </div>
+
+              {!isLoggedIn ? (
+                <>
+                  <Link to="/login" className="header1-login-link">
+                    Log in
+                  </Link>
+                  <Link to="/register" className="header1-cta-btn">
+                    Get Started
+                  </Link>
+                </>
+              ) : (
+                <Link to="/user" className="header1-cta-btn">
+                  <DashboardOutlined /> Dashboard
+                </Link>
+              )}
+            </div>
+          </nav>
+
+          {/* Mobile Controls */}
+          <div className="header1-mobile-controls">
+            <div className="header1-theme-wrap">
+              <ThemeToggle />
+            </div>
+            <button
+              type="button"
+              className="header1-hamburger-btn"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+              aria-expanded={mobileMenuOpen}
+            >
+              {mobileMenuOpen ? <CloseOutlined /> : <MenuOutlined />}
+            </button>
           </div>
         </div>
-      </nav>
+      </header>
+
+      {/* Modern Mobile Slide-Down Drawer */}
+      <div
+        className={`header1-mobile-menu ${mobileMenuOpen ? "open" : ""}`}
+        aria-hidden={!mobileMenuOpen}
+      >
+        <div className="header1-mobile-links">
+          <Link
+            to="/"
+            className={`header1-mobile-link ${isActive("/") ? "active" : ""}`}
+            onClick={closeMenu}
+          >
+            <HomeOutlined />
+            <span>Home</span>
+          </Link>
+          <Link
+            to="/about-us"
+            className={`header1-mobile-link ${isActive("/about-us") ? "active" : ""}`}
+            onClick={closeMenu}
+          >
+            <InfoCircleOutlined />
+            <span>About</span>
+          </Link>
+          <Link
+            to="/contact-us"
+            className={`header1-mobile-link ${isActive("/contact-us") ? "active" : ""}`}
+            onClick={closeMenu}
+          >
+            <MailOutlined />
+            <span>Contact</span>
+          </Link>
+
+          {!isLoggedIn ? (
+            <>
+              <div className="header1-mobile-section-label">Administration</div>
+              <Link
+                to="/admin/login"
+                className={`header1-mobile-link ${isActive("/admin/login") ? "active" : ""}`}
+                onClick={closeMenu}
+              >
+                <DashboardOutlined />
+                <span>Admin Dashboard</span>
+              </Link>
+              <Link
+                to="/admin/request-access"
+                className={`header1-mobile-link ${
+                  isActive("/admin/request-access") ? "active" : ""
+                }`}
+                onClick={closeMenu}
+              >
+                <SafetyCertificateOutlined />
+                <span>Request Admin Access</span>
+              </Link>
+
+              <div className="header1-mobile-divider" />
+
+              <div className="header1-mobile-cta-row">
+                <Link to="/login" className="header1-mobile-cta secondary" onClick={closeMenu}>
+                  <LoginOutlined />
+                  <span>Log in</span>
+                </Link>
+                <Link to="/register" className="header1-mobile-cta primary" onClick={closeMenu}>
+                  <UserAddOutlined />
+                  <span>Get Started</span>
+                </Link>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="header1-mobile-divider" />
+              <Link to="/user" className="header1-mobile-cta primary" onClick={closeMenu}>
+                <DashboardOutlined />
+                <span>Go to Dashboard</span>
+              </Link>
+            </>
+          )}
+        </div>
+      </div>
     </>
   );
 };

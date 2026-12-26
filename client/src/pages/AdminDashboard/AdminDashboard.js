@@ -1,5 +1,20 @@
-import React, { useState, useMemo, useEffect } from "react";
-import { Table, Modal, Card, Statistic, Tag, Button, message, Input, Spin, Dropdown, Select, Alert } from "antd";
+import React, { useState, useMemo, useEffect, useCallback } from "react";
+import {
+  Table,
+  Modal,
+  Card,
+  Tag,
+  Button,
+  message,
+  Input,
+  Spin,
+  Dropdown,
+  Select,
+  Alert,
+  Popconfirm,
+  Empty,
+  Badge,
+} from "antd";
 import {
   UserOutlined,
   DollarOutlined,
@@ -9,8 +24,6 @@ import {
   CalendarOutlined,
   HomeOutlined,
   TrophyOutlined,
-  ManOutlined,
-  WomanOutlined,
   DashboardOutlined,
   LogoutOutlined,
   CheckCircleOutlined,
@@ -20,27 +33,79 @@ import {
   DownOutlined,
   StopOutlined,
   ExclamationCircleOutlined,
+  ReloadOutlined,
+  ExportOutlined,
+  TeamOutlined,
+  SafetyCertificateOutlined,
+  InboxOutlined,
+  DeleteOutlined,
+  ArrowUpOutlined,
+  ArrowDownOutlined,
+  SwapOutlined,
+  CrownOutlined,
+  UserDeleteOutlined,
+  UndoOutlined,
+  ClockCircleOutlined,
 } from "@ant-design/icons";
+import {
+  ResponsiveContainer,
+  PieChart,
+  Pie,
+  Cell,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  Legend,
+} from "recharts";
+import * as XLSX from "xlsx";
+import { saveAs } from "file-saver";
 import { useNavigate } from "react-router-dom";
 import moment from "moment";
 import axios from "axios";
 import { BASE_URL } from "../../utils/baseURL";
 import { getResponseError } from "../../utils/getResponseError";
+import { formatCurrency, safePercent } from "../../utils/formatters";
+import { useTheme } from "../../contexts/ThemeContext";
 import OTPInput from "../../components/OTPInput";
+import PhoneNumberInput, { parsePhoneValue } from "../../components/common/PhoneNumberInput";
+import ThemeToggle from "../../components/common/ThemeToggle";
 import "./AdminDashboard.css";
 
+const PROVIDER_COLORS = ["#2563eb", "#059669"];
+
 const AdminDashboard = () => {
+  const [activeTab, setActiveTab] = useState("users");
   const [users, setUsers] = useState([]);
+  const [adminRequests, setAdminRequests] = useState([]);
+  const [contactMessages, setContactMessages] = useState([]);
+  const [deletionRequests, setDeletionRequests] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [requestsLoading, setRequestsLoading] = useState(false);
+  const [messagesLoading, setMessagesLoading] = useState(false);
+  const [deletionsLoading, setDeletionsLoading] = useState(false);
+  const [actionState, setActionState] = useState(null); // { adminId, type }
+  const [currentAdmin, setCurrentAdmin] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem("admin")) || null;
+    } catch {
+      return null;
+    }
+  });
+
   const [searchText, setSearchText] = useState("");
-  const [userIdFilter, setUserIdFilter] = useState("");
-  const [emailFilter, setEmailFilter] = useState("");
-  const [isVerifiedFilter, setIsVerifiedFilter] = useState(null);
+  const [providerFilter, setProviderFilter] = useState("ALL");
+  const [verifiedFilter, setVerifiedFilter] = useState("ALL");
+
   const [selectedUser, setSelectedUser] = useState(null);
   const [isModalVisible, setIsModalVisible] = useState(false);
+
   const [adminProfile, setAdminProfile] = useState(null);
   const [isProfileModalVisible, setIsProfileModalVisible] = useState(false);
   const [profileLoading, setProfileLoading] = useState(false);
+
   const [isEditingPhone, setIsEditingPhone] = useState(false);
   const [phoneValue, setPhoneValue] = useState("");
   const [phoneOTPModalVisible, setPhoneOTPModalVisible] = useState(false);
@@ -50,566 +115,661 @@ const AdminDashboard = () => {
   const [verifyingPhoneOTP, setVerifyingPhoneOTP] = useState(false);
   const [phoneOTPError, setPhoneOTPError] = useState(null);
   const [tempPhoneNumber, setTempPhoneNumber] = useState("");
+  const [phoneOTPCooldown, setPhoneOTPCooldown] = useState(0);
+
   const [isDeactivateModalVisible, setIsDeactivateModalVisible] = useState(false);
-  const [deactivating, setDeactivating] = useState(false);
+  const [selfDeactivateReason, setSelfDeactivateReason] = useState("");
+  const [submittingSelfDeact, setSubmittingSelfDeact] = useState(false);
+  const [cancellingSelfDeact, setCancellingSelfDeact] = useState(false);
   const [isLogoutModalVisible, setIsLogoutModalVisible] = useState(false);
+  const [rejectTarget, setRejectTarget] = useState(null);
+  const [rejectReason, setRejectReason] = useState("");
+  // Super Admin lifecycle action modal: { mode: "deactivate" | "approveDeact" | "rejectDeact", admin: record }
+  const [lifecycleModal, setLifecycleModal] = useState(null);
+  const [lifecycleReason, setLifecycleReason] = useState("");
+
   const [summaryStats, setSummaryStats] = useState({
     totalUsers: 0,
     totalTurnover: 0,
+    totalIncome: 0,
+    totalExpense: 0,
+    transactionCount: 0,
+    verifiedUsers: 0,
+    unverifiedUsers: 0,
+    emailUsers: 0,
+    googleUsers: 0,
+    pendingAdminRequests: 0,
+    pendingDeactivationRequests: 0,
+    pendingDeletionRequests: 0,
+    contactMessageCount: 0,
   });
+
+  const isSuperAdmin = (currentAdmin?.role || "ADMIN") === "SUPER_ADMIN";
+  const hasPendingSelfDeactivation = Boolean(currentAdmin?.deactivationRequest?.isPending);
+
   const navigate = useNavigate();
+  const { isDark } = useTheme();
 
-  // Check if admin is logged in and fetch dashboard data
+  // OTP cooldown ticker
   useEffect(() => {
-    // Check if admin is logged in
-    const adminData = localStorage.getItem("admin");
-    if (!adminData) {
-      message.error("Please login to access the dashboard");
-      navigate("/admin/login");
-      return;
+    if (phoneOTPCooldown <= 0) return;
+    const timer = setInterval(() => {
+      setPhoneOTPCooldown((prev) => (prev > 1 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [phoneOTPCooldown]);
+
+  const getAdminSession = useCallback(() => {
+    try {
+      const raw = localStorage.getItem("admin");
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed?.adminId && parsed?.token ? parsed : null;
+    } catch {
+      return null;
     }
+  }, []);
 
-    const admin = JSON.parse(adminData);
-    if (!admin || !admin.adminId) {
-      message.error("Invalid admin session");
-      localStorage.removeItem("admin");
-      navigate("/admin/login");
-      return;
-    }
-
-    const fetchDashboardData = async () => {
-      try {
-
-        setLoading(true);
-        const { data } = await axios.post(`${BASE_URL}/api/v1/admin/dashboard`, {
-          adminId: admin.adminId,
-        });
-
-        if (data.status === "success") {
-          setUsers(data.data.users || []);
-          setSummaryStats({
-            totalUsers: data.data.summary.totalUsers || 0,
-            totalTurnover: data.data.summary.totalTurnover || 0,
-          });
-        } else {
-          message.error(data.message || "Failed to fetch dashboard data");
-        }
-      } catch (error) {
-        console.error("Dashboard data fetch error:", error);
-        const errorMessage = getResponseError(error);
-        message.error(errorMessage || "Failed to fetch dashboard data");
-        
-        // If unauthorized, redirect to login
-        if (error.response?.status === 401) {
-          localStorage.removeItem("admin");
-          navigate("/admin/login");
-        }
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchDashboardData();
+  const handleUnauthorized = useCallback(() => {
+    localStorage.removeItem("admin");
+    message.error("Admin session expired. Please sign in again.");
+    navigate("/admin/login");
   }, [navigate]);
 
-  // Filter users based on search text and column filters
-  const filteredUsers = useMemo(() => {
-    let filtered = users;
-
-    // Apply column filters first
-    if (userIdFilter.trim()) {
-      filtered = filtered.filter((user) =>
-        user.userId?.toLowerCase().includes(userIdFilter.toLowerCase().trim())
-      );
+  const fetchDashboardData = useCallback(async () => {
+    const admin = getAdminSession();
+    if (!admin) {
+      handleUnauthorized();
+      return;
     }
-
-    if (emailFilter.trim()) {
-      filtered = filtered.filter((user) =>
-        user.email?.toLowerCase().includes(emailFilter.toLowerCase().trim())
-      );
-    }
-
-    if (isVerifiedFilter !== null) {
-      filtered = filtered.filter((user) => user.isVerified === isVerifiedFilter);
-    }
-
-    // Apply search text filter
-    if (searchText.trim()) {
-      const searchLower = searchText.toLowerCase().trim();
-      filtered = filtered.filter((user) => {
-        // Search across all user attributes
-        const userId = user.userId?.toLowerCase() || "";
-        const email = user.email?.toLowerCase() || "";
-        const phone = user.phone?.toLowerCase() || "";
-        const isVerified = user.isVerified ? "verified" : "not verified";
-        const createdDate = moment(user.createdDate).format("DD MMM YYYY, HH:mm").toLowerCase();
-        const totalTurnover = user.totalTurnover?.toString() || "";
-        const name = user.name?.toLowerCase() || "";
-        const address = user.address?.toLowerCase() || "";
-        const favoriteSport = user.favoriteSport?.toLowerCase() || "";
-        const gender = user.gender?.toLowerCase() || "";
-        const registeredWith = user.registeredWith?.toLowerCase() || "";
-
-        return (
-          userId.includes(searchLower) ||
-          email.includes(searchLower) ||
-          phone.includes(searchLower) ||
-          isVerified.includes(searchLower) ||
-          createdDate.includes(searchLower) ||
-          totalTurnover.includes(searchLower) ||
-          name.includes(searchLower) ||
-          address.includes(searchLower) ||
-          favoriteSport.includes(searchLower) ||
-          gender.includes(searchLower) ||
-          registeredWith.includes(searchLower)
-        );
-      });
-    }
-
-    return filtered;
-  }, [users, searchText, userIdFilter, emailFilter, isVerifiedFilter]);
-
-  // Handle row click to show user details
-  const handleRowClick = (record) => {
-    setSelectedUser(record);
-    setIsModalVisible(true);
-  };
-
-  // Handle admin logout - show confirmation modal
-  const handleLogout = () => {
-    setIsLogoutModalVisible(true);
-  };
-
-  // Confirm logout and perform actual logout
-  const confirmLogout = () => {
-    // Remove admin session from localStorage
-    localStorage.removeItem("admin");
-    message.success("Logged out from Admin Dashboard successfully");
-    // Navigate to home page
-    navigate("/");
-  };
-
-  // Handle view admin profile
-  const handleViewProfile = async () => {
     try {
-      const adminData = localStorage.getItem("admin");
-      if (!adminData) {
-        message.error("Please login to view profile");
-        navigate("/admin/login");
-        return;
+      setLoading(true);
+      const { data } = await axios.post(
+        `${BASE_URL}/api/v1/admin/dashboard`,
+        { adminId: admin.adminId },
+        { headers: { Authorization: `Bearer ${admin.token}` } }
+      );
+      if (data.status === "success") {
+        setUsers(data.data.users || []);
+        setSummaryStats((prev) => ({ ...prev, ...(data.data.summary || {}) }));
+      } else {
+        message.error(data.message || "Failed to fetch dashboard data");
       }
+    } catch (error) {
+      if (error.response?.status === 401) handleUnauthorized();
+      else message.error(getResponseError(error) || "Failed to fetch dashboard data");
+    } finally {
+      setLoading(false);
+    }
+  }, [getAdminSession, handleUnauthorized]);
 
-      const admin = JSON.parse(adminData);
-      if (!admin || !admin.adminId) {
-        message.error("Invalid admin session");
-        localStorage.removeItem("admin");
-        navigate("/admin/login");
-        return;
+  const syncCurrentAdminProfile = useCallback(async () => {
+    const admin = getAdminSession();
+    if (!admin) return;
+    try {
+      const { data } = await axios.post(
+        `${BASE_URL}/api/v1/admin/profile`,
+        { adminId: admin.adminId },
+        { headers: { Authorization: `Bearer ${admin.token}` } }
+      );
+      if (data.status === "success" && data.admin) {
+        const merged = {
+          ...admin,
+          ...data.admin,
+          role: data.admin.role || "ADMIN",
+          deactivationRequest: data.admin.deactivationRequest || { isPending: false },
+        };
+        setCurrentAdmin(merged);
+        localStorage.setItem("admin", JSON.stringify(merged));
       }
+    } catch (error) {
+      if (error.response?.status === 401) handleUnauthorized();
+    }
+  }, [getAdminSession, handleUnauthorized]);
 
-      setProfileLoading(true);
-      const { data } = await axios.post(`${BASE_URL}/api/v1/admin/profile`, {
-        adminId: admin.adminId,
+  const fetchAdminRequests = useCallback(async () => {
+    const admin = getAdminSession();
+    if (!admin) return;
+    try {
+      setRequestsLoading(true);
+      const { data } = await axios.get(`${BASE_URL}/api/v1/admin/requests`, {
+        headers: { Authorization: `Bearer ${admin.token}` },
       });
+      if (data.status === "success") {
+        const list = data.requests || [];
+        setAdminRequests(list);
+        setSummaryStats((prev) => ({
+          ...prev,
+          pendingAdminRequests: list.filter((r) => !r.isRequestApproved && r.isActive).length,
+          pendingDeactivationRequests: list.filter(
+            (r) => r.isRequestApproved && r.isActive && r.deactivationRequest?.isPending
+          ).length,
+        }));
+      }
+    } catch (error) {
+      if (error.response?.status === 401) handleUnauthorized();
+      else message.error(getResponseError(error) || "Failed to load admin requests.");
+    } finally {
+      setRequestsLoading(false);
+    }
+  }, [getAdminSession, handleUnauthorized]);
 
+  const fetchContactMessages = useCallback(async () => {
+    const admin = getAdminSession();
+    if (!admin) return;
+    try {
+      setMessagesLoading(true);
+      const { data } = await axios.get(`${BASE_URL}/api/v1/admin/contact-messages`, {
+        headers: { Authorization: `Bearer ${admin.token}` },
+      });
+      if (data.status === "success") {
+        const list = data.messages || [];
+        setContactMessages(list);
+        setSummaryStats((prev) => ({ ...prev, contactMessageCount: list.length }));
+      }
+    } catch (error) {
+      if (error.response?.status === 401) handleUnauthorized();
+      else message.error(getResponseError(error) || "Failed to load contact messages.");
+    } finally {
+      setMessagesLoading(false);
+    }
+  }, [getAdminSession, handleUnauthorized]);
+
+  const fetchDeletionRequests = useCallback(async () => {
+    const admin = getAdminSession();
+    if (!admin || (admin.role || "ADMIN") !== "SUPER_ADMIN") return;
+    try {
+      setDeletionsLoading(true);
+      const { data } = await axios.get(`${BASE_URL}/api/v1/admin/deletion-requests`, {
+        headers: { Authorization: `Bearer ${admin.token}` },
+      });
+      if (data.status === "success") {
+        const list = data.requests || [];
+        setDeletionRequests(list);
+        setSummaryStats((prev) => ({
+          ...prev,
+          pendingDeletionRequests: list.filter((r) => r.status === "PENDING").length,
+        }));
+      }
+    } catch (error) {
+      if (error.response?.status === 401) handleUnauthorized();
+      else if (error.response?.status !== 403) {
+        message.error(getResponseError(error) || "Failed to load deletion requests.");
+      }
+    } finally {
+      setDeletionsLoading(false);
+    }
+  }, [getAdminSession, handleUnauthorized]);
+
+  useEffect(() => {
+    if (!isSuperAdmin && activeTab === "deletions") {
+      setActiveTab("users");
+    }
+  }, [isSuperAdmin, activeTab]);
+
+  useEffect(() => {
+    if (isSuperAdmin) {
+      fetchDeletionRequests();
+    }
+  }, [isSuperAdmin, fetchDeletionRequests]);
+
+  useEffect(() => {
+    const admin = getAdminSession();
+    if (!admin) {
+      message.error("Please login to access the Admin Dashboard.");
+      navigate("/admin/login");
+      return;
+    }
+    syncCurrentAdminProfile();
+    fetchDashboardData();
+    fetchAdminRequests();
+    fetchContactMessages();
+  }, [
+    getAdminSession,
+    navigate,
+    syncCurrentAdminProfile,
+    fetchDashboardData,
+    fetchAdminRequests,
+    fetchContactMessages,
+  ]);
+
+  const filteredUsers = useMemo(() => {
+    return users.filter((u) => {
+      if (providerFilter !== "ALL" && (u.registeredWith || "EMAIL") !== providerFilter) {
+        return false;
+      }
+      if (verifiedFilter === "VERIFIED" && !u.isVerified) return false;
+      if (verifiedFilter === "UNVERIFIED" && u.isVerified) return false;
+
+      if (!searchText.trim()) return true;
+      const q = searchText.toLowerCase().trim();
+      return [
+        u.userId,
+        u.name,
+        u.email,
+        u.phone,
+        u.registeredWith,
+        u.gender,
+        u.address,
+        u.favoriteSport,
+        u.isVerified ? "verified" : "not verified",
+      ].some((f) => f?.toString().toLowerCase().includes(q));
+    });
+  }, [users, searchText, providerFilter, verifiedFilter]);
+
+  const providerChartData = useMemo(
+    () => [
+      { name: "Email Users", value: summaryStats.emailUsers || 0 },
+      { name: "Google OAuth", value: summaryStats.googleUsers || 0 },
+    ],
+    [summaryStats.emailUsers, summaryStats.googleUsers]
+  );
+
+  const cashflowChartData = useMemo(
+    () => [
+      {
+        name: "Platform Totals",
+        Income: summaryStats.totalIncome || 0,
+        Expense: summaryStats.totalExpense || 0,
+      },
+    ],
+    [summaryStats.totalIncome, summaryStats.totalExpense]
+  );
+
+  const exportUsersExcel = () => {
+    if (!filteredUsers.length) {
+      message.warning("No users to export.");
+      return;
+    }
+    const rows = filteredUsers.map((u, i) => ({
+      "S.No": i + 1,
+      "User ID": u.userId,
+      Name: u.name || "",
+      Email: u.email,
+      Phone: u.phone || "Not Provided",
+      Provider: u.registeredWith || "EMAIL",
+      Verified: u.isVerified ? "Yes" : "No",
+      Transactions: u.transactionCount || 0,
+      "Total Income (₹)": u.totalIncome || 0,
+      "Total Expense (₹)": u.totalExpense || 0,
+      "Total Turnover (₹)": u.totalTurnover || 0,
+      "Joined Date": u.createdDate ? moment(u.createdDate).format("YYYY-MM-DD HH:mm") : "",
+    }));
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Users");
+    const buf = XLSX.write(wb, { bookType: "xlsx", type: "array" });
+    saveAs(new Blob([buf], { type: "application/octet-stream" }), `Admin_Users_${moment().format("DD-MM-YYYY")}.xlsx`);
+    message.success("Users exported to Excel!");
+  };
+
+  const handleApproveRequest = async (adminId) => {
+    const admin = getAdminSession();
+    if (!admin) return handleUnauthorized();
+    setActionState({ adminId, type: "approve" });
+    try {
+      const { data } = await axios.post(
+        `${BASE_URL}/api/v1/admin/requests/${adminId}/approve`,
+        {},
+        { headers: { Authorization: `Bearer ${admin.token}` } }
+      );
+      if (data.status === "success") {
+        message.success(data.message);
+        fetchAdminRequests();
+      } else {
+        message.error(data.message || "Failed to approve request.");
+      }
+    } catch (error) {
+      if (error.response?.status === 401) handleUnauthorized();
+      else message.error(getResponseError(error) || "Failed to approve request.");
+    } finally {
+      setActionState(null);
+    }
+  };
+
+  const handleRejectRequest = async () => {
+    if (!rejectTarget) return;
+    const admin = getAdminSession();
+    if (!admin) return handleUnauthorized();
+    setActionState({ adminId: rejectTarget.adminId, type: "reject" });
+    try {
+      const { data } = await axios.delete(
+        `${BASE_URL}/api/v1/admin/requests/${rejectTarget.adminId}/reject`,
+        {
+          headers: { Authorization: `Bearer ${admin.token}` },
+          data: { reason: rejectReason.trim() },
+        }
+      );
+      if (data.status === "success") {
+        if (data.emailSent === false) {
+          message.warning(data.message);
+        } else {
+          message.success(data.message);
+        }
+        setRejectTarget(null);
+        setRejectReason("");
+        fetchAdminRequests();
+      }
+    } catch (error) {
+      if (error.response?.status === 401) handleUnauthorized();
+      else message.error(getResponseError(error) || "Failed to reject request.");
+    } finally {
+      setActionState(null);
+    }
+  };
+
+  const handleDeleteContactMessage = async (id) => {
+    const admin = getAdminSession();
+    if (!admin) return handleUnauthorized();
+    try {
+      const { data } = await axios.delete(
+        `${BASE_URL}/api/v1/admin/contact-messages/${id}`,
+        { headers: { Authorization: `Bearer ${admin.token}` } }
+      );
+      if (data.status === "success") {
+        message.success("Message removed.");
+        fetchContactMessages();
+      }
+    } catch (error) {
+      if (error.response?.status === 401) handleUnauthorized();
+      else message.error(getResponseError(error) || "Failed to delete message.");
+    }
+  };
+
+  const handleViewProfile = async () => {
+    const admin = getAdminSession();
+    if (!admin) return handleUnauthorized();
+    try {
+      setProfileLoading(true);
+      const { data } = await axios.post(
+        `${BASE_URL}/api/v1/admin/profile`,
+        { adminId: admin.adminId },
+        { headers: { Authorization: `Bearer ${admin.token}` } }
+      );
       if (data.status === "success") {
         setAdminProfile(data.admin);
         setPhoneValue(data.admin.phone !== "Not Provided" ? data.admin.phone : "");
         setIsProfileModalVisible(true);
       } else {
-        message.error(data.message || "Failed to fetch admin profile");
+        message.error(data.message || "Failed to load admin profile.");
       }
     } catch (error) {
-      console.error("Profile fetch error:", error);
-      const errorMessage = getResponseError(error);
-      message.error(errorMessage || "Failed to fetch admin profile");
-      
-      if (error.response?.status === 401) {
-        localStorage.removeItem("admin");
-        navigate("/admin/login");
-      }
+      if (error.response?.status === 401) handleUnauthorized();
+      else message.error(getResponseError(error) || "Failed to load admin profile.");
     } finally {
       setProfileLoading(false);
     }
   };
 
-  // Handle update phone number - triggers OTP flow
-  const handleUpdatePhone = async () => {
-    const fieldValue = phoneValue.trim() || "";
-    if (fieldValue === "" || fieldValue === "Not Provided") {
-      message.warning("Please enter a valid phone number");
+  const handleUpdatePhone = () => {
+    const parsed = parsePhoneValue(phoneValue, "+91");
+    if (!parsed.number) {
+      message.warning("Please enter a valid mobile number.");
       return;
     }
-
-    // Validate phone number format
-    const phoneRegex = /^[+]?[(]?[0-9]{1,4}[)]?[-\s.]?[(]?[0-9]{1,4}[)]?[-\s.]?[0-9]{1,9}$/;
-    if (!phoneRegex.test(fieldValue)) {
-      message.warning("Please enter a valid phone number format");
-      return;
-    }
-
-    setTempPhoneNumber(fieldValue);
+    setTempPhoneNumber(parsed.fullNumber);
     setPhoneOTPModalVisible(true);
     setPhoneOTPSent(false);
     setPhoneOTP("");
     setPhoneOTPError(null);
   };
 
-  // Send OTP for admin phone verification
   const handleSendAdminPhoneOTP = async () => {
+    const admin = getAdminSession();
+    if (!admin) return handleUnauthorized();
+    const parsed = parsePhoneValue(tempPhoneNumber, "+91");
     try {
-      const adminData = localStorage.getItem("admin");
-      if (!adminData) {
-        message.error("Please login to update profile");
-        navigate("/admin/login");
-        return;
-      }
-
-      const admin = JSON.parse(adminData);
-      if (!admin || !admin.adminId) {
-        message.error("Invalid admin session");
-        localStorage.removeItem("admin");
-        navigate("/admin/login");
-        return;
-      }
-
       setSendingPhoneOTP(true);
       setPhoneOTPError(null);
-
-      const { data } = await axios.post(`${BASE_URL}/api/v1/admin/send-phone-otp`, {
-        adminId: admin.adminId,
-        phoneNumber: tempPhoneNumber,
-      });
-
+      const { data } = await axios.post(
+        `${BASE_URL}/api/v1/admin/send-phone-otp`,
+        { phoneNumber: parsed.fullNumber || tempPhoneNumber, phoneCountryCode: parsed.countryCode },
+        { headers: { Authorization: `Bearer ${admin.token}` } }
+      );
       if (data.status === "success") {
         setPhoneOTPSent(true);
-        message.success("OTP sent successfully to your phone number!");
-      } else {
-        setPhoneOTPError(data.message || "Failed to send OTP");
-        message.error(data.message || "Failed to send OTP");
+        setPhoneOTPCooldown(data.cooldownSeconds || 60);
+        message.success("OTP sent successfully!");
       }
     } catch (error) {
-      console.error("Send phone OTP error:", error);
-      const errorMessage = getResponseError(error);
-      setPhoneOTPError(errorMessage);
-      message.error(errorMessage || "Failed to send OTP. Please try again.");
-      
-      if (error.response?.status === 401) {
-        localStorage.removeItem("admin");
-        navigate("/admin/login");
-      }
+      if (error.response?.status === 401) return handleUnauthorized();
+      const retryAfter = error.response?.data?.retryAfterSeconds;
+      if (retryAfter && Number(retryAfter) > 0) setPhoneOTPCooldown(Number(retryAfter));
+      const errMsg = getResponseError(error);
+      setPhoneOTPError(errMsg);
+      message.error(errMsg || "Failed to send OTP.");
     } finally {
       setSendingPhoneOTP(false);
     }
   };
 
-  // Verify admin phone OTP
   const handleVerifyAdminPhoneOTP = async () => {
-    if (phoneOTP.length !== 6) {
-      setPhoneOTPError("Please enter a valid 6-digit OTP");
-      return;
-    }
-
+    const admin = getAdminSession();
+    if (!admin) return handleUnauthorized();
+    const parsed = parsePhoneValue(tempPhoneNumber, "+91");
     try {
-      const adminData = localStorage.getItem("admin");
-      if (!adminData) {
-        message.error("Please login to update profile");
-        navigate("/admin/login");
-        return;
-      }
-
-      const admin = JSON.parse(adminData);
-      if (!admin || !admin.adminId) {
-        message.error("Invalid admin session");
-        localStorage.removeItem("admin");
-        navigate("/admin/login");
-        return;
-      }
-
       setVerifyingPhoneOTP(true);
       setPhoneOTPError(null);
-
-      const { data } = await axios.post(`${BASE_URL}/api/v1/admin/verify-phone-otp`, {
-        adminId: admin.adminId,
-        phoneNumber: tempPhoneNumber,
-        otp: phoneOTP,
-      });
-
+      const { data } = await axios.post(
+        `${BASE_URL}/api/v1/admin/verify-phone-otp`,
+        {
+          phoneNumber: parsed.fullNumber || tempPhoneNumber,
+          phoneCountryCode: parsed.countryCode,
+          otp: phoneOTP,
+        },
+        { headers: { Authorization: `Bearer ${admin.token}` } }
+      );
       if (data.status === "success") {
-        setAdminProfile(data.admin);
+        setAdminProfile((prev) => ({ ...prev, ...data.admin }));
         setIsEditingPhone(false);
         setPhoneOTPModalVisible(false);
         setPhoneOTPSent(false);
         setPhoneOTP("");
         setTempPhoneNumber("");
-        setPhoneValue("");
-        message.success("Phone number verified and updated successfully!");
-      } else {
-        setPhoneOTPError(data.message || "Invalid OTP");
-        message.error(data.message || "Invalid OTP. Please try again.");
+        message.success("Phone number verified and updated!");
       }
     } catch (error) {
-      console.error("Verify phone OTP error:", error);
-      const errorMessage = getResponseError(error);
-      setPhoneOTPError(errorMessage);
-      message.error(errorMessage || "Invalid OTP. Please try again.");
-      
-      if (error.response?.status === 401) {
-        localStorage.removeItem("admin");
-        navigate("/admin/login");
-      }
+      if (error.response?.status === 401) return handleUnauthorized();
+      const errMsg = getResponseError(error);
+      setPhoneOTPError(errMsg);
+      message.error(errMsg || "Invalid OTP.");
     } finally {
       setVerifyingPhoneOTP(false);
     }
   };
 
-  // Cancel phone OTP verification
-  const handleCancelPhoneOTP = () => {
-    setPhoneOTPModalVisible(false);
-    setPhoneOTPSent(false);
-    setPhoneOTP("");
-    setTempPhoneNumber("");
-    setPhoneOTPError(null);
-    setPhoneValue(adminProfile?.phone !== "Not Provided" ? adminProfile.phone : "");
-  };
-
-  // Handle cancel edit phone
-  const handleCancelEditPhone = () => {
-    setPhoneValue(adminProfile?.phone !== "Not Provided" ? adminProfile.phone : "");
-    setIsEditingPhone(false);
-  };
-
-  // Handle deactivate account
-  const handleDeactivateAccount = () => {
-    setIsDeactivateModalVisible(true);
-  };
-
-  // Confirm deactivation
-  const confirmDeactivateAccount = async () => {
+  const handleSubmitSelfDeactivationRequest = async () => {
+    const admin = getAdminSession();
+    if (!admin) return handleUnauthorized();
     try {
-      const adminData = localStorage.getItem("admin");
-      if (!adminData) {
-        message.error("Please login to deactivate account");
-        navigate("/admin/login");
-        return;
-      }
-
-      const admin = JSON.parse(adminData);
-      if (!admin || !admin.adminId) {
-        message.error("Invalid admin session");
-        localStorage.removeItem("admin");
-        navigate("/admin/login");
-        return;
-      }
-
-      setDeactivating(true);
-      const { data } = await axios.put(`${BASE_URL}/api/v1/admin/deactivate`, {
-        adminId: admin.adminId,
-      });
-
+      setSubmittingSelfDeact(true);
+      const { data } = await axios.post(
+        `${BASE_URL}/api/v1/admin/deactivation-request`,
+        { reason: selfDeactivateReason.trim() },
+        { headers: { Authorization: `Bearer ${admin.token}` } }
+      );
       if (data.status === "success") {
-        message.success("Your account has been deactivated successfully");
+        message.success(data.message);
         setIsDeactivateModalVisible(false);
-        // Clear session and redirect to login
-        localStorage.removeItem("admin");
-        setTimeout(() => {
-          navigate("/admin/login");
-        }, 1500);
-      } else {
-        message.error(data.message || "Failed to deactivate account");
+        setSelfDeactivateReason("");
+        syncCurrentAdminProfile();
+        fetchAdminRequests();
       }
     } catch (error) {
-      console.error("Deactivate account error:", error);
-      const errorMessage = getResponseError(error);
-      message.error(errorMessage || "Failed to deactivate account");
-      
-      if (error.response?.status === 401) {
-        localStorage.removeItem("admin");
-        navigate("/admin/login");
-      }
+      if (error.response?.status === 401) handleUnauthorized();
+      else message.error(getResponseError(error) || "Failed to submit deactivation request.");
     } finally {
-      setDeactivating(false);
+      setSubmittingSelfDeact(false);
     }
   };
 
-  // Table columns
-  const columns = [
+  const handleCancelSelfDeactivationRequest = async () => {
+    const admin = getAdminSession();
+    if (!admin) return handleUnauthorized();
+    try {
+      setCancellingSelfDeact(true);
+      const { data } = await axios.delete(
+        `${BASE_URL}/api/v1/admin/deactivation-request`,
+        { headers: { Authorization: `Bearer ${admin.token}` } }
+      );
+      if (data.status === "success") {
+        message.success(data.message);
+        syncCurrentAdminProfile();
+        fetchAdminRequests();
+      }
+    } catch (error) {
+      if (error.response?.status === 401) handleUnauthorized();
+      else message.error(getResponseError(error) || "Failed to cancel deactivation request.");
+    } finally {
+      setCancellingSelfDeact(false);
+    }
+  };
+
+  const handleSuperAdminReactivate = async (adminId) => {
+    const admin = getAdminSession();
+    if (!admin) return handleUnauthorized();
+    setActionState({ adminId, type: "reactivate" });
+    try {
+      const { data } = await axios.put(
+        `${BASE_URL}/api/v1/admin/admins/${adminId}/reactivate`,
+        {},
+        { headers: { Authorization: `Bearer ${admin.token}` } }
+      );
+      if (data.status === "success") {
+        if (data.emailSent === false) message.warning(data.message);
+        else message.success(data.message);
+        fetchAdminRequests();
+      }
+    } catch (error) {
+      if (error.response?.status === 401) handleUnauthorized();
+      else message.error(getResponseError(error) || "Failed to reactivate admin.");
+    } finally {
+      setActionState(null);
+    }
+  };
+
+  const handleConfirmLifecycleAction = async () => {
+    if (!lifecycleModal?.admin) return;
+    const admin = getAdminSession();
+    if (!admin) return handleUnauthorized();
+    const { mode, admin: target } = lifecycleModal;
+    setActionState({ adminId: target.adminId, type: mode });
+    try {
+      let url = "";
+      let method = "post";
+      if (mode === "deactivate") {
+        url = `${BASE_URL}/api/v1/admin/admins/${target.adminId}/deactivate`;
+        method = "put";
+      } else if (mode === "approveDeact") {
+        url = `${BASE_URL}/api/v1/admin/deactivation-requests/${target.adminId}/approve`;
+      } else if (mode === "rejectDeact") {
+        url = `${BASE_URL}/api/v1/admin/deactivation-requests/${target.adminId}/reject`;
+      }
+      const { data } = await axios({
+        url,
+        method,
+        data: { reason: lifecycleReason.trim() },
+        headers: { Authorization: `Bearer ${admin.token}` },
+      });
+      if (data.status === "success") {
+        if (data.emailSent === false) message.warning(data.message);
+        else message.success(data.message);
+        setLifecycleModal(null);
+        setLifecycleReason("");
+        fetchAdminRequests();
+      }
+    } catch (error) {
+      if (error.response?.status === 401) handleUnauthorized();
+      else message.error(getResponseError(error) || "Action failed.");
+    } finally {
+      setActionState(null);
+    }
+  };
+
+  const confirmLogout = () => {
+    localStorage.removeItem("admin");
+    message.success("Logged out from Admin Dashboard.");
+    navigate("/");
+  };
+
+  const userColumns = [
     {
       title: "User ID",
       dataIndex: "userId",
       key: "userId",
-      width: 120,
-      filterDropdown: ({ setSelectedKeys, selectedKeys, confirm, clearFilters }) => (
-        <div style={{ padding: 8 }}>
-          <Input
-            placeholder="Filter User ID"
-            value={selectedKeys[0]}
-            onChange={(e) => {
-              setSelectedKeys(e.target.value ? [e.target.value] : []);
-              setUserIdFilter(e.target.value || "");
-            }}
-            onPressEnter={confirm}
-            style={{ marginBottom: 8, display: "block" }}
-          />
-          <div style={{ display: "flex", gap: 8 }}>
-            <Button type="primary" onClick={confirm} size="small" style={{ width: 90 }}>
-              Search
-            </Button>
-            <Button onClick={() => { clearFilters(); setUserIdFilter(""); }} size="small" style={{ width: 90 }}>
-              Reset
-            </Button>
-          </div>
-        </div>
-      ),
-      filterIcon: (filtered) => (
-        <SearchOutlined style={{ color: filtered ? "#1890ff" : undefined }} />
-      ),
-      render: (text) => <Tag color="blue">{text}</Tag>,
+      width: 115,
+      render: (t) => <Tag color="blue">{t}</Tag>,
     },
     {
-      title: "Email",
-      dataIndex: "email",
-      key: "email",
-      width: 200,
-      filterDropdown: ({ setSelectedKeys, selectedKeys, confirm, clearFilters }) => (
-        <div style={{ padding: 8 }}>
-          <Input
-            placeholder="Filter Email"
-            value={selectedKeys[0]}
-            onChange={(e) => {
-              setSelectedKeys(e.target.value ? [e.target.value] : []);
-              setEmailFilter(e.target.value || "");
-            }}
-            onPressEnter={confirm}
-            style={{ marginBottom: 8, display: "block" }}
-          />
-          <div style={{ display: "flex", gap: 8 }}>
-            <Button type="primary" onClick={confirm} size="small" style={{ width: 90 }}>
-              Search
-            </Button>
-            <Button onClick={() => { clearFilters(); setEmailFilter(""); }} size="small" style={{ width: 90 }}>
-              Reset
-            </Button>
-          </div>
+      title: "User",
+      key: "user",
+      render: (_, r) => (
+        <div className="admin-user-cell">
+          <strong>{r.name || "Unnamed User"}</strong>
+          <span>{r.email}</span>
         </div>
-      ),
-      filterIcon: (filtered) => (
-        <SearchOutlined style={{ color: filtered ? "#1890ff" : undefined }} />
-      ),
-      render: (text) => (
-        <span>
-          <MailOutlined style={{ marginRight: 8, color: "#667eea" }} />
-          {text}
-        </span>
       ),
     },
     {
-      title: "Registered With",
+      title: "Provider",
       dataIndex: "registeredWith",
       key: "registeredWith",
-      width: 130,
-      render: (text) => (
-        <Tag color={text === "GOOGLE" ? "orange" : "blue"}>
-          {text || "EMAIL"}
-        </Tag>
-      ),
-      filters: [
-        { text: "EMAIL", value: "EMAIL" },
-        { text: "GOOGLE", value: "GOOGLE" },
-      ],
-      onFilter: (value, record) => record.registeredWith === value,
+      width: 110,
+      render: (t) => <Tag color={t === "GOOGLE" ? "orange" : "purple"}>{t || "EMAIL"}</Tag>,
     },
     {
-      title: "isVerified",
+      title: "Verification",
       dataIndex: "isVerified",
       key: "isVerified",
-      width: 120,
-      filterDropdown: ({ setSelectedKeys, selectedKeys, confirm, clearFilters }) => {
-        const { Option } = Select;
-        return (
-          <div style={{ padding: 8 }}>
-            <Select
-              placeholder="Select Status"
-              value={selectedKeys[0] !== undefined ? selectedKeys[0] : undefined}
-              onChange={(value) => {
-                setSelectedKeys(value !== undefined && value !== null ? [value] : []);
-                setIsVerifiedFilter(value !== undefined && value !== null ? value : null);
-              }}
-              style={{ width: "100%", marginBottom: 8 }}
-              allowClear
-            >
-              <Option value={true}>Verified</Option>
-              <Option value={false}>Not Verified</Option>
-            </Select>
-            <div style={{ display: "flex", gap: 8 }}>
-              <Button type="primary" onClick={confirm} size="small" style={{ width: 90 }}>
-                Search
-              </Button>
-              <Button onClick={() => { clearFilters(); setIsVerifiedFilter(null); }} size="small" style={{ width: 90 }}>
-                Reset
-              </Button>
-            </div>
-          </div>
-        );
-      },
-      filterIcon: (filtered) => (
-        <SearchOutlined style={{ color: filtered ? "#1890ff" : undefined }} />
-      ),
-      render: (isVerified) => (
-        <Tag color={isVerified ? "green" : "red"}>
-          {isVerified ? (
-            <>
-              <CheckCircleOutlined style={{ marginRight: 4 }} />
-              Verified
-            </>
-          ) : (
-            <>
-              <CloseCircleOutlined style={{ marginRight: 4 }} />
-              Not Verified
-            </>
-          )}
+      width: 130,
+      render: (v) => (
+        <Tag color={v ? "success" : "error"} icon={v ? <CheckCircleOutlined /> : <CloseCircleOutlined />}>
+          {v ? "Verified" : "Unverified"}
         </Tag>
       ),
     },
     {
-      title: "Created Date & Time",
-      dataIndex: "createdDate",
-      key: "createdDate",
-      width: 200,
-      render: (text) => (
-        <span>
-          <CalendarOutlined style={{ marginRight: 8, color: "#667eea" }} />
-          {text ? moment(text).format("DD MMM YYYY, HH:mm") : "N/A"}
-        </span>
-      ),
-      sorter: (a, b) => moment(a.createdDate).unix() - moment(b.createdDate).unix(),
+      title: "Tx Count",
+      dataIndex: "transactionCount",
+      key: "transactionCount",
+      width: 100,
+      sorter: (a, b) => (a.transactionCount || 0) - (b.transactionCount || 0),
+      render: (c) => <strong>{c || 0}</strong>,
     },
     {
       title: "Total Turnover",
       dataIndex: "totalTurnover",
       key: "totalTurnover",
-      width: 150,
-      render: (text) => (
-        <span style={{ fontWeight: 600, color: "#667eea" }}>
-          ₹{(text || 0).toLocaleString("en-IN")}
+      width: 145,
+      sorter: (a, b) => (a.totalTurnover || 0) - (b.totalTurnover || 0),
+      render: (val) => (
+        <span style={{ fontWeight: 700, color: "var(--primary-color)" }}>
+          {formatCurrency(val)}
         </span>
       ),
-      sorter: (a, b) => (a.totalTurnover || 0) - (b.totalTurnover || 0),
+    },
+    {
+      title: "Joined",
+      dataIndex: "createdDate",
+      key: "createdDate",
+      width: 165,
+      sorter: (a, b) => moment(a.createdDate).unix() - moment(b.createdDate).unix(),
+      render: (t) => (t ? moment(t).format("DD MMM YYYY, HH:mm") : "N/A"),
     },
     {
       title: "Action",
       key: "action",
-      width: 120,
+      width: 90,
       render: (_, record) => (
         <Button
           type="primary"
+          size="small"
           icon={<EyeOutlined />}
           onClick={(e) => {
             e.stopPropagation();
-            handleRowClick(record);
+            setSelectedUser(record);
+            setIsModalVisible(true);
           }}
-          size="small"
-          className="view-details-button"
         >
           View
         </Button>
@@ -617,11 +777,279 @@ const AdminDashboard = () => {
     },
   ];
 
-  if (loading) {
+  const requestColumns = [
+    {
+      title: "Applicant / Admin",
+      key: "applicant",
+      render: (_, r) => (
+        <div className="admin-user-cell">
+          <strong>{r.name}</strong>
+          <span>{r.email}</span>
+          {r.deactivationRequest?.isPending && r.deactivationRequest?.reason && (
+            <span className="admin-deact-reason">
+              Reason: {r.deactivationRequest.reason}
+            </span>
+          )}
+        </div>
+      ),
+    },
+    {
+      title: "Role",
+      dataIndex: "role",
+      key: "role",
+      width: 135,
+      render: (role) =>
+        role === "SUPER_ADMIN" ? (
+          <Tag color="gold" icon={<CrownOutlined />}>
+            Super Admin
+          </Tag>
+        ) : (
+          <Tag color="geekblue">Admin</Tag>
+        ),
+    },
+    {
+      title: "Phone",
+      dataIndex: "phone",
+      key: "phone",
+      width: 140,
+      render: (p) => (p && p !== "Not Provided" ? p : <Tag>Not Provided</Tag>),
+    },
+    {
+      title: "Status",
+      key: "status",
+      width: 185,
+      render: (_, r) => {
+        if (!r.isRequestApproved) {
+          return <Tag color="warning">Pending Review</Tag>;
+        }
+        if (r.isActive && r.deactivationRequest?.isPending) {
+          return <Tag color="orange" icon={<ClockCircleOutlined />}>Deactivation Requested</Tag>;
+        }
+        return (
+          <Tag color={r.isActive ? "success" : "error"}>
+            {r.isActive ? "Approved & Active" : "Deactivated"}
+          </Tag>
+        );
+      },
+    },
+    {
+      title: "Requested On",
+      dataIndex: "createdAt",
+      key: "createdAt",
+      width: 165,
+      render: (t) => (t ? moment(t).format("DD MMM YYYY, HH:mm") : "N/A"),
+    },
+    {
+      title: "Actions",
+      key: "actions",
+      width: 245,
+      render: (_, r) => {
+        if (!isSuperAdmin) {
+          return <span style={{ color: "var(--text-secondary)", fontSize: 12 }}>View only</span>;
+        }
+        if (r.role === "SUPER_ADMIN") {
+          return <Tag color="gold">Protected</Tag>;
+        }
+        const isRowBusy = actionState?.adminId === r.adminId;
+        const isApproving = isRowBusy && actionState?.type === "approve";
+        const isRejecting = isRowBusy && actionState?.type === "reject";
+        const isDeactivating = isRowBusy && actionState?.type === "deactivate";
+        const isReactivating = isRowBusy && actionState?.type === "reactivate";
+        const isApproveDeact = isRowBusy && actionState?.type === "approveDeact";
+        const isRejectDeact = isRowBusy && actionState?.type === "rejectDeact";
+
+        if (!r.isRequestApproved) {
+          return (
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <Button
+                type="primary"
+                size="small"
+                loading={isApproving}
+                disabled={isRowBusy && !isApproving}
+                onClick={() => handleApproveRequest(r.adminId)}
+              >
+                Approve &amp; Email Key
+              </Button>
+              <Button
+                danger
+                size="small"
+                loading={isRejecting}
+                disabled={isRowBusy && !isRejecting}
+                onClick={() => {
+                  setRejectTarget(r);
+                  setRejectReason("");
+                }}
+              >
+                Reject
+              </Button>
+            </div>
+          );
+        }
+
+        if (r.isActive && r.deactivationRequest?.isPending) {
+          return (
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <Button
+                danger
+                type="primary"
+                size="small"
+                loading={isApproveDeact}
+                disabled={isRowBusy && !isApproveDeact}
+                onClick={() => {
+                  setLifecycleModal({ mode: "approveDeact", admin: r });
+                  setLifecycleReason("");
+                }}
+              >
+                Approve Deactivation
+              </Button>
+              <Button
+                size="small"
+                loading={isRejectDeact}
+                disabled={isRowBusy && !isRejectDeact}
+                onClick={() => {
+                  setLifecycleModal({ mode: "rejectDeact", admin: r });
+                  setLifecycleReason("");
+                }}
+              >
+                Decline
+              </Button>
+            </div>
+          );
+        }
+
+        if (r.isActive) {
+          return (
+            <Button
+              danger
+              size="small"
+              icon={<StopOutlined />}
+              loading={isDeactivating}
+              disabled={isRowBusy && !isDeactivating}
+              onClick={() => {
+                setLifecycleModal({ mode: "deactivate", admin: r });
+                setLifecycleReason("");
+              }}
+            >
+              Deactivate
+            </Button>
+          );
+        }
+
+        return (
+          <Popconfirm
+            title={`Reactivate ${r.name}?`}
+            description="A brand-new 16-character security key will be generated and emailed."
+            okText="Reactivate & Email Key"
+            onConfirm={() => handleSuperAdminReactivate(r.adminId)}
+          >
+            <Button
+              type="primary"
+              size="small"
+              icon={<UndoOutlined />}
+              loading={isReactivating}
+              disabled={isRowBusy && !isReactivating}
+            >
+              Reactivate
+            </Button>
+          </Popconfirm>
+        );
+      },
+    },
+  ];
+
+  const deletionColumns = [
+    {
+      title: "User",
+      key: "user",
+      render: (_, r) => (
+        <div className="admin-user-cell">
+          <strong>{r.userName || "User"}</strong>
+          <span>{r.userEmail}</span>
+        </div>
+      ),
+    },
+    {
+      title: "Provider",
+      dataIndex: "authProvider",
+      key: "authProvider",
+      width: 105,
+      render: (p) => <Tag color={p === "GOOGLE" ? "orange" : "purple"}>{p || "EMAIL"}</Tag>,
+    },
+    {
+      title: "Status",
+      dataIndex: "status",
+      key: "status",
+      width: 120,
+      render: (s) => {
+        const color = s === "PENDING" ? "warning" : s === "COMPLETED" ? "error" : "default";
+        return <Tag color={color}>{s}</Tag>;
+      },
+    },
+    {
+      title: "Requested On",
+      dataIndex: "requestedAt",
+      key: "requestedAt",
+      width: 160,
+      render: (t) => (t ? moment(t).format("DD MMM YYYY, HH:mm") : "N/A"),
+    },
+    {
+      title: "Scheduled For",
+      key: "scheduledDeletionAt",
+      width: 195,
+      render: (_, r) => {
+        if (!r.scheduledDeletionAt) return "N/A";
+        const daysLeft = Math.max(
+          0,
+          Math.ceil((new Date(r.scheduledDeletionAt).getTime() - Date.now()) / (24 * 60 * 60 * 1000))
+        );
+        return (
+          <div className="admin-user-cell">
+            <strong>{moment(r.scheduledDeletionAt).format("DD MMM YYYY")}</strong>
+            {r.status === "PENDING" && (
+              <span style={{ color: "#d97706", fontWeight: 600 }}>
+                {daysLeft === 0 ? "Due today" : `${daysLeft} day${daysLeft === 1 ? "" : "s"} left`}
+              </span>
+            )}
+            {r.status === "CANCELLED" && r.cancelledAt && (
+              <span>Cancelled {moment(r.cancelledAt).format("DD MMM YYYY")}</span>
+            )}
+            {r.status === "COMPLETED" && r.completedAt && (
+              <span>Deleted {moment(r.completedAt).format("DD MMM YYYY")}</span>
+            )}
+          </div>
+        );
+      },
+    },
+    {
+      title: "Reminders",
+      dataIndex: "remindersSentCount",
+      key: "remindersSentCount",
+      width: 100,
+      render: (c) => <strong>{c || 0}</strong>,
+    },
+    {
+      title: "Reason",
+      dataIndex: "reason",
+      key: "reason",
+      render: (reason) =>
+        reason ? (
+          <span style={{ color: "var(--text-primary)" }}>{reason}</span>
+        ) : (
+          <span style={{ color: "var(--text-secondary)", fontStyle: "italic" }}>Not provided</span>
+        ),
+    },
+  ];
+
+  const totalAdminBadgeCount =
+    (summaryStats.pendingAdminRequests || 0) + (summaryStats.pendingDeactivationRequests || 0);
+
+  const verifiedRate = safePercent(summaryStats.verifiedUsers, summaryStats.totalUsers, 0);
+
+  if (loading && users.length === 0) {
     return (
       <div className="admin-dashboard-wrapper">
         <div style={{ display: "flex", justifyContent: "center", alignItems: "center", height: "100vh" }}>
-          <Spin size="large" tip="Loading dashboard data..." />
+          <Spin size="large" tip="Loading admin console..." />
         </div>
       </div>
     );
@@ -629,664 +1057,815 @@ const AdminDashboard = () => {
 
   return (
     <div className="admin-dashboard-wrapper">
-      {/* Admin Dashboard Header */}
-      <div className="admin-dashboard-header">
+      {/* Header */}
+      <header className="admin-dashboard-header">
         <div className="admin-header-content">
           <div className="admin-header-left">
             <DashboardOutlined className="admin-header-icon" />
             <div className="admin-header-text">
-              <h1 className="admin-header-title">Admin Dashboard</h1>
-              <p className="admin-header-subtitle">for Expense Management System</p>
+              <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                <h1 className="admin-header-title">Admin Console</h1>
+                <span className={`admin-role-badge ${isSuperAdmin ? "super" : "standard"}`}>
+                  {isSuperAdmin ? (
+                    <>
+                      <CrownOutlined /> Super Admin
+                    </>
+                  ) : (
+                    <>
+                      <SafetyCertificateOutlined /> Admin
+                    </>
+                  )}
+                </span>
+              </div>
+              <p className="admin-header-subtitle">ExpensePro Management &amp; Oversight</p>
             </div>
           </div>
           <div className="admin-header-buttons">
+            <Button
+              icon={<ReloadOutlined />}
+              onClick={() => {
+                syncCurrentAdminProfile();
+                fetchDashboardData();
+                fetchAdminRequests();
+                fetchContactMessages();
+                fetchDeletionRequests();
+              }}
+            >
+              Refresh
+            </Button>
+            <ThemeToggle />
             <Dropdown
               menu={{
                 items: [
                   {
                     key: "profile",
-                    label: (
-                      <div className="admin-dropdown-menu-item">
-                        <ProfileOutlined className="admin-dropdown-icon profile-icon" />
-                        <span>Admin Profile</span>
-                      </div>
-                    ),
+                    icon: <ProfileOutlined />,
+                    label: "Admin Profile",
                     onClick: handleViewProfile,
                   },
-                  {
-                    type: "divider",
-                    className: "admin-dropdown-divider",
-                  },
-                  {
-                    key: "deactivate",
-                    label: (
-                      <div className="admin-dropdown-menu-item deactivate-item">
-                        <StopOutlined className="admin-dropdown-icon deactivate-icon" />
-                        <span>Deactivate Account</span>
-                      </div>
-                    ),
-                    onClick: handleDeactivateAccount,
-                  },
+                  ...(!isSuperAdmin
+                    ? [
+                        { type: "divider" },
+                        hasPendingSelfDeactivation
+                          ? {
+                              key: "cancel-deactivate",
+                              icon: <UndoOutlined />,
+                              label: cancellingSelfDeact
+                                ? "Cancelling..."
+                                : "Cancel Deactivation Request",
+                              disabled: cancellingSelfDeact,
+                              onClick: handleCancelSelfDeactivationRequest,
+                            }
+                          : {
+                              key: "request-deactivate",
+                              icon: <StopOutlined />,
+                              danger: true,
+                              label: "Request Account Deactivation",
+                              onClick: () => {
+                                setSelfDeactivateReason("");
+                                setIsDeactivateModalVisible(true);
+                              },
+                            },
+                      ]
+                    : []),
                 ],
               }}
               trigger={["click"]}
               placement="bottomRight"
-              overlayClassName="admin-profile-dropdown"
             >
-              <Button
-                type="default"
-                icon={<ProfileOutlined />}
-                size="large"
-                className="admin-profile-button"
-                loading={profileLoading}
-                title="Admin Profile Menu"
-              >
-                Admin Profile <DownOutlined style={{ fontSize: "12px", marginLeft: "4px" }} />
+              <Button icon={<ProfileOutlined />} loading={profileLoading}>
+                {currentAdmin?.name ? currentAdmin.name.split(" ")[0] : "Admin"} <DownOutlined />
               </Button>
             </Dropdown>
             <Button
               type="primary"
+              danger
               icon={<LogoutOutlined />}
-              size="large"
-              className="admin-header-button"
-              onClick={handleLogout}
-              title="Logout from Dashboard and Go to Expense Management System"
+              onClick={() => setIsLogoutModalVisible(true)}
             >
               Logout
             </Button>
           </div>
         </div>
-      </div>
+      </header>
 
       <div className="admin-dashboard-content">
         <div className="admin-dashboard-container">
+          {!isSuperAdmin && hasPendingSelfDeactivation && (
+            <Alert
+              type="warning"
+              showIcon
+              style={{ marginBottom: 16, borderRadius: 12 }}
+              message="Your account deactivation request is pending Super Admin review"
+              description={
+                currentAdmin?.deactivationRequest?.reason
+                  ? `Submitted reason: ${currentAdmin.deactivationRequest.reason}`
+                  : "You will be notified by email once a Super Admin approves or declines your request."
+              }
+              action={
+                <Button
+                  size="small"
+                  loading={cancellingSelfDeact}
+                  onClick={handleCancelSelfDeactivationRequest}
+                >
+                  Cancel Request
+                </Button>
+              }
+            />
+          )}
 
-          {/* Summary Cards */}
-          <div className="admin-summary-cards">
-            <Card className="summary-card">
-              <Statistic
-                title="Total Registered Users"
-                value={summaryStats.totalUsers}
-                prefix={<UserOutlined />}
-                valueStyle={{ color: "#667eea" }}
-              />
-            </Card>
-            <Card className="summary-card">
-              <Statistic
-                title="Total Turnover (All Users)"
-                value={summaryStats.totalTurnover}
-                prefix={<DollarOutlined />}
-                valueStyle={{ color: "#667eea" }}
-                formatter={(value) => `₹${value.toLocaleString("en-IN")}`}
-              />
-            </Card>
+          {/* Tab Switcher */}
+          <div className="admin-tabs-bar">
+            <button
+              type="button"
+              className={`admin-tab-btn ${activeTab === "users" ? "active" : ""}`}
+              onClick={() => setActiveTab("users")}
+            >
+              <TeamOutlined /> Overview &amp; Users
+            </button>
+            <button
+              type="button"
+              className={`admin-tab-btn ${activeTab === "requests" ? "active" : ""}`}
+              onClick={() => setActiveTab("requests")}
+            >
+              <SafetyCertificateOutlined /> Admin Management
+              {totalAdminBadgeCount > 0 && (
+                <Badge count={totalAdminBadgeCount} style={{ marginLeft: 4 }} />
+              )}
+            </button>
+            <button
+              type="button"
+              className={`admin-tab-btn ${activeTab === "messages" ? "active" : ""}`}
+              onClick={() => setActiveTab("messages")}
+            >
+              <InboxOutlined /> Contact Inbox
+              {summaryStats.contactMessageCount > 0 && (
+                <Badge
+                  count={summaryStats.contactMessageCount}
+                  style={{ marginLeft: 4, backgroundColor: "#3b82f6" }}
+                />
+              )}
+            </button>
+            {isSuperAdmin && (
+              <button
+                type="button"
+                className={`admin-tab-btn ${activeTab === "deletions" ? "active" : ""}`}
+                onClick={() => setActiveTab("deletions")}
+              >
+                <UserDeleteOutlined /> Deletion Requests
+                {summaryStats.pendingDeletionRequests > 0 && (
+                  <Badge
+                    count={summaryStats.pendingDeletionRequests}
+                    style={{ marginLeft: 4, backgroundColor: "#f59e0b" }}
+                  />
+                )}
+              </button>
+            )}
           </div>
 
-          {/* Users Table */}
-          <Card className="users-table-card">
-            <div className="table-header-with-search">
-              <h2 className="table-title">Registered Users</h2>
-              <div className="filter-and-count-wrapper">
-                <div className="admin-search-bar">
-                  <Input
-                    placeholder="Search by User ID, Email, Phone, Status, Date, Turnover, Name, etc."
-                    allowClear
-                    size="large"
-                    value={searchText}
-                    onChange={(e) => setSearchText(e.target.value)}
-                    prefix={<SearchOutlined style={{ color: '#667eea', fontSize: '16px' }} />}
-                    className="admin-search-input"
-                  />
-                </div>
-                <div className="filtered-row-count">
-                  <span className="filtered-count-label">Filtered Results:</span>
-                  <span className="filtered-count-value">
-                    {filteredUsers.length} {filteredUsers.length === 1 ? 'user' : 'users'}
-                    {searchText && filteredUsers.length !== summaryStats.totalUsers && (
-                      <span className="total-count"> of {summaryStats.totalUsers} total</span>
-                    )}
+          {/* TAB 1: OVERVIEW & USERS */}
+          {activeTab === "users" && (
+            <>
+              <div className="admin-kpi-grid-6">
+                <div className="admin-kpi-tile primary">
+                  <span className="admin-kpi-label"><UserOutlined /> Total Users</span>
+                  <span className="admin-kpi-val">{summaryStats.totalUsers}</span>
+                  <span className="admin-kpi-sub">
+                    {summaryStats.emailUsers} Email &bull; {summaryStats.googleUsers} Google
                   </span>
                 </div>
-              </div>
-            </div>
-            <Table
-              columns={columns}
-              dataSource={filteredUsers}
-              rowKey="userId"
-              pagination={{
-                pageSize: 10,
-                showSizeChanger: true,
-                showTotal: (total, range) => 
-                  `${range[0]}-${range[1]} of ${total} users${(searchText || userIdFilter || emailFilter || isVerifiedFilter !== null) ? ` (filtered from ${summaryStats.totalUsers} total)` : ''}`,
-              }}
-              loading={loading}
-              onRow={(record) => ({
-                onClick: () => handleRowClick(record),
-                style: { cursor: "pointer" },
-              })}
-              className="admin-users-table"
-            />
-          </Card>
-
-          {/* User Details Modal */}
-          <Modal
-            title={
-              <span>
-                <UserOutlined style={{ marginRight: 8 }} />
-                User Details
-              </span>
-            }
-            open={isModalVisible}
-            onCancel={() => setIsModalVisible(false)}
-            footer={[
-              <Button key="close" onClick={() => setIsModalVisible(false)}>
-                Close
-              </Button>,
-            ]}
-            width={800}
-            className="user-details-modal"
-          >
-            {selectedUser && (
-              <div className="user-details-content">
-                {/* Basic Information Section - Horizontal Layout */}
-                <div className="detail-section-horizontal">
-                  <div className="detail-row">
-                    <div className="detail-item-horizontal">
-                      <span className="detail-label">
-                        <Tag color="blue" style={{ marginRight: 8 }}>
-                          User ID
-                        </Tag>
-                      </span>
-                      <span className="detail-value">{selectedUser.userId}</span>
-                    </div>
-
-                    <div className="detail-item-horizontal">
-                      <span className="detail-label">
-                        <MailOutlined style={{ marginRight: 8, color: "#667eea" }} />
-                        Email
-                      </span>
-                      <span className="detail-value">{selectedUser.email}</span>
-                    </div>
-                  </div>
-
-                  <div className="detail-row">
-                    <div className="detail-item-horizontal">
-                      <span className="detail-label">
-                        {selectedUser.isVerified ? (
-                          <CheckCircleOutlined style={{ marginRight: 8, color: "#52c41a" }} />
-                        ) : (
-                          <CloseCircleOutlined style={{ marginRight: 8, color: "#ff4d4f" }} />
-                        )}
-                        isVerified
-                      </span>
-                      <span className="detail-value">
-                        <Tag color={selectedUser.isVerified ? "green" : "red"}>
-                          {selectedUser.isVerified ? (
-                            <>
-                              <CheckCircleOutlined style={{ marginRight: 4 }} />
-                              Verified
-                            </>
-                          ) : (
-                            <>
-                              <CloseCircleOutlined style={{ marginRight: 4 }} />
-                              Not Verified
-                            </>
-                          )}
-                        </Tag>
-                      </span>
-                    </div>
-
-                    <div className="detail-item-horizontal">
-                      <span className="detail-label">
-                        <PhoneOutlined style={{ marginRight: 8, color: "#667eea" }} />
-                        Phone Number
-                      </span>
-                      <span className="detail-value">
-                        {selectedUser.phone ? selectedUser.phone : (
-                          <Tag color="default">Not Provided</Tag>
-                        )}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="detail-row">
-                    <div className="detail-item-horizontal">
-                      <span className="detail-label">
-                        <CalendarOutlined style={{ marginRight: 8, color: "#667eea" }} />
-                        Registered Date
-                      </span>
-                      <span className="detail-value">
-                        {moment(selectedUser.createdDate).format("DD MMM YYYY")}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="detail-row">
-                    <div className="detail-item-horizontal">
-                      <span className="detail-label">
-                        {selectedUser.gender === "Male" ? (
-                          <ManOutlined style={{ marginRight: 8, color: "#667eea" }} />
-                        ) : selectedUser.gender === "Female" ? (
-                          <WomanOutlined style={{ marginRight: 8, color: "#667eea" }} />
-                        ) : (
-                          <UserOutlined style={{ marginRight: 8, color: "#667eea" }} />
-                        )}
-                        Gender
-                      </span>
-                      <span className="detail-value">
-                        <Tag color="purple">{selectedUser.gender}</Tag>
-                      </span>
-                    </div>
-
-                    <div className="detail-item-horizontal">
-                      <span className="detail-label">
-                        <TrophyOutlined style={{ marginRight: 8, color: "#667eea" }} />
-                        Favorite Sport
-                      </span>
-                      <span className="detail-value">
-                        <Tag color="green">{selectedUser.favoriteSport || "Not Provided"}</Tag>
-                      </span>
-                    </div>
-                  </div>
+                <div className="admin-kpi-tile">
+                  <span className="admin-kpi-label"><CheckCircleOutlined /> Verified Rate</span>
+                  <span className="admin-kpi-val">{verifiedRate}%</span>
+                  <span className="admin-kpi-sub">
+                    {summaryStats.verifiedUsers} verified &bull; {summaryStats.unverifiedUsers} pending
+                  </span>
                 </div>
-
-                {/* Address Section - Full Width Vertical */}
-                <div className="detail-section-vertical">
-                  <div className="detail-item-vertical">
-                    <span className="detail-label">
-                      <HomeOutlined style={{ marginRight: 8, color: "#667eea" }} />
-                      Address
-                    </span>
-                    <span className="detail-value">{selectedUser.address || "Not Provided"}</span>
-                  </div>
+                <div className="admin-kpi-tile">
+                  <span className="admin-kpi-label"><SwapOutlined /> Transactions</span>
+                  <span className="admin-kpi-val">{summaryStats.transactionCount}</span>
+                  <span className="admin-kpi-sub">Total platform entries</span>
                 </div>
-
-                {/* Financial Information Section - Horizontal Layout */}
-                <div className="detail-section-horizontal financial-section">
-                  <div className="detail-row">
-                    <div className="detail-item-horizontal financial-item">
-                      <span className="detail-label">
-                        <DollarOutlined style={{ marginRight: 8, color: "#667eea" }} />
-                        Total Turnover
-                      </span>
-                      <span className="detail-value financial-value">
-                        <strong style={{ color: "#667eea" }}>
-                          ₹{(selectedUser.totalTurnover || 0).toLocaleString("en-IN")}
-                        </strong>
-                      </span>
-                    </div>
-
-                    <div className="detail-item-horizontal financial-item">
-                      <span className="detail-label">Total Income</span>
-                      <span className="detail-value financial-value" style={{ color: "#52c41a" }}>
-                        ₹{(selectedUser.totalIncome || 0).toLocaleString("en-IN")}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="detail-row">
-                    <div className="detail-item-horizontal financial-item full-width">
-                      <span className="detail-label">Total Expense</span>
-                      <span className="detail-value financial-value" style={{ color: "#ff4d4f" }}>
-                        ₹{(selectedUser.totalExpense || 0).toLocaleString("en-IN")}
-                      </span>
-                    </div>
-                  </div>
+                <div className="admin-kpi-tile">
+                  <span className="admin-kpi-label"><ArrowUpOutlined /> Total Income</span>
+                  <span className="admin-kpi-val positive">
+                    {formatCurrency(summaryStats.totalIncome)}
+                  </span>
+                  <span className="admin-kpi-sub">Recorded across users</span>
+                </div>
+                <div className="admin-kpi-tile">
+                  <span className="admin-kpi-label"><ArrowDownOutlined /> Total Expense</span>
+                  <span className="admin-kpi-val negative">
+                    {formatCurrency(summaryStats.totalExpense)}
+                  </span>
+                  <span className="admin-kpi-sub">Recorded across users</span>
+                </div>
+                <div className="admin-kpi-tile">
+                  <span className="admin-kpi-label"><DollarOutlined /> Total Turnover</span>
+                  <span className="admin-kpi-val">
+                    {formatCurrency(summaryStats.totalTurnover)}
+                  </span>
+                  <span className="admin-kpi-sub">Income + Expense volume</span>
                 </div>
               </div>
-            )}
-          </Modal>
 
-          {/* Admin Profile Modal */}
-          <Modal
-            title={
-              <span>
-                <ProfileOutlined style={{ marginRight: 8 }} />
-                Admin Profile
-              </span>
-            }
-            open={isProfileModalVisible}
-            onCancel={() => setIsProfileModalVisible(false)}
-            footer={[
-              <Button key="close" onClick={() => setIsProfileModalVisible(false)}>
-                Close
-              </Button>,
-            ]}
-            width={700}
-            className="admin-profile-modal"
-          >
-            {adminProfile && (
-              <div className="admin-profile-content">
-                <div className="detail-section-horizontal">
-                  <div className="detail-row">
-                    <div className="detail-item-horizontal">
-                      <span className="detail-label">
-                        <UserOutlined style={{ marginRight: 8, color: "#667eea" }} />
-                        Full Name
-                      </span>
-                      <span className="detail-value">{adminProfile.name}</span>
-                    </div>
-
-                    <div className="detail-item-horizontal">
-                      <span className="detail-label">
-                        <MailOutlined style={{ marginRight: 8, color: "#667eea" }} />
-                        Email Address
-                      </span>
-                      <span className="detail-value">{adminProfile.email}</span>
-                    </div>
-                  </div>
-
-                  <div className="detail-row">
-                    <div className="detail-item-horizontal full-width">
-                      <span className="detail-label">
-                        <PhoneOutlined style={{ marginRight: 8, color: "#667eea" }} />
-                        Phone Number
-                      </span>
-                      {isEditingPhone ? (
-                        <div className="phone-edit-section">
-                          <Input
-                            value={phoneValue}
-                            onChange={(e) => setPhoneValue(e.target.value)}
-                            placeholder="Enter phone number"
-                            prefix={<PhoneOutlined style={{ color: "#667eea" }} />}
-                            style={{ marginTop: "8px", marginBottom: "8px" }}
-                            allowClear
-                          />
-                          <div className="phone-edit-buttons">
-                            <Button
-                              type="primary"
-                              size="small"
-                              onClick={handleUpdatePhone}
-                              style={{ marginRight: "8px" }}
-                            >
-                              Verify
-                            </Button>
-                            <Button
-                              size="small"
-                              onClick={handleCancelEditPhone}
-                            >
-                              Cancel
-                            </Button>
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="phone-display-section">
-                          <span className="detail-value">
-                            {adminProfile.phone !== "Not Provided" ? (
-                              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                                <span>{adminProfile.phone}</span>
-                                {adminProfile.isPhoneVerified ? (
-                                  <Tag color="green" icon={<CheckCircleOutlined />}>
-                                    Verified
-                                  </Tag>
-                                ) : (
-                                  <Tag color="orange">Not Verified</Tag>
-                                )}
-                              </div>
-                            ) : (
-                              <Tag color="default">Not Provided</Tag>
-                            )}
-                          </span>
-                          <Button
-                            type="link"
-                            size="small"
-                            onClick={() => {
-                              setIsEditingPhone(true);
-                              setPhoneValue(adminProfile?.phone !== "Not Provided" ? adminProfile.phone : "");
-                            }}
-                            style={{ marginLeft: "8px", padding: 0 }}
-                          >
-                            {adminProfile.phone !== "Not Provided" ? "Edit" : "Add"}
-                          </Button>
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="detail-item-horizontal">
-                      <span className="detail-label">
-                        {adminProfile.isRequestApproved ? (
-                          <CheckCircleOutlined style={{ marginRight: 8, color: "#52c41a" }} />
-                        ) : (
-                          <CloseCircleOutlined style={{ marginRight: 8, color: "#ff4d4f" }} />
-                        )}
-                        Request Status
-                      </span>
-                      <span className="detail-value">
-                        <Tag color={adminProfile.isRequestApproved ? "green" : "red"}>
-                          {adminProfile.isRequestApproved ? "Approved" : "Pending"}
-                        </Tag>
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="detail-row">
-                    <div className="detail-item-horizontal">
-                      <span className="detail-label">
-                        {adminProfile.isActive ? (
-                          <CheckCircleOutlined style={{ marginRight: 8, color: "#52c41a" }} />
-                        ) : (
-                          <CloseCircleOutlined style={{ marginRight: 8, color: "#ff4d4f" }} />
-                        )}
-                        Account Status
-                      </span>
-                      <span className="detail-value">
-                        <Tag color={adminProfile.isActive ? "green" : "red"}>
-                          {adminProfile.isActive ? "Active" : "Inactive"}
-                        </Tag>
-                      </span>
-                    </div>
-
-                    <div className="detail-item-horizontal">
-                      <span className="detail-label">
-                        <CalendarOutlined style={{ marginRight: 8, color: "#667eea" }} />
-                        Account Created
-                      </span>
-                      <span className="detail-value">
-                        {moment(adminProfile.createdAt).format("DD MMM YYYY, HH:mm")}
-                      </span>
-                    </div>
-                  </div>
-
-                  {adminProfile.lastLogin && (
-                    <div className="detail-row">
-                      <div className="detail-item-horizontal full-width">
-                        <span className="detail-label">
-                          <CalendarOutlined style={{ marginRight: 8, color: "#667eea" }} />
-                          Last Login
-                        </span>
-                        <span className="detail-value">
-                          {moment(adminProfile.lastLogin).format("DD MMM YYYY, HH:mm")}
-                        </span>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-          </Modal>
-
-          {/* Logout Confirmation Modal */}
-          <Modal
-            title={
-              <span style={{ color: "#ff4d4f" }}>
-                <ExclamationCircleOutlined style={{ marginRight: 8, color: "#ff4d4f" }} />
-                Confirm Logout
-              </span>
-            }
-            open={isLogoutModalVisible}
-            onCancel={() => setIsLogoutModalVisible(false)}
-            footer={[
-              <Button
-                key="cancel"
-                onClick={() => setIsLogoutModalVisible(false)}
-              >
-                Cancel
-              </Button>,
-              <Button
-                key="logout"
-                type="primary"
-                danger
-                icon={<LogoutOutlined />}
-                onClick={confirmLogout}
-              >
-                Logout
-              </Button>,
-            ]}
-            width={500}
-            className="logout-confirmation-modal"
-          >
-            <div style={{ padding: "10px 0" }}>
-              <p style={{ fontSize: "15px", marginBottom: "0", fontWeight: 500 }}>
-                Are you sure you want to logout from the Admin Dashboard?
-              </p>
-            </div>
-          </Modal>
-
-          {/* Deactivate Account Confirmation Modal */}
-          <Modal
-            title={
-              <span style={{ color: "#ff4d4f" }}>
-                <ExclamationCircleOutlined style={{ marginRight: 8, color: "#ff4d4f" }} />
-                Deactivate Account
-              </span>
-            }
-            open={isDeactivateModalVisible}
-            onCancel={() => !deactivating && setIsDeactivateModalVisible(false)}
-            footer={[
-              <Button
-                key="cancel"
-                onClick={() => setIsDeactivateModalVisible(false)}
-                disabled={deactivating}
-              >
-                Cancel
-              </Button>,
-              <Button
-                key="confirm"
-                type="primary"
-                danger
-                onClick={confirmDeactivateAccount}
-                loading={deactivating}
-              >
-                Yes, Deactivate My Account
-              </Button>,
-            ]}
-            width={500}
-            className="deactivate-account-modal"
-          >
-            <div style={{ padding: "20px 0" }}>
-              <p style={{ fontSize: "16px", marginBottom: "16px", fontWeight: 500 }}>
-                Are you sure you want to deactivate your admin account?
-              </p>
-              <div style={{ background: "#fff7e6", border: "1px solid #ffd591", borderRadius: "8px", padding: "16px", marginBottom: "16px" }}>
-                <p style={{ margin: 0, color: "#d46b08", fontSize: "14px" }}>
-                  <strong>Warning:</strong> Once deactivated, you will not be able to:
-                </p>
-                <ul style={{ margin: "8px 0 0 0", paddingLeft: "20px", color: "#d46b08", fontSize: "14px" }}>
-                  <li>Login to the admin dashboard</li>
-                  <li>Access any admin features</li>
-                  <li>View user data or statistics</li>
-                </ul>
-                <p style={{ margin: "12px 0 0 0", color: "#d46b08", fontSize: "14px" }}>
-                  You will be logged out immediately after deactivation.
-                </p>
-              </div>
-              <p style={{ fontSize: "14px", color: "#666", margin: 0 }}>
-                If you want to reactivate your account later, please contact the system administrator.
-              </p>
-            </div>
-          </Modal>
-
-          {/* Phone OTP Verification Modal */}
-          <Modal
-            title={
-              <span>
-                <PhoneOutlined style={{ marginRight: 8, color: "#667eea" }} />
-                Verify Phone Number
-              </span>
-            }
-            open={phoneOTPModalVisible}
-            onCancel={handleCancelPhoneOTP}
-            footer={null}
-            width={500}
-            closable={!sendingPhoneOTP && !verifyingPhoneOTP}
-            maskClosable={!sendingPhoneOTP && !verifyingPhoneOTP}
-          >
-            <div style={{ padding: "20px 0" }}>
-              {!phoneOTPSent ? (
-                <>
-                  <p style={{ marginBottom: "16px", fontSize: "15px" }}>
-                    We will send an OTP to <strong>{tempPhoneNumber}</strong> to verify your phone number.
-                  </p>
-                  {phoneOTPError && (
-                    <Alert
-                      message={phoneOTPError}
-                      type="error"
-                      showIcon
-                      style={{ marginBottom: "16px" }}
-                    />
-                  )}
-                  <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px" }}>
-                    <Button onClick={handleCancelPhoneOTP} disabled={sendingPhoneOTP}>
-                      Cancel
-                    </Button>
-                    <Button
-                      type="primary"
-                      onClick={handleSendAdminPhoneOTP}
-                      loading={sendingPhoneOTP}
-                      icon={<PhoneOutlined />}
-                    >
-                      Send OTP
-                    </Button>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <p style={{ marginBottom: "16px", fontSize: "15px" }}>
-                    Enter the 6-digit OTP sent to <strong>{tempPhoneNumber}</strong>:
-                  </p>
-                  <div style={{ display: "flex", justifyContent: "center", marginBottom: "16px" }}>
-                    <OTPInput
-                      otp={phoneOTP.split("")}
-                      onChange={(otp) => setPhoneOTP(otp)}
-                    />
-                  </div>
-                  {phoneOTPError && (
-                    <Alert
-                      message={phoneOTPError}
-                      type="error"
-                      showIcon
-                      style={{ marginBottom: "16px" }}
-                    />
-                  )}
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <Button
-                      type="link"
-                      onClick={handleSendAdminPhoneOTP}
-                      loading={sendingPhoneOTP}
-                      disabled={sendingPhoneOTP}
-                    >
-                      Resend OTP
-                    </Button>
-                    <div style={{ display: "flex", gap: "8px" }}>
-                      <Button onClick={handleCancelPhoneOTP} disabled={verifyingPhoneOTP}>
-                        Cancel
-                      </Button>
-                      <Button
-                        type="primary"
-                        onClick={handleVerifyAdminPhoneOTP}
-                        loading={verifyingPhoneOTP}
-                        disabled={phoneOTP.length !== 6}
+              {/* Charts Row */}
+              <div className="admin-charts-row">
+                <Card className="admin-panel-card" title="Users by Sign-In Provider">
+                  <ResponsiveContainer width="100%" height={220}>
+                    <PieChart>
+                      <Pie
+                        data={providerChartData}
+                        dataKey="value"
+                        nameKey="name"
+                        cx="50%"
+                        cy="50%"
+                        innerRadius={52}
+                        outerRadius={80}
+                        paddingAngle={4}
                       >
-                        Verify
-                      </Button>
-                    </div>
+                        {providerChartData.map((_, i) => (
+                          <Cell key={i} fill={PROVIDER_COLORS[i % PROVIDER_COLORS.length]} />
+                        ))}
+                      </Pie>
+                      <Tooltip
+                        contentStyle={{
+                          background: isDark ? "#1e293b" : "#fff",
+                          borderColor: isDark ? "#475569" : "#e2e8f0",
+                          borderRadius: 10,
+                        }}
+                      />
+                      <Legend />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </Card>
+
+                <Card className="admin-panel-card" title="Platform Cashflow Totals">
+                  <ResponsiveContainer width="100%" height={220}>
+                    <BarChart data={cashflowChartData}>
+                      <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#334155" : "#e2e8f0"} />
+                      <XAxis dataKey="name" tick={{ fill: isDark ? "#cbd5e1" : "#64748b" }} />
+                      <YAxis
+                        tick={{ fill: isDark ? "#cbd5e1" : "#64748b" }}
+                        tickFormatter={(v) => `₹${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}`}
+                      />
+                      <Tooltip
+                        formatter={(v) => formatCurrency(v)}
+                        contentStyle={{
+                          background: isDark ? "#1e293b" : "#fff",
+                          borderColor: isDark ? "#475569" : "#e2e8f0",
+                          borderRadius: 10,
+                        }}
+                      />
+                      <Legend />
+                      <Bar dataKey="Income" fill="#10b981" radius={[6, 6, 0, 0]} maxBarSize={64} />
+                      <Bar dataKey="Expense" fill="#ef4444" radius={[6, 6, 0, 0]} maxBarSize={64} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </Card>
+              </div>
+
+              {/* Users Table */}
+              <Card className="users-table-card">
+                <div className="admin-table-toolbar">
+                  <div className="admin-toolbar-left">
+                    <h2 className="table-title" style={{ margin: 0 }}>
+                      Registered Users ({filteredUsers.length})
+                    </h2>
                   </div>
-                </>
+                  <div className="admin-toolbar-right">
+                    <Input
+                      placeholder="Search name, email, phone, ID..."
+                      allowClear
+                      value={searchText}
+                      onChange={(e) => setSearchText(e.target.value)}
+                      prefix={<SearchOutlined />}
+                      style={{ width: 250 }}
+                    />
+                    <Select
+                      value={providerFilter}
+                      onChange={setProviderFilter}
+                      style={{ width: 130 }}
+                    >
+                      <Select.Option value="ALL">All Providers</Select.Option>
+                      <Select.Option value="EMAIL">Email</Select.Option>
+                      <Select.Option value="GOOGLE">Google</Select.Option>
+                    </Select>
+                    <Select
+                      value={verifiedFilter}
+                      onChange={setVerifiedFilter}
+                      style={{ width: 130 }}
+                    >
+                      <Select.Option value="ALL">All Status</Select.Option>
+                      <Select.Option value="VERIFIED">Verified</Select.Option>
+                      <Select.Option value="UNVERIFIED">Unverified</Select.Option>
+                    </Select>
+                    <Button icon={<ExportOutlined />} onClick={exportUsersExcel}>
+                      Export
+                    </Button>
+                  </div>
+                </div>
+                <Table
+                  columns={userColumns}
+                  dataSource={filteredUsers}
+                  rowKey="userId"
+                  scroll={{ x: 900 }}
+                  pagination={{
+                    pageSize: 10,
+                    showSizeChanger: true,
+                    showTotal: (total) => `${total} users`,
+                  }}
+                  loading={loading}
+                  onRow={(record) => ({
+                    onClick: () => {
+                      setSelectedUser(record);
+                      setIsModalVisible(true);
+                    },
+                    style: { cursor: "pointer" },
+                  })}
+                  className="admin-users-table"
+                />
+              </Card>
+            </>
+          )}
+
+          {/* TAB 2: ADMIN MANAGEMENT */}
+          {activeTab === "requests" && (
+            <Card className="users-table-card">
+              <div className="admin-table-toolbar">
+                <h2 className="table-title" style={{ margin: 0 }}>
+                  Admin Management &amp; Access Requests
+                </h2>
+                <Button icon={<ReloadOutlined />} onClick={fetchAdminRequests} loading={requestsLoading}>
+                  Refresh
+                </Button>
+              </div>
+              {!isSuperAdmin && (
+                <Alert
+                  type="info"
+                  showIcon
+                  style={{ marginBottom: 16, borderRadius: 10 }}
+                  message="Read-Only View"
+                  description="Only Super Admins can approve, reject, deactivate, or reactivate administrator accounts. To deactivate your own account, use Admin Menu → Request Account Deactivation."
+                />
               )}
-            </div>
-          </Modal>
+              <Table
+                columns={requestColumns}
+                dataSource={adminRequests}
+                rowKey="adminId"
+                loading={requestsLoading}
+                scroll={{ x: 960 }}
+                locale={{ emptyText: <Empty description="No admin requests found." /> }}
+                className="admin-users-table"
+              />
+            </Card>
+          )}
+
+          {/* TAB 4: ACCOUNT DELETION REQUESTS (SUPER ADMIN ONLY, READ-ONLY) */}
+          {isSuperAdmin && activeTab === "deletions" && (
+            <Card className="users-table-card">
+              <div className="admin-table-toolbar">
+                <h2 className="table-title" style={{ margin: 0 }}>
+                  User Account Deletion Requests ({deletionRequests.length})
+                </h2>
+                <Button icon={<ReloadOutlined />} onClick={fetchDeletionRequests} loading={deletionsLoading}>
+                  Refresh
+                </Button>
+              </div>
+              <Alert
+                type="info"
+                showIcon
+                style={{ marginBottom: 16, borderRadius: 10 }}
+                message="Read-Only Visibility"
+                description="Users receive daily email reminders at 09:00 AM IST during the 7-day grace period and can cancel from My Profile → Security & Password. Permanent deletion runs automatically on Day 7."
+              />
+              <Table
+                columns={deletionColumns}
+                dataSource={deletionRequests}
+                rowKey="requestId"
+                loading={deletionsLoading}
+                scroll={{ x: 900 }}
+                locale={{ emptyText: <Empty description="No user account deletion requests yet." /> }}
+                className="admin-users-table"
+              />
+            </Card>
+          )}
+
+          {/* TAB 3: CONTACT US INBOX */}
+          {activeTab === "messages" && (
+            <Card className="users-table-card">
+              <div className="admin-table-toolbar">
+                <h2 className="table-title" style={{ margin: 0 }}>
+                  Contact Us Messages ({contactMessages.length})
+                </h2>
+                <Button icon={<ReloadOutlined />} onClick={fetchContactMessages} loading={messagesLoading}>
+                  Refresh
+                </Button>
+              </div>
+              {messagesLoading ? (
+                <div style={{ textAlign: "center", padding: "48px 0" }}>
+                  <Spin />
+                </div>
+              ) : contactMessages.length === 0 ? (
+                <Empty description="No contact messages yet." />
+              ) : (
+                <div className="admin-messages-list">
+                  {contactMessages.map((msg) => (
+                    <div key={msg._id} className="admin-message-card">
+                      <div className="admin-message-head">
+                        <div>
+                          <strong>{msg.name}</strong>
+                          <a href={`mailto:${msg.email}`} className="admin-message-email">
+                            {msg.email}
+                          </a>
+                        </div>
+                        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                          <span className="admin-message-date">
+                            {msg.createdAt ? moment(msg.createdAt).format("DD MMM YYYY, HH:mm") : ""}
+                          </span>
+                          <Popconfirm
+                            title="Delete this message?"
+                            onConfirm={() => handleDeleteContactMessage(msg._id)}
+                            okText="Delete"
+                            okButtonProps={{ danger: true }}
+                          >
+                            <Button size="small" danger icon={<DeleteOutlined />} />
+                          </Popconfirm>
+                        </div>
+                      </div>
+                      <p className="admin-message-body">{msg.message}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+          )}
         </div>
       </div>
+
+      {/* User Details Modal */}
+      <Modal
+        title={<span><UserOutlined style={{ marginRight: 8 }} />User Details</span>}
+        open={isModalVisible}
+        onCancel={() => setIsModalVisible(false)}
+        footer={[<Button key="close" onClick={() => setIsModalVisible(false)}>Close</Button>]}
+        width={760}
+        className="user-details-modal"
+      >
+        {selectedUser && (
+          <div className="admin-modal-grid">
+            <div className="admin-modal-tile"><span>User ID</span><Tag color="blue">{selectedUser.userId}</Tag></div>
+            <div className="admin-modal-tile"><span>Name</span><strong>{selectedUser.name || "Not Provided"}</strong></div>
+            <div className="admin-modal-tile"><span><MailOutlined /> Email</span><strong>{selectedUser.email}</strong></div>
+            <div className="admin-modal-tile"><span><PhoneOutlined /> Phone</span><strong>{selectedUser.phone || "Not Provided"}</strong></div>
+            <div className="admin-modal-tile"><span>Verification</span><Tag color={selectedUser.isVerified ? "success" : "error"}>{selectedUser.isVerified ? "Verified" : "Unverified"}</Tag></div>
+            <div className="admin-modal-tile"><span>Provider</span><Tag color={selectedUser.registeredWith === "GOOGLE" ? "orange" : "purple"}>{selectedUser.registeredWith || "EMAIL"}</Tag></div>
+            <div className="admin-modal-tile"><span><CalendarOutlined /> Joined</span><strong>{moment(selectedUser.createdDate).format("DD MMM YYYY")}</strong></div>
+            <div className="admin-modal-tile"><span><TrophyOutlined /> Favorite Sport</span><strong>{selectedUser.favoriteSport || "Not Provided"}</strong></div>
+            <div className="admin-modal-tile full"><span><HomeOutlined /> Address</span><strong>{selectedUser.address || "Not Provided"}</strong></div>
+            <div className="admin-modal-tile"><span>Total Income</span><strong style={{ color: "#10b981" }}>{formatCurrency(selectedUser.totalIncome)}</strong></div>
+            <div className="admin-modal-tile"><span>Total Expense</span><strong style={{ color: "#ef4444" }}>{formatCurrency(selectedUser.totalExpense)}</strong></div>
+            <div className="admin-modal-tile full"><span>Total Turnover ({selectedUser.transactionCount || 0} entries)</span><strong style={{ color: "var(--primary-color)" }}>{formatCurrency(selectedUser.totalTurnover)}</strong></div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Admin Profile Modal */}
+      <Modal
+        title={<span><ProfileOutlined style={{ marginRight: 8 }} />Admin Profile</span>}
+        open={isProfileModalVisible}
+        onCancel={() => { setIsProfileModalVisible(false); setIsEditingPhone(false); }}
+        footer={[<Button key="close" onClick={() => { setIsProfileModalVisible(false); setIsEditingPhone(false); }}>Close</Button>]}
+        width={680}
+        className="admin-profile-modal"
+      >
+        {adminProfile && (
+          <div className="admin-modal-grid">
+            <div className="admin-modal-tile"><span>Name</span><strong>{adminProfile.name}</strong></div>
+            <div className="admin-modal-tile"><span>Email</span><strong>{adminProfile.email}</strong></div>
+            <div className="admin-modal-tile">
+              <span>Role</span>
+              <Tag color={adminProfile.role === "SUPER_ADMIN" ? "gold" : "geekblue"} icon={adminProfile.role === "SUPER_ADMIN" ? <CrownOutlined /> : <SafetyCertificateOutlined />} style={{ width: "fit-content" }}>
+                {adminProfile.role === "SUPER_ADMIN" ? "Super Admin" : "Admin"}
+              </Tag>
+            </div>
+            <div className="admin-modal-tile"><span>Status</span><Tag color={adminProfile.isActive ? "success" : "error"} style={{ width: "fit-content" }}>{adminProfile.isActive ? "Active" : "Inactive"}</Tag></div>
+            <div className="admin-modal-tile full">
+              <span><PhoneOutlined /> Phone Number</span>
+              {isEditingPhone ? (
+                <div style={{ marginTop: 8 }}>
+                  <PhoneNumberInput
+                    value={phoneValue}
+                    onChange={(val) => setPhoneValue(val)}
+                    defaultCountryCode={adminProfile.phoneCountryCode || "+91"}
+                    size="large"
+                  />
+                  <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+                    <Button type="primary" size="small" onClick={handleUpdatePhone}>Verify with OTP</Button>
+                    <Button size="small" onClick={() => setIsEditingPhone(false)}>Cancel</Button>
+                  </div>
+                </div>
+              ) : (
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                  <div>
+                    <strong>{adminProfile.phone !== "Not Provided" ? adminProfile.phone : "Not Provided"}</strong>{" "}
+                    {adminProfile.phone !== "Not Provided" && (
+                      <Tag color={adminProfile.isPhoneVerified ? "success" : "warning"}>
+                        {adminProfile.isPhoneVerified ? "Verified" : "Unverified"}
+                      </Tag>
+                    )}
+                  </div>
+                  <Button type="link" size="small" onClick={() => {
+                    setIsEditingPhone(true);
+                    setPhoneValue(adminProfile.phone !== "Not Provided" ? adminProfile.phone : "");
+                  }}>
+                    {adminProfile.phone !== "Not Provided" ? "Edit" : "Add"}
+                  </Button>
+                </div>
+              )}
+            </div>
+            <div className="admin-modal-tile"><span>Created</span><strong>{moment(adminProfile.createdAt).format("DD MMM YYYY")}</strong></div>
+            {adminProfile.lastLogin && (
+              <div className="admin-modal-tile"><span>Last Login</span><strong>{moment(adminProfile.lastLogin).format("DD MMM YYYY, HH:mm")}</strong></div>
+            )}
+          </div>
+        )}
+      </Modal>
+
+      {/* Phone OTP Modal (with 60s cooldown) */}
+      <Modal
+        title={<span><PhoneOutlined style={{ marginRight: 8 }} />Verify Admin Phone</span>}
+        open={phoneOTPModalVisible}
+        onCancel={() => { setPhoneOTPModalVisible(false); setPhoneOTPSent(false); setPhoneOTP(""); setPhoneOTPError(null); }}
+        footer={null}
+        width={480}
+      >
+        <div style={{ padding: "12px 0" }}>
+          {!phoneOTPSent ? (
+            <>
+              <p>We will send a 6-digit OTP to <strong>{tempPhoneNumber}</strong>.</p>
+              {phoneOTPError && <Alert message={phoneOTPError} type="error" showIcon style={{ marginBottom: 14 }} />}
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+                <Button onClick={() => setPhoneOTPModalVisible(false)}>Cancel</Button>
+                <Button
+                  type="primary"
+                  onClick={handleSendAdminPhoneOTP}
+                  loading={sendingPhoneOTP}
+                  disabled={phoneOTPCooldown > 0}
+                >
+                  {phoneOTPCooldown > 0 ? `Send OTP (${phoneOTPCooldown}s)` : "Send OTP"}
+                </Button>
+              </div>
+            </>
+          ) : (
+            <>
+              <p>Enter the 6-digit OTP sent to <strong>{tempPhoneNumber}</strong>:</p>
+              <div style={{ display: "flex", justifyContent: "center", marginBottom: 16 }}>
+                <OTPInput otp={phoneOTP.split("")} onChange={(v) => setPhoneOTP(v)} />
+              </div>
+              {phoneOTPError && <Alert message={phoneOTPError} type="error" showIcon style={{ marginBottom: 14 }} />}
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <Button
+                  type="link"
+                  onClick={handleSendAdminPhoneOTP}
+                  loading={sendingPhoneOTP}
+                  disabled={sendingPhoneOTP || phoneOTPCooldown > 0}
+                >
+                  {phoneOTPCooldown > 0 ? `Resend OTP in ${phoneOTPCooldown}s` : "Resend OTP"}
+                </Button>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <Button onClick={() => setPhoneOTPModalVisible(false)}>Cancel</Button>
+                  <Button type="primary" onClick={handleVerifyAdminPhoneOTP} loading={verifyingPhoneOTP} disabled={phoneOTP.length !== 6}>
+                    Verify
+                  </Button>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      </Modal>
+
+      {/* Logout Modal */}
+      <Modal
+        title={<span style={{ color: "#ef4444" }}><ExclamationCircleOutlined style={{ marginRight: 8 }} />Confirm Logout</span>}
+        open={isLogoutModalVisible}
+        onCancel={() => setIsLogoutModalVisible(false)}
+        footer={[
+          <Button key="cancel" onClick={() => setIsLogoutModalVisible(false)}>Cancel</Button>,
+          <Button key="logout" type="primary" danger icon={<LogoutOutlined />} onClick={confirmLogout}>Logout</Button>,
+        ]}
+        width={440}
+      >
+        <p style={{ margin: "8px 0 0", color: "var(--text-primary)" }}>
+          Are you sure you want to logout from the Admin Console?
+        </p>
+      </Modal>
+
+      {/* Reject Admin Request Modal (sends rejection email with optional reason) */}
+      <Modal
+        title={
+          <span style={{ color: "#ef4444" }}>
+            <CloseCircleOutlined style={{ marginRight: 8 }} />
+            Reject Admin Request
+          </span>
+        }
+        open={Boolean(rejectTarget)}
+        onCancel={() => {
+          if (actionState?.type === "reject") return;
+          setRejectTarget(null);
+          setRejectReason("");
+        }}
+        footer={[
+          <Button
+            key="cancel"
+            disabled={actionState?.type === "reject"}
+            onClick={() => {
+              setRejectTarget(null);
+              setRejectReason("");
+            }}
+          >
+            Cancel
+          </Button>,
+          <Button
+            key="reject"
+            type="primary"
+            danger
+            loading={Boolean(
+              rejectTarget &&
+                actionState?.adminId === rejectTarget.adminId &&
+                actionState?.type === "reject"
+            )}
+            onClick={handleRejectRequest}
+          >
+            Reject &amp; Send Email
+          </Button>,
+        ]}
+        width={500}
+      >
+        {rejectTarget && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            <p style={{ margin: 0, color: "var(--text-primary)" }}>
+              You are rejecting the admin access request from{" "}
+              <strong>{rejectTarget.name}</strong> ({rejectTarget.email}). A
+              notification email will be sent to let them know.
+            </p>
+            <div>
+              <label
+                htmlFor="reject-reason"
+                style={{
+                  display: "block",
+                  fontSize: "0.84rem",
+                  fontWeight: 600,
+                  marginBottom: 6,
+                  color: "var(--text-secondary)",
+                }}
+              >
+                Reason / Note for Requester (Optional)
+              </label>
+              <Input.TextArea
+                id="reject-reason"
+                rows={3}
+                maxLength={500}
+                showCount
+                placeholder="e.g., Admin access is currently restricted to internal team members."
+                value={rejectReason}
+                onChange={(e) => setRejectReason(e.target.value)}
+              />
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Request Self-Deactivation Modal (for Regular Admin -> Routed to Super Admin) */}
+      <Modal
+        title={<span style={{ color: "#f59e0b" }}><ExclamationCircleOutlined style={{ marginRight: 8 }} />Request Account Deactivation</span>}
+        open={isDeactivateModalVisible}
+        onCancel={() => !submittingSelfDeact && setIsDeactivateModalVisible(false)}
+        footer={[
+          <Button key="cancel" onClick={() => setIsDeactivateModalVisible(false)} disabled={submittingSelfDeact}>Cancel</Button>,
+          <Button key="confirm" type="primary" danger onClick={handleSubmitSelfDeactivationRequest} loading={submittingSelfDeact}>
+            Submit Request to Super Admin
+          </Button>,
+        ]}
+        width={500}
+      >
+        <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+          <div className="tx-delete-warning">
+            <p className="tx-delete-warning-title">
+              <ExclamationCircleOutlined /> Super Admin Approval Required
+            </p>
+            <p className="tx-delete-warning-text">
+              Your account will remain active until a Super Admin approves this request. Both you and the Super Admin will receive email notifications.
+            </p>
+          </div>
+          <div>
+            <label
+              htmlFor="self-deact-reason"
+              style={{ display: "block", fontSize: "0.84rem", fontWeight: 600, marginBottom: 6, color: "var(--text-secondary)" }}
+            >
+              Reason for Deactivation (Optional)
+            </label>
+            <Input.TextArea
+              id="self-deact-reason"
+              rows={3}
+              maxLength={400}
+              showCount
+              placeholder="e.g., Stepping down from platform administration."
+              value={selfDeactivateReason}
+              onChange={(e) => setSelfDeactivateReason(e.target.value)}
+            />
+          </div>
+        </div>
+      </Modal>
+
+      {/* Super Admin Lifecycle Action Modal (Deactivate / Approve Deactivation / Decline Deactivation) */}
+      <Modal
+        title={
+          <span style={{ color: lifecycleModal?.mode === "rejectDeact" ? "var(--text-primary)" : "#ef4444" }}>
+            <ExclamationCircleOutlined style={{ marginRight: 8 }} />
+            {lifecycleModal?.mode === "deactivate"
+              ? "Deactivate Admin Account"
+              : lifecycleModal?.mode === "approveDeact"
+              ? "Approve Deactivation Request"
+              : "Decline Deactivation Request"}
+          </span>
+        }
+        open={Boolean(lifecycleModal)}
+        onCancel={() => {
+          if (actionState?.type === lifecycleModal?.mode) return;
+          setLifecycleModal(null);
+          setLifecycleReason("");
+        }}
+        footer={[
+          <Button
+            key="cancel"
+            disabled={actionState?.type === lifecycleModal?.mode}
+            onClick={() => {
+              setLifecycleModal(null);
+              setLifecycleReason("");
+            }}
+          >
+            Cancel
+          </Button>,
+          <Button
+            key="confirm"
+            type="primary"
+            danger={lifecycleModal?.mode !== "rejectDeact"}
+            loading={Boolean(
+              lifecycleModal?.admin &&
+                actionState?.adminId === lifecycleModal.admin.adminId &&
+                actionState?.type === lifecycleModal.mode
+            )}
+            onClick={handleConfirmLifecycleAction}
+          >
+            {lifecycleModal?.mode === "deactivate"
+              ? "Deactivate & Email"
+              : lifecycleModal?.mode === "approveDeact"
+              ? "Approve & Deactivate"
+              : "Decline & Email"}
+          </Button>,
+        ]}
+        width={500}
+      >
+        {lifecycleModal?.admin && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            <p style={{ margin: 0, color: "var(--text-primary)" }}>
+              {lifecycleModal.mode === "deactivate" && (
+                <>
+                  Deactivate <strong>{lifecycleModal.admin.name}</strong> ({lifecycleModal.admin.email})? They will lose access immediately and receive an email notification.
+                </>
+              )}
+              {lifecycleModal.mode === "approveDeact" && (
+                <>
+                  Approve the deactivation request from <strong>{lifecycleModal.admin.name}</strong> ({lifecycleModal.admin.email})? Their account will be deactivated immediately.
+                </>
+              )}
+              {lifecycleModal.mode === "rejectDeact" && (
+                <>
+                  Decline the deactivation request from <strong>{lifecycleModal.admin.name}</strong> ({lifecycleModal.admin.email})? Their admin account will remain active.
+                </>
+              )}
+            </p>
+            <div>
+              <label
+                htmlFor="lifecycle-reason"
+                style={{ display: "block", fontSize: "0.84rem", fontWeight: 600, marginBottom: 6, color: "var(--text-secondary)" }}
+              >
+                Reason / Note for Admin (Optional)
+              </label>
+              <Input.TextArea
+                id="lifecycle-reason"
+                rows={3}
+                maxLength={500}
+                showCount
+                placeholder="Add an optional note to include in the notification email..."
+                value={lifecycleReason}
+                onChange={(e) => setLifecycleReason(e.target.value)}
+              />
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 };

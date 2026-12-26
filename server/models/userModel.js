@@ -29,6 +29,10 @@ const userSchema = new mongoose.Schema(
       type: String,
       default: "Not Provided",
     },
+    phoneCountryCode: {
+      type: String,
+      default: "+91",
+    },
     isPhoneVerified: {
       type: Boolean,
       default: false,
@@ -56,6 +60,18 @@ const userSchema = new mongoose.Schema(
     gender: {
       type: String, // Male or Female
       default: "Not Provided",
+    },
+    acceptedTerms: {
+      type: Boolean,
+      default: false,
+    },
+    acceptedTermsAt: {
+      type: Date,
+      default: null,
+    },
+    termsVersion: {
+      type: String,
+      default: null,
     },
   },
   { timestamps: true }

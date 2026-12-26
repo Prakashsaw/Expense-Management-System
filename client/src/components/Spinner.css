@@ -20,3 +20,7 @@
   z-index: 9999;
 }
 
+.dark-mode .spinner-fullscreen {
+  background: rgba(11, 14, 19, 0.82);
+}
+

@@ -3,17 +3,28 @@ const userModel = require("../models/userModel");
 const GoogleAuthUserModel = require("../models/model.user.googleAuth");
 const transectionModel = require("../models/transectionModel");
 const AdminPhoneNumberModel = require("../models/adminPhoneNumberModel");
+const ContactUsMessageModel = require("../models/contactUsMessageModel");
+const AccountDeletionRequestModel = require("../models/accountDeletionRequestModel");
 const validator = require("validator");
 const { customAlphabet } = require("nanoid");
 const alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 const adminKeyEmail = require("../utils/emailTemplates/adminKeyEmail");
+const adminRequestRejectedEmail = require("../utils/emailTemplates/adminRequestRejectedEmail");
+const adminDeactivationRequestedEmail = require("../utils/emailTemplates/adminDeactivationRequestedEmail");
+const adminAccountDeactivatedEmail = require("../utils/emailTemplates/adminAccountDeactivatedEmail");
+const adminDeactivationRejectedEmail = require("../utils/emailTemplates/adminDeactivationRejectedEmail");
+const adminAccountReactivatedEmail = require("../utils/emailTemplates/adminAccountReactivatedEmail");
 const sendMailThroughBrevo = require("../services/brevoEmailService");
 const axios = require("axios");
+const jwt = require("jsonwebtoken");
+const { parsePhoneInput } = require("../utils/phoneUtils");
 
 // Request Admin Access
 const requestAdminAccess = async (req, res) => {
   try {
-    const { name, email, phone } = req.body;
+    const { name, email, phone, phoneCountryCode } = req.body;
+    const parsedAdminPhone = parsePhoneInput(phone, phoneCountryCode || "+91");
+    const savedAdminPhone = parsedAdminPhone.isEmpty ? "Not Provided" : parsedAdminPhone.fullNumber;
 
     // Validate required fields
     if (!name || !email) {
@@ -40,10 +51,6 @@ const requestAdminAccess = async (req, res) => {
       });
     }
 
-    // Get allowed admin emails from .env
-    const allowedEmails = process.env.ALLOWED_ADMIN_EMAILS
-      ? process.env.ALLOWED_ADMIN_EMAILS.split(",").map((email) => email.trim().toLowerCase())
-      : [];
     const emailLower = email.toLowerCase().trim();
 
     // Generate unique adminId for all requests
@@ -69,96 +76,25 @@ const requestAdminAccess = async (req, res) => {
       });
     }
 
-    // Check if email is in the allowed list
-    const isEmailAllowed = allowedEmails.includes(emailLower);
+    // All new admin access requests go through Super Admin approval (no ALLOWED_ADMIN_EMAILS bypass)
+    const newAdmin = new adminModel({
+      adminId: adminId,
+      email: emailLower,
+      name: name.trim(),
+      phone: savedAdminPhone,
+      phoneCountryCode: parsedAdminPhone.countryCode || "+91",
+      role: "ADMIN",
+      isRequestApproved: false,
+      // adminKey is omitted until a Super Admin approves the request
+    });
 
-      if (isEmailAllowed) {
-      // Email is in allowed list - Generate admin key and approve
-      // Generate 16-character uppercase alphanumeric admin key
-      const uppercaseAlphanumeric = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-      let adminKey;
-      let isKeyUnique = false;
-      let keyAttempts = 0;
-      const maxKeyAttempts = 10;
+    await newAdmin.save();
 
-      while (!isKeyUnique && keyAttempts < maxKeyAttempts) {
-        const nanoid = customAlphabet(uppercaseAlphanumeric, 16);
-        adminKey = nanoid();
-        const existingKey = await adminModel.findOne({ adminKey });
-        if (!existingKey) {
-          isKeyUnique = true;
-        }
-        keyAttempts++;
-      }
-
-      if (!isKeyUnique) {
-        return res.status(500).json({
-          status: "failed",
-          message: "Failed to generate unique admin key. Please try again.",
-        });
-      }
-
-      // Create admin record with approved status
-      const newAdmin = new adminModel({
-        adminId: adminId,
-        email: emailLower,
-        adminKey: adminKey,
-        name: name,
-        phone: phone || "Not Provided",
-        isRequestApproved: true,
-      });
-
-      await newAdmin.save();
-
-      // Send email with admin key
-      try {
-        const emailHtml = adminKeyEmail(newAdmin.name, adminKey, process.env.EMAIL_FROM);
-        
-        // Try using Resend
-        try {
-          info = await sendMailThroughBrevo({
-            to: emailLower,
-            subject: "Admin Access Key - Expense Management System",
-            html: emailHtml,
-          });
-        } catch (error) {
-          console.error("Email sending for admin security key failed. error:", error);
-          return res.status(400).json({
-            status: "failed",
-            message: "Email sending for admin security key failed....!",
-          });
-        }
-        return res.status(200).json({
-          status: "success",
-          message: "Admin access approved! A security key has been sent to your email address.",
-        });
-      } catch (emailError) {
-        console.error("Email sending error:", emailError);
-        // Still return success as admin is created, but log the error
-        return res.status(200).json({
-          status: "success",
-          message: "Admin access approved! However, there was an issue sending the email. Please contact support.",
-          adminKey: adminKey, // Include key in response for development/testing
-        });
-      }
-    } else {
-      // Email not in allowed list - Save request but don't send key
-      const newAdmin = new adminModel({
-        adminId: adminId,
-        email: emailLower,
-        name: name,
-        phone: phone || "Not Provided",
-        isRequestApproved: false,
-        // adminKey will be null/undefined for unapproved requests
-      });
-
-      await newAdmin.save();
-
-      return res.status(200).json({
-        status: "success",
-        message: "Thank you for your request. Our team has received it and will contact you via email shortly.",
-      });
-    }
+    return res.status(200).json({
+      status: "success",
+      message:
+        "Your admin access request has been submitted for Super Admin review. You will receive an email once it is approved or rejected.",
+    });
   } catch (error) {
     console.error("Request admin access error:", error);
     return res.status(500).json({
@@ -220,18 +156,40 @@ const adminLogin = async (req, res) => {
       });
     }
 
+    // Promote matching SUPER_ADMIN_EMAILS automatically on login as well
+    const superEmails = (process.env.SUPER_ADMIN_EMAILS || "")
+      .split(",")
+      .map((e) => e.trim().toLowerCase())
+      .filter(Boolean);
+    if (superEmails.includes(admin.email.toLowerCase()) && admin.role !== "SUPER_ADMIN") {
+      admin.role = "SUPER_ADMIN";
+    }
+
     // Update last login
     admin.lastLogin = new Date();
     await admin.save();
+
+    const adminRole = admin.role || "ADMIN";
+
+    // Sign JWT for subsequent authenticated admin requests
+    const token = jwt.sign(
+      { adminId: admin.adminId, role: adminRole },
+      process.env.JWT_SECRETE_KEY,
+      { expiresIn: "1d" }
+    );
 
     // Return admin data (excluding sensitive info like adminKey)
     return res.status(200).json({
       status: "success",
       message: "Admin login successful!",
+      token,
       admin: {
         adminId: admin.adminId,
         email: admin.email,
         name: admin.name,
+        role: adminRole,
+        deactivationRequest: admin.deactivationRequest || { isPending: false },
+        token,
       },
     });
   } catch (error) {
@@ -247,13 +205,12 @@ const adminLogin = async (req, res) => {
 // Get Dashboard Data
 const getDashboardData = async (req, res) => {
   try {
-    const { adminId } = req.body;
+    const adminId = req.admin?.adminId;
 
-    // Validate admin ID
     if (!adminId) {
-      return res.status(400).json({
+      return res.status(401).json({
         status: "failed",
-        message: "Admin ID is required!",
+        message: "Unauthorized: Invalid admin session!",
       });
     }
 
@@ -280,6 +237,8 @@ const getDashboardData = async (req, res) => {
 
     // Aggregate transaction data per user
     const userTransactionMap = {};
+    let totalIncome = 0;
+    let totalExpense = 0;
     transactions.forEach((transaction) => {
       const userId = transaction.expenseAppUserId;
       if (!userTransactionMap[userId]) {
@@ -287,14 +246,19 @@ const getDashboardData = async (req, res) => {
           totalIncome: 0,
           totalExpense: 0,
           totalTurnover: 0,
+          transactionCount: 0,
         };
       }
+      const amt = Number(transaction.amount) || 0;
       if (transaction.type === "Income" || transaction.type === "income") {
-        userTransactionMap[userId].totalIncome += transaction.amount;
+        userTransactionMap[userId].totalIncome += amt;
+        totalIncome += amt;
       } else if (transaction.type === "Expense" || transaction.type === "expense") {
-        userTransactionMap[userId].totalExpense += transaction.amount;
+        userTransactionMap[userId].totalExpense += amt;
+        totalExpense += amt;
       }
-      userTransactionMap[userId].totalTurnover += transaction.amount;
+      userTransactionMap[userId].totalTurnover += amt;
+      userTransactionMap[userId].transactionCount += 1;
     });
 
     // Format email users with transaction data
@@ -303,17 +267,20 @@ const getDashboardData = async (req, res) => {
         totalIncome: 0,
         totalExpense: 0,
         totalTurnover: 0,
+        transactionCount: 0,
       };
 
       return {
         userId: user.expenseAppUserId,
         email: user.email,
         phone: user.phoneNumber !== "Not Provided" ? user.phoneNumber : null,
+        phoneCountryCode: user.phoneCountryCode || "+91",
         isVerified: user.isVerified,
         createdDate: user.createdAt,
         totalTurnover: transactionData.totalTurnover,
         totalIncome: transactionData.totalIncome,
         totalExpense: transactionData.totalExpense,
+        transactionCount: transactionData.transactionCount,
         registeredWith: "EMAIL",
         // Additional user details
         name: user.name,
@@ -329,17 +296,20 @@ const getDashboardData = async (req, res) => {
         totalIncome: 0,
         totalExpense: 0,
         totalTurnover: 0,
+        transactionCount: 0,
       };
 
       return {
         userId: user.expenseAppUserId,
         email: user.email,
         phone: user.phoneNumber !== "Not Provided" ? user.phoneNumber : null,
+        phoneCountryCode: user.phoneCountryCode || "+91",
         isVerified: user.isVerified,
         createdDate: user.createdAt,
         totalTurnover: transactionData.totalTurnover,
         totalIncome: transactionData.totalIncome,
         totalExpense: transactionData.totalExpense,
+        transactionCount: transactionData.transactionCount,
         registeredWith: "GOOGLE",
         // Additional user details
         name: user.name,
@@ -357,6 +327,24 @@ const getDashboardData = async (req, res) => {
     // Calculate summary statistics
     const totalUsers = usersWithData.length;
     const totalTurnover = usersWithData.reduce((sum, user) => sum + user.totalTurnover, 0);
+    const verifiedUsers = usersWithData.filter((u) => u.isVerified).length;
+    const unverifiedUsers = totalUsers - verifiedUsers;
+    const emailUsersCount = emailUsersWithData.length;
+    const googleUsersCount = googleUsersWithData.length;
+    const pendingAdminRequests = await adminModel.countDocuments({
+      isRequestApproved: false,
+      isActive: true,
+    });
+    const pendingDeactivationRequests = await adminModel.countDocuments({
+      isRequestApproved: true,
+      isActive: true,
+      "deactivationRequest.isPending": true,
+    });
+    const pendingDeletionRequests =
+      (req.admin?.role || "ADMIN") === "SUPER_ADMIN"
+        ? await AccountDeletionRequestModel.countDocuments({ status: "PENDING" })
+        : 0;
+    const contactMessageCount = await ContactUsMessageModel.countDocuments({});
 
     return res.status(200).json({
       status: "success",
@@ -365,6 +353,17 @@ const getDashboardData = async (req, res) => {
         summary: {
           totalUsers,
           totalTurnover,
+          totalIncome,
+          totalExpense,
+          transactionCount: transactions.length,
+          verifiedUsers,
+          unverifiedUsers,
+          emailUsers: emailUsersCount,
+          googleUsers: googleUsersCount,
+          pendingAdminRequests,
+          pendingDeactivationRequests,
+          pendingDeletionRequests,
+          contactMessageCount,
         },
         users: usersWithData,
       },
@@ -382,13 +381,12 @@ const getDashboardData = async (req, res) => {
 // Get Admin Profile
 const getAdminProfile = async (req, res) => {
   try {
-    const { adminId } = req.body;
+    const adminId = req.admin?.adminId;
 
-    // Validate admin ID
     if (!adminId) {
-      return res.status(400).json({
+      return res.status(401).json({
         status: "failed",
-        message: "Admin ID is required!",
+        message: "Unauthorized: Invalid admin session!",
       });
     }
 
@@ -413,7 +411,10 @@ const getAdminProfile = async (req, res) => {
         adminId: admin.adminId,
         email: admin.email,
         name: admin.name,
+        role: admin.role || "ADMIN",
+        deactivationRequest: admin.deactivationRequest || { isPending: false },
         phone: admin.phone,
+        phoneCountryCode: admin.phoneCountryCode || "+91",
         isPhoneVerified: admin.isPhoneVerified || false,
         isRequestApproved: admin.isRequestApproved,
         isActive: admin.isActive,
@@ -434,13 +435,13 @@ const getAdminProfile = async (req, res) => {
 // Update Admin Phone Number
 const updateAdminPhone = async (req, res) => {
   try {
-    const { adminId, phone } = req.body;
+    const adminId = req.admin?.adminId;
+    const { phone } = req.body;
 
-    // Validate admin ID
     if (!adminId) {
-      return res.status(400).json({
+      return res.status(401).json({
         status: "failed",
-        message: "Admin ID is required!",
+        message: "Unauthorized: Invalid admin session!",
       });
     }
 
@@ -498,35 +499,51 @@ const updateAdminPhone = async (req, res) => {
   }
 };
 
-// Send OTP for Admin Phone Verification
+// Send OTP for Admin Phone Verification (with country code + 60s cooldown + real error reporting)
+const OTP_RESEND_COOLDOWN_SECONDS = 60;
+
 const sendOTPForAdminPhoneVerification = async (req, res) => {
   try {
-    const { adminId, phoneNumber } = req.body;
+    const adminId = req.admin?.adminId;
+    const { phoneNumber, phoneCountryCode } = req.body;
 
-    // Validate admin ID
     if (!adminId) {
-      return res.status(400).json({
+      return res.status(401).json({
         status: "failed",
-        message: "Admin ID is required!",
+        message: "Unauthorized: Invalid admin session!",
       });
     }
 
-    // Validate phone number
     if (!phoneNumber) {
       return res.status(400).json({
         status: "failed",
-        message: "Phone number field required...!",
+        message: "Phone number is required.",
       });
     }
 
-    // Validate phone number format
-    const phoneRegex = /^[+]?[(]?[0-9]{1,4}[)]?[-\s.]?[(]?[0-9]{1,4}[)]?[-\s.]?[0-9]{1,9}$/;
-    if (!phoneRegex.test(phoneNumber.trim())) {
+    const parsedPhone = parsePhoneInput(phoneNumber, phoneCountryCode || "+91");
+    if (!parsedPhone.isIndian) {
       return res.status(400).json({
         status: "failed",
-        message: "Please provide a valid phone number format!",
+        message: "Fast2SMS currently supports India (+91) numbers only.",
       });
     }
+    if (!parsedPhone.isValid) {
+      return res.status(400).json({
+        status: "failed",
+        message: "Please enter a valid 10-digit Indian mobile number.",
+      });
+    }
+
+    if (!process.env.FAST2SMS_API_KEY) {
+      return res.status(500).json({
+        status: "failed",
+        message: "SMS service is not configured on the server (missing FAST2SMS_API_KEY).",
+      });
+    }
+
+    const cleanPhone = parsedPhone.nationalNumber;
+    const fullPhone = parsedPhone.fullNumber;
 
     // Verify admin exists and is active
     const admin = await adminModel.findOne({
@@ -541,50 +558,62 @@ const sendOTPForAdminPhoneVerification = async (req, res) => {
       });
     }
 
+    // Enforce 60-second cooldown per phone number
+    const existingPhone = await AdminPhoneNumberModel.findOne({
+      phoneNumber: cleanPhone,
+    });
+    if (existingPhone && existingPhone.otp && existingPhone.otp !== "null") {
+      const elapsedSec = Math.floor((Date.now() - new Date(existingPhone.updatedAt).getTime()) / 1000);
+      if (elapsedSec < OTP_RESEND_COOLDOWN_SECONDS) {
+        const retryAfterSeconds = OTP_RESEND_COOLDOWN_SECONDS - elapsedSec;
+        return res.status(429).json({
+          status: "failed",
+          message: `Please wait ${retryAfterSeconds}s before requesting another OTP.`,
+          retryAfterSeconds,
+        });
+      }
+    }
+
     // Generate OTP: 6 digit random number
     const OTP = Math.floor(100000 + Math.random() * 900000);
 
-    // Send OTP via SMS
-    const messageData = {
-      sender_id: "FSTSMS",
-      message: `Your OTP for phone number verification is ${OTP} - Expense Management System (Admin).`,
-      language: "english",
-      route: "q",
-      numbers: phoneNumber,
-    };
+    // Send OTP via Fast2SMS Quick SMS route (no legacy sender_id/language)
+    const response = await axios.post(
+      "https://www.fast2sms.com/dev/bulkV2",
+      {
+        route: "q",
+        message: `Your OTP for phone number verification is ${OTP} - Expense Management System (Admin).`,
+        numbers: cleanPhone,
+      },
+      {
+        headers: {
+          Authorization: process.env.FAST2SMS_API_KEY,
+          "Content-Type": "application/json",
+        },
+        timeout: 10000,
+      }
+    );
 
-    try {
-      const response = await axios.post(
-        "https://www.fast2sms.com/dev/bulkV2",
-        messageData,
-        {
-          headers: {
-            Authorization: process.env.FAST2SMS_API_KEY,
-          },
-        }
-      );
-
-      console.log("SMS Response: ", response);
-    } catch (smsError) {
-      console.error("SMS sending error:", smsError);
-      // Continue even if SMS fails (for development/testing)
+    if (response.data?.return === false) {
+      const providerMsg = Array.isArray(response.data?.message)
+        ? response.data.message.join(" ")
+        : response.data?.message || "SMS provider rejected the request.";
+      return res.status(400).json({
+        status: "failed",
+        message: providerMsg,
+      });
     }
 
-    // Check if phone number already exists in AdminPhoneNumberModel
-    const existingPhone = await AdminPhoneNumberModel.findOne({
-      phoneNumber: phoneNumber,
-    });
-
     if (existingPhone) {
-      // Update OTP and link to admin
       existingPhone.otp = String(OTP);
+      existingPhone.countryCode = parsedPhone.countryCode;
       existingPhone.isVerified = false;
       existingPhone.adminId = adminId;
       await existingPhone.save();
     } else {
-      // Create new entry
       const newAdminPhoneNumber = new AdminPhoneNumberModel({
-        phoneNumber: phoneNumber,
+        phoneNumber: cleanPhone,
+        countryCode: parsedPhone.countryCode,
         otp: String(OTP),
         adminId: adminId,
         isVerified: false,
@@ -594,15 +623,26 @@ const sendOTPForAdminPhoneVerification = async (req, res) => {
 
     return res.status(200).json({
       status: "success",
-      message: "OTP sent successfully. Check your phone and verify with your OTP...!",
-      phoneNumber: phoneNumber,
+      message: "OTP sent successfully. Check your phone and verify with your OTP!",
+      phoneNumber: fullPhone,
+      phoneCountryCode: parsedPhone.countryCode,
+      cooldownSeconds: OTP_RESEND_COOLDOWN_SECONDS,
     });
   } catch (error) {
-    console.error("Send admin phone OTP error:", error);
-    return res.status(500).json({
+    const providerData = error.response?.data;
+    const providerMsg = Array.isArray(providerData?.message)
+      ? providerData.message.join(" ")
+      : providerData?.message;
+    console.error("Send admin phone OTP error:", {
+      status: error.response?.status,
+      data: providerData,
+      message: error.message,
+    });
+    return res.status(error.response?.status === 401 ? 502 : 400).json({
       status: "failed",
-      message: "Something went wrong in sending OTP for phone number verification...!",
-      error: error.message,
+      message:
+        providerMsg ||
+        "Failed to send SMS OTP. Please verify your Fast2SMS API key and Quick API Access settings.",
     });
   }
 };
@@ -610,24 +650,27 @@ const sendOTPForAdminPhoneVerification = async (req, res) => {
 // Verify Admin Phone OTP and Update Profile
 const verifyAdminPhoneOTP = async (req, res) => {
   try {
-    const { adminId, phoneNumber, otp } = req.body;
+    const adminId = req.admin?.adminId;
+    const { phoneNumber, phoneCountryCode, otp } = req.body;
 
-    // Validate inputs
     if (!adminId) {
-      return res.status(400).json({
+      return res.status(401).json({
         status: "failed",
-        message: "Admin ID is required!",
+        message: "Unauthorized: Invalid admin session!",
       });
     }
 
     if (!phoneNumber || !otp) {
       return res.status(400).json({
         status: "failed",
-        message: "Phone number and OTP are required...!",
+        message: "Phone number and OTP are required.",
       });
     }
 
-    // Verify admin exists and is active
+    const parsedPhone = parsePhoneInput(phoneNumber, phoneCountryCode || "+91");
+    const cleanPhone = parsedPhone.nationalNumber;
+    const fullPhone = parsedPhone.fullNumber || cleanPhone;
+
     const admin = await adminModel.findOne({
       adminId: adminId,
       isActive: true,
@@ -640,32 +683,23 @@ const verifyAdminPhoneOTP = async (req, res) => {
       });
     }
 
-    // Find phone record
     const phoneRecord = await AdminPhoneNumberModel.findOne({
-      phoneNumber: phoneNumber,
+      phoneNumber: cleanPhone,
       adminId: adminId,
     });
 
-    if (!phoneRecord) {
+    if (!phoneRecord || phoneRecord.otp !== String(otp)) {
       return res.status(400).json({
         status: "failed",
-        message: "Invalid or Expired OTP...!",
+        message: "Invalid or expired OTP.",
       });
     }
 
-    if (phoneRecord.otp !== String(otp)) {
-      return res.status(400).json({
-        status: "failed",
-        message: "Invalid or Expired OTP...!",
-      });
-    }
-
-    // Update admin phone number and verification status
-    admin.phone = phoneNumber.trim();
+    admin.phone = fullPhone;
+    admin.phoneCountryCode = parsedPhone.countryCode || "+91";
     admin.isPhoneVerified = true;
     await admin.save();
 
-    // Mark phone as verified in AdminPhoneNumberModel
     phoneRecord.isVerified = true;
     phoneRecord.otp = "null";
     await phoneRecord.save();
@@ -678,6 +712,7 @@ const verifyAdminPhoneOTP = async (req, res) => {
         email: admin.email,
         name: admin.name,
         phone: admin.phone,
+        phoneCountryCode: admin.phoneCountryCode,
         isPhoneVerified: admin.isPhoneVerified,
         isRequestApproved: admin.isRequestApproved,
         isActive: admin.isActive,
@@ -698,13 +733,12 @@ const verifyAdminPhoneOTP = async (req, res) => {
 // Deactivate Admin Account
 const deactivateAdminAccount = async (req, res) => {
   try {
-    const { adminId } = req.body;
+    const adminId = req.admin?.adminId;
 
-    // Validate admin ID
     if (!adminId) {
-      return res.status(400).json({
+      return res.status(401).json({
         status: "failed",
-        message: "Admin ID is required!",
+        message: "Unauthorized: Invalid admin session!",
       });
     }
 
@@ -739,6 +773,505 @@ const deactivateAdminAccount = async (req, res) => {
   }
 };
 
+// List all admin access requests (pending + approved)
+const getAdminRequests = async (req, res) => {
+  try {
+    const requests = await adminModel
+      .find({})
+      .select("-adminKey")
+      .sort({ isRequestApproved: 1, createdAt: -1 })
+      .lean();
+
+    return res.status(200).json({
+      status: "success",
+      requests,
+    });
+  } catch (error) {
+    console.error("getAdminRequests error:", error);
+    return res.status(500).json({
+      status: "failed",
+      message: "Failed to fetch admin requests.",
+    });
+  }
+};
+
+// Approve a pending admin access request: generate unique 16-char key & send email
+const approveAdminRequest = async (req, res) => {
+  try {
+    const { adminId } = req.params;
+    const targetAdmin = await adminModel.findOne({ adminId });
+
+    if (!targetAdmin) {
+      return res.status(404).json({ status: "failed", message: "Admin request not found." });
+    }
+    if (targetAdmin.isRequestApproved) {
+      return res.status(400).json({ status: "failed", message: "This admin request is already approved." });
+    }
+
+    const uppercaseAlphanumeric = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    let adminKey;
+    let isKeyUnique = false;
+    while (!isKeyUnique) {
+      const nanoid = customAlphabet(uppercaseAlphanumeric, 16);
+      adminKey = nanoid();
+      const exists = await adminModel.findOne({ adminKey });
+      if (!exists) isKeyUnique = true;
+    }
+
+    targetAdmin.adminKey = adminKey;
+    targetAdmin.isRequestApproved = true;
+    targetAdmin.isActive = true;
+    await targetAdmin.save();
+
+    let emailSent = true;
+    try {
+      const emailHtml = adminKeyEmail(targetAdmin.name, adminKey, process.env.EMAIL_FROM);
+      await sendMailThroughBrevo({
+        to: targetAdmin.email,
+        subject: "Admin Access Approved — Expense Management System",
+        html: emailHtml,
+      });
+    } catch (emailErr) {
+      emailSent = false;
+      console.error("Failed to send admin approval email:", emailErr);
+    }
+
+    return res.status(200).json({
+      status: "success",
+      message: emailSent
+        ? `Approved ${targetAdmin.name}! Security key sent to ${targetAdmin.email}.`
+        : `Approved ${targetAdmin.name}, but email delivery failed. Please check email settings.`,
+      emailSent,
+    });
+  } catch (error) {
+    console.error("approveAdminRequest error:", error);
+    return res.status(500).json({
+      status: "failed",
+      message: "Failed to approve admin request.",
+    });
+  }
+};
+
+// Reject & remove a pending unapproved admin access request (and notify requester via email)
+const rejectAdminRequest = async (req, res) => {
+  try {
+    const { adminId } = req.params;
+    const reason = (req.body?.reason || req.query?.reason || "").toString().trim();
+    const targetAdmin = await adminModel.findOne({ adminId });
+
+    if (!targetAdmin) {
+      return res.status(404).json({ status: "failed", message: "Admin request not found." });
+    }
+    if (targetAdmin.isRequestApproved) {
+      return res.status(400).json({
+        status: "failed",
+        message: "Cannot reject an already approved admin account.",
+      });
+    }
+
+    const requesterName = targetAdmin.name;
+    const requesterEmail = targetAdmin.email;
+
+    await adminModel.deleteOne({ adminId });
+
+    let emailSent = true;
+    try {
+      const emailHtml = adminRequestRejectedEmail(
+        requesterName,
+        process.env.EMAIL_FROM,
+        reason
+      );
+      await sendMailThroughBrevo({
+        to: requesterEmail,
+        subject: "Update on Your Admin Access Request - Expense Management System",
+        html: emailHtml,
+      });
+    } catch (emailErr) {
+      emailSent = false;
+      console.error("Failed to send admin rejection email:", emailErr);
+    }
+
+    return res.status(200).json({
+      status: "success",
+      message: emailSent
+        ? `Rejected request from ${requesterEmail} and sent notification email.`
+        : `Rejected request from ${requesterEmail}, but notification email delivery failed.`,
+      emailSent,
+    });
+  } catch (error) {
+    console.error("rejectAdminRequest error:", error);
+    return res.status(500).json({
+      status: "failed",
+      message: "Failed to reject admin request.",
+    });
+  }
+};
+
+// List Contact Us inbox messages
+const getContactMessages = async (req, res) => {
+  try {
+    const messages = await ContactUsMessageModel.find({})
+      .sort({ createdAt: -1 })
+      .lean();
+
+    return res.status(200).json({
+      status: "success",
+      messages,
+    });
+  } catch (error) {
+    console.error("getContactMessages error:", error);
+    return res.status(500).json({
+      status: "failed",
+      message: "Failed to fetch contact messages.",
+    });
+  }
+};
+
+// Delete a resolved Contact Us message
+const deleteContactMessage = async (req, res) => {
+  try {
+    const { messageId } = req.params;
+    const deleted = await ContactUsMessageModel.findByIdAndDelete(messageId);
+    if (!deleted) {
+      return res.status(404).json({ status: "failed", message: "Message not found." });
+    }
+
+    return res.status(200).json({
+      status: "success",
+      message: "Message deleted successfully.",
+    });
+  } catch (error) {
+    console.error("deleteContactMessage error:", error);
+    return res.status(500).json({
+      status: "failed",
+      message: "Failed to delete message.",
+    });
+  }
+};
+
+// Helper: generate unique 16-char uppercase alphanumeric admin key
+const generateUniqueAdminKey = async () => {
+  const uppercaseAlphanumeric = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  let key;
+  let isKeyUnique = false;
+  while (!isKeyUnique) {
+    const nanoid = customAlphabet(uppercaseAlphanumeric, 16);
+    key = nanoid();
+    const exists = await adminModel.findOne({ adminKey: key });
+    if (!exists) isKeyUnique = true;
+  }
+  return key;
+};
+
+// Admin requests deactivation of their OWN account (routed to Super Admin)
+const requestSelfDeactivation = async (req, res) => {
+  try {
+    const adminId = req.admin?.adminId;
+    const reason = (req.body?.reason || "").toString().trim();
+
+    const admin = await adminModel.findOne({ adminId, isActive: true, isRequestApproved: true });
+    if (!admin) {
+      return res.status(404).json({ status: "failed", message: "Admin account not found." });
+    }
+    if ((admin.role || "ADMIN") === "SUPER_ADMIN") {
+      return res.status(400).json({
+        status: "failed",
+        message: "Super Admin accounts cannot submit a deactivation request.",
+      });
+    }
+    if (admin.deactivationRequest?.isPending) {
+      return res.status(400).json({
+        status: "failed",
+        message: "You already have a pending deactivation request.",
+      });
+    }
+
+    admin.deactivationRequest = {
+      isPending: true,
+      reason,
+      requestedAt: new Date(),
+      reviewedAt: null,
+      reviewedBy: null,
+    };
+    await admin.save();
+
+    // Notify all active Super Admins + confirm to requester
+    const superAdmins = await adminModel.find({
+      role: "SUPER_ADMIN",
+      isActive: true,
+      isRequestApproved: true,
+    });
+    for (const sa of superAdmins) {
+      try {
+        await sendMailThroughBrevo({
+          to: sa.email,
+          subject: `Admin Deactivation Request from ${admin.name}`,
+          html: adminDeactivationRequestedEmail({
+            recipientName: sa.name,
+            adminName: admin.name,
+            adminEmail: admin.email,
+            reason,
+            isForSuperAdmin: true,
+          }),
+        });
+      } catch (e) {
+        console.error("Failed to notify super admin of deactivation request:", e.message);
+      }
+    }
+    try {
+      await sendMailThroughBrevo({
+        to: admin.email,
+        subject: "Your Admin Deactivation Request Was Submitted",
+        html: adminDeactivationRequestedEmail({
+          adminName: admin.name,
+          adminEmail: admin.email,
+          reason,
+          isForSuperAdmin: false,
+        }),
+      });
+    } catch (e) {
+      console.error("Failed to send deactivation confirmation email:", e.message);
+    }
+
+    return res.status(200).json({
+      status: "success",
+      message: "Deactivation request submitted. Super Admin will review and notify you via email.",
+      deactivationRequest: admin.deactivationRequest,
+    });
+  } catch (error) {
+    console.error("requestSelfDeactivation error:", error);
+    return res.status(500).json({ status: "failed", message: "Failed to submit deactivation request." });
+  }
+};
+
+// Admin cancels their OWN pending deactivation request
+const cancelSelfDeactivationRequest = async (req, res) => {
+  try {
+    const admin = await adminModel.findOne({ adminId: req.admin.adminId, isActive: true });
+    if (!admin || !admin.deactivationRequest?.isPending) {
+      return res.status(400).json({ status: "failed", message: "No pending deactivation request found." });
+    }
+    admin.deactivationRequest = {
+      isPending: false,
+      reason: "",
+      requestedAt: null,
+      reviewedAt: null,
+      reviewedBy: null,
+    };
+    await admin.save();
+    return res.status(200).json({
+      status: "success",
+      message: "Deactivation request cancelled.",
+    });
+  } catch (error) {
+    console.error("cancelSelfDeactivationRequest error:", error);
+    return res.status(500).json({ status: "failed", message: "Failed to cancel request." });
+  }
+};
+
+// SUPER ADMIN: Directly deactivate an active ADMIN account
+const superAdminDeactivateAdmin = async (req, res) => {
+  try {
+    const { adminId } = req.params;
+    const reason = (req.body?.reason || "").toString().trim();
+
+    if (adminId === req.admin.adminId) {
+      return res.status(400).json({ status: "failed", message: "You cannot deactivate your own Super Admin account." });
+    }
+
+    const target = await adminModel.findOne({ adminId, isRequestApproved: true });
+    if (!target) {
+      return res.status(404).json({ status: "failed", message: "Admin account not found." });
+    }
+    if ((target.role || "ADMIN") === "SUPER_ADMIN") {
+      return res.status(400).json({ status: "failed", message: "Cannot deactivate another Super Admin." });
+    }
+    if (!target.isActive) {
+      return res.status(400).json({ status: "failed", message: "This admin account is already deactivated." });
+    }
+
+    target.isActive = false;
+    target.deactivationRequest = {
+      isPending: false,
+      reason,
+      requestedAt: target.deactivationRequest?.requestedAt || null,
+      reviewedAt: new Date(),
+      reviewedBy: req.admin.email,
+    };
+    await target.save();
+
+    let emailSent = true;
+    try {
+      await sendMailThroughBrevo({
+        to: target.email,
+        subject: "Your Admin Account Has Been Deactivated - Expense Management System",
+        html: adminAccountDeactivatedEmail({ adminName: target.name, reason, approvedRequest: false }),
+      });
+    } catch (e) {
+      emailSent = false;
+      console.error("Failed to send admin deactivated email:", e.message);
+    }
+
+    return res.status(200).json({
+      status: "success",
+      message: emailSent
+        ? `Deactivated ${target.name} and sent notification email.`
+        : `Deactivated ${target.name}, but email notification failed.`,
+      emailSent,
+    });
+  } catch (error) {
+    console.error("superAdminDeactivateAdmin error:", error);
+    return res.status(500).json({ status: "failed", message: "Failed to deactivate admin account." });
+  }
+};
+
+// SUPER ADMIN: Reactivate a deactivated ADMIN account with a brand-new 16-char admin key
+const superAdminReactivateAdmin = async (req, res) => {
+  try {
+    const { adminId } = req.params;
+    const target = await adminModel.findOne({ adminId, isRequestApproved: true });
+    if (!target) {
+      return res.status(404).json({ status: "failed", message: "Admin account not found." });
+    }
+    if (target.isActive) {
+      return res.status(400).json({ status: "failed", message: "This admin account is already active." });
+    }
+
+    const newAdminKey = await generateUniqueAdminKey();
+    target.adminKey = newAdminKey;
+    target.isActive = true;
+    target.deactivationRequest = {
+      isPending: false,
+      reason: "",
+      requestedAt: null,
+      reviewedAt: new Date(),
+      reviewedBy: req.admin.email,
+    };
+    await target.save();
+
+    let emailSent = true;
+    try {
+      await sendMailThroughBrevo({
+        to: target.email,
+        subject: "Admin Account Reactivated - New Security Key",
+        html: adminAccountReactivatedEmail({ adminName: target.name, newAdminKey }),
+      });
+    } catch (e) {
+      emailSent = false;
+      console.error("Failed to send admin reactivated email:", e.message);
+    }
+
+    return res.status(200).json({
+      status: "success",
+      message: emailSent
+        ? `Reactivated ${target.name} and emailed a brand-new security key.`
+        : `Reactivated ${target.name}, but email delivery failed.`,
+      emailSent,
+    });
+  } catch (error) {
+    console.error("superAdminReactivateAdmin error:", error);
+    return res.status(500).json({ status: "failed", message: "Failed to reactivate admin account." });
+  }
+};
+
+// SUPER ADMIN: Approve a pending self-deactivation request
+const approveDeactivationRequest = async (req, res) => {
+  try {
+    const { adminId } = req.params;
+    const note = (req.body?.reason || "").toString().trim();
+    const target = await adminModel.findOne({ adminId, isRequestApproved: true });
+    if (!target || !target.deactivationRequest?.isPending) {
+      return res.status(404).json({ status: "failed", message: "Pending deactivation request not found." });
+    }
+
+    target.isActive = false;
+    target.deactivationRequest.isPending = false;
+    target.deactivationRequest.reviewedAt = new Date();
+    target.deactivationRequest.reviewedBy = req.admin.email;
+    await target.save();
+
+    let emailSent = true;
+    try {
+      await sendMailThroughBrevo({
+        to: target.email,
+        subject: "Admin Deactivation Request Approved",
+        html: adminAccountDeactivatedEmail({
+          adminName: target.name,
+          reason: note || target.deactivationRequest.reason || "",
+          approvedRequest: true,
+        }),
+      });
+    } catch (e) {
+      emailSent = false;
+      console.error("Failed to send deactivation approved email:", e.message);
+    }
+
+    return res.status(200).json({
+      status: "success",
+      message: emailSent
+        ? `Approved deactivation for ${target.name} and sent email notification.`
+        : `Approved deactivation for ${target.name}, but email delivery failed.`,
+      emailSent,
+    });
+  } catch (error) {
+    console.error("approveDeactivationRequest error:", error);
+    return res.status(500).json({ status: "failed", message: "Failed to approve deactivation request." });
+  }
+};
+
+// SUPER ADMIN: Reject a pending self-deactivation request
+const rejectDeactivationRequest = async (req, res) => {
+  try {
+    const { adminId } = req.params;
+    const note = (req.body?.reason || "").toString().trim();
+    const target = await adminModel.findOne({ adminId, isRequestApproved: true });
+    if (!target || !target.deactivationRequest?.isPending) {
+      return res.status(404).json({ status: "failed", message: "Pending deactivation request not found." });
+    }
+
+    target.deactivationRequest.isPending = false;
+    target.deactivationRequest.reviewedAt = new Date();
+    target.deactivationRequest.reviewedBy = req.admin.email;
+    await target.save();
+
+    let emailSent = true;
+    try {
+      await sendMailThroughBrevo({
+        to: target.email,
+        subject: "Admin Deactivation Request Declined",
+        html: adminDeactivationRejectedEmail({ adminName: target.name, reason: note }),
+      });
+    } catch (e) {
+      emailSent = false;
+      console.error("Failed to send deactivation rejected email:", e.message);
+    }
+
+    return res.status(200).json({
+      status: "success",
+      message: emailSent
+        ? `Declined deactivation request for ${target.name} and notified via email.`
+        : `Declined deactivation request for ${target.name}, but email delivery failed.`,
+      emailSent,
+    });
+  } catch (error) {
+    console.error("rejectDeactivationRequest error:", error);
+    return res.status(500).json({ status: "failed", message: "Failed to reject deactivation request." });
+  }
+};
+
+// Read-only: List scheduled / cancelled / completed user account deletion requests
+const getDeletionRequests = async (req, res) => {
+  try {
+    const requests = await AccountDeletionRequestModel.find({})
+      .sort({ status: 1, scheduledDeletionAt: 1, createdAt: -1 })
+      .lean();
+    return res.status(200).json({ status: "success", requests });
+  } catch (error) {
+    console.error("getDeletionRequests error:", error);
+    return res.status(500).json({ status: "failed", message: "Failed to fetch deletion requests." });
+  }
+};
+
 module.exports = {
   requestAdminAccess,
   adminLogin,
@@ -748,4 +1281,16 @@ module.exports = {
   sendOTPForAdminPhoneVerification,
   verifyAdminPhoneOTP,
   deactivateAdminAccount,
+  getAdminRequests,
+  approveAdminRequest,
+  rejectAdminRequest,
+  getContactMessages,
+  deleteContactMessage,
+  requestSelfDeactivation,
+  cancelSelfDeactivationRequest,
+  superAdminDeactivateAdmin,
+  superAdminReactivateAdmin,
+  approveDeactivationRequest,
+  rejectDeactivationRequest,
+  getDeletionRequests,
 };

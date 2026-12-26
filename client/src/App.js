@@ -1,5 +1,7 @@
 import { Routes, Route, Navigate } from "react-router-dom";
 import HomePage from "./pages/HomePage";
+import DashboardOverview from "./pages/DashboardOverview";
+import AnalyticsPage from "./pages/AnalyticsPage";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import PageNotFound from "./pages/PageNotFound";
@@ -16,23 +18,46 @@ import Home from "./components/Layout/Home";
 import SendOTPAndVerifyEmail from "./pages/OTPEmailVerification/SendOTPAndVerifyEmail";
 import SendOTPAndVerifyPhone from "./pages/OTPPhoneVerification/SendOTPAndVerifyPhone";
 import OTPVerifiedSuccess from "./pages/OTPEmailVerification/OTPVerifiedSuccess";
-import ChangePassword from "./pages/UserDetails/ChangePassword";
 import ContactUs from "./pages/UserDetails/ContactUs";
 import AboutUs from "./pages/UserDetails/AboutUs";
+import CategoryManagement from "./pages/UserDetails/CategoryManagement";
+import BudgetManagement from "./pages/UserDetails/BudgetManagement";
+import BillManagement from "./pages/UserDetails/BillManagement";
+import GroupManagement from "./pages/UserDetails/GroupManagement";
+import SavingsGoals from "./pages/UserDetails/SavingsGoals";
 import AdminDashboard from "./pages/AdminDashboard/AdminDashboard";
 import AdminLogin from "./pages/AdminDashboard/AdminLogin";
 import RequestForAdminAccess from "./pages/AdminDashboard/RequestForAdminAccess";
 import GoogleAuthSuccess from "./pages/GoogleAuthSuccess";
+import { ThemeProvider } from "./contexts/ThemeContext";
+import TokenManager from "./components/common/TokenManager";
 
 function App() {
   return (
-    <>
-      <Routes>
+    <ThemeProvider>
+      <TokenManager>
+        <Routes>
         <Route
           path="/user"
           element={
             <ProtectedRoutes>
+              <DashboardOverview />
+            </ProtectedRoutes>
+          }
+        />
+        <Route
+          path="/user/transactions"
+          element={
+            <ProtectedRoutes>
               <HomePage />
+            </ProtectedRoutes>
+          }
+        />
+        <Route
+          path="/user/analytics"
+          element={
+            <ProtectedRoutes>
+              <AnalyticsPage />
             </ProtectedRoutes>
           }
         />
@@ -46,9 +71,45 @@ function App() {
         />
         <Route
           path="/user/change-password"
+          element={<Navigate to="/user/user-profile?tab=security" replace />}
+        />
+        <Route
+          path="/user/categories"
           element={
             <ProtectedRoutes>
-              <ChangePassword />
+              <CategoryManagement />
+            </ProtectedRoutes>
+          }
+        />
+        <Route
+          path="/user/budgets"
+          element={
+            <ProtectedRoutes>
+              <BudgetManagement />
+            </ProtectedRoutes>
+          }
+        />
+        <Route
+          path="/user/bills"
+          element={
+            <ProtectedRoutes>
+              <BillManagement />
+            </ProtectedRoutes>
+          }
+        />
+        <Route
+          path="/user/groups"
+          element={
+            <ProtectedRoutes>
+              <GroupManagement />
+            </ProtectedRoutes>
+          }
+        />
+        <Route
+          path="/user/goals"
+          element={
+            <ProtectedRoutes>
+              <SavingsGoals />
             </ProtectedRoutes>
           }
         />
@@ -91,8 +152,9 @@ function App() {
         <Route path="/admin/dashboard" element={<AdminDashboard />} />
         {/* if path is not correct then navigate to page not found page */}
         <Route path="*" element={<PageNotFound />} />
-      </Routes>
-    </>
+        </Routes>
+      </TokenManager>
+    </ThemeProvider>
   );
 }
 

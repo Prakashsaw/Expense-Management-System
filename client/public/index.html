@@ -4,12 +4,18 @@
     <meta charset="utf-8" />
     <link rel="icon" href="%PUBLIC_URL%/favicon.ico" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#000000" />
+    <meta name="theme-color" content="#0F172A" />
     <meta
       name="description"
-      content="Web site created using create-react-app"
+      content="ExpensePro — Modern personal & group expense management system"
     />
     <link rel="manifest" href="%PUBLIC_URL%/manifest.json" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
 
     <link
       href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css"
@@ -23,7 +29,26 @@
       crossorigin="anonymous"
     ></script>
 
-    <title>Expense Managment System</title>
+    <title>Expense Management System</title>
+    <script>
+      // Suppress benign Chromium ResizeObserver loop notifications (e.g., Ant Design Popconfirm/Table)
+      // Must run in <head> BEFORE webpack-dev-server's overlay error listener attaches.
+      window.addEventListener(
+        "error",
+        function (e) {
+          var msg = (e && (e.message || (e.error && e.error.message))) || "";
+          if (
+            typeof msg === "string" &&
+            (msg.indexOf("ResizeObserver loop completed") !== -1 ||
+              msg.indexOf("ResizeObserver loop limit exceeded") !== -1)
+          ) {
+            e.stopImmediatePropagation();
+            e.preventDefault();
+          }
+        },
+        true
+      );
+    </script>
   </head>
 
   <body>

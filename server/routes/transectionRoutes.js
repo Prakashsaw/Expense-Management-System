@@ -5,6 +5,8 @@ const {
   editTransaction,
   deleteTransaction,
   getOneTransaction,
+  advancedSearch,
+  bulkImportTransactions,
 } = require("../controllers/transactionController");
 const checkUserAuth = require("../middleware/userAuth");
 
@@ -30,5 +32,11 @@ router.post(
   checkUserAuth,
   deleteTransaction
 );
+
+// Advanced Search
+router.post("/advanced-search", checkUserAuth, advancedSearch);
+
+// Bulk CSV import
+router.post("/bulk-import", checkUserAuth, bulkImportTransactions);
 
 module.exports = router;
