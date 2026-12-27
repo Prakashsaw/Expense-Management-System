@@ -202,34 +202,101 @@ npm start
 
 ---
 
-## 📸 Screenshots  
+## 📸 Screenshots
 
-### **Authentication & User Management**  
-| Feature | Screenshot |
-|---------|-----------|
-| **Homepage** | ![Home Page](client/src/Images/1-home-page.png) |
-| **User Sign Up** | ![Sign Up](client/src/Images/3-signup.png) |
-| **User Lofin** | ![Login Page](client/src/Images/2-login.png) |
-| **Forgot Password** | ![Forgot Password](client/src/Images/14-forgot-password.png) |
-| **User Profile Menu** | ![User Profile Menu](client/src/Images/11-see-menu-for-user-profile.png) | 
-| **Update User Profile** | ![Update Profile](client/src/Images/12-update-profile.png) |
-| **Change User Password** | ![Change Password](client/src/Images/13-change-password.png) |
+### **Public Landing, FAQ & Footer**
+| Home Hero (Dark Mode) | Home Hero (Light Mode) |
+| :---: | :---: |
+| ![Home Hero Dark](docs/screenshots/01-home-hero-dark.png) | ![Home Hero Light](docs/screenshots/02-home-hero-light.png) |
 
-### **Expense Management**
-| Feature | Screenshot |
-|---------|-----------|  
-| **Expense Home Page** | ![Expense Homepage](client/src/Images/5-expense-homepage.png) |
-| **Add Expense** | ![Add Expense](client/src/Images/6-add-expense.png) | 
-| **Filter Expense** | ![Filter Expenses](client/src/Images/7-filter-expense.png) |
-| **Edit and Update Expense** | ![Update Expense](client/src/Images/8-update-expense.png)  
-| **Delete Expense Warning** | ![Delete Expense Warning](client/src/Images/10-delete-warning.png) |  
-| **Expense Analytics** | ![Expense Analytics](client/src/Images/9-expense-amalytics.png) |
+| Embedded Features Overview | Embedded Contact Us Section |
+| :---: | :---: |
+| ![Features Overview](docs/screenshots/03-home-about-faq-contact.png) | ![Contact Us Section](docs/screenshots/03-home-about-faq-contact-02.png) |
 
-### **Contact Us**  
-| Feature | Screenshot |
-|---------|-----------|
-| **Contact Us** | ![Contact Us](client/src/Images/4-contact-us.png) |
-| **Copy Right** | ![Copy Right Footer](client/src/Images/15-copy-right.png) |
+| Searchable FAQ & Category Chips | FAQ Accordion View |
+| :---: | :---: |
+| ![FAQ Search & Categories](docs/screenshots/04-faq-page-01.png) | ![FAQ Accordion](docs/screenshots/04-faq-page-02.png) |
+
+**Full Responsive Footer (Quick Links, Support & Legal, Socials & Contact)**
+
+![Full Footer](docs/screenshots/13-full-footer.png)
+
+---
+
+### **Authentication**
+| User Sign In | User Sign Up (Country Code & Consent) |
+| :---: | :---: |
+| ![User Login](docs/screenshots/05-login.png) | ![User Sign Up](docs/screenshots/06-signup.png) |
+
+---
+
+### **Personal Finance Dashboard, Transactions & Analytics**
+| Dashboard Overview (KPIs & Bills) | Dashboard (Recent, Budgets & Groups) |
+| :---: | :---: |
+| ![Dashboard Overview](docs/screenshots/07-dashboard-01.png) | ![Dashboard Lower Section](docs/screenshots/07-dashboard-02.png) |
+
+**Transactions Ledger & Multi-Filter Search**
+
+![Transactions Ledger](docs/screenshots/08-transactions.png)
+
+| Analytics (KPIs & Cashflow Trend) | Analytics (Breakdown Donuts & Categories) |
+| :---: | :---: |
+| ![Analytics Trend](docs/screenshots/09-analytics-01.png) | ![Analytics Breakdown](docs/screenshots/09-analytics-02.png) |
+
+---
+
+### **Budgets & Savings Goals**
+| Budget Management Summary (1/3) | Budget Category Cards (2/3) |
+| :---: | :---: |
+| ![Budget Summary](docs/screenshots/10-budgets-and-goals-01.png) | ![Budget Cards](docs/screenshots/10-budgets-and-goals-02.png) |
+
+**Savings Goals Tracker (3/3)**
+
+![Savings Goals](docs/screenshots/10-budgets-and-goals-03.png)
+
+---
+
+### **Bill Reminders, Categories & Group Expenses**
+| Bill Reminders & Notifications (1/3) | Custom Categories (2/3) |
+| :---: | :---: |
+| ![Bill Reminders](docs/screenshots/11-bills-and-groups-01.png) | ![Custom Categories](docs/screenshots/11-bills-and-groups-02.png) |
+
+**Group Expenses & Settlements (3/3)**
+
+![Group Expenses Settlement](docs/screenshots/11-bills-and-groups-03.png)
+
+---
+
+### **My Profile, Email Preferences & 7-Day Account Deletion**
+| Personal Details & Completion Meter (1/4) | Personal Details Continued (2/4) |
+| :---: | :---: |
+| ![Profile Personal Details Top](docs/screenshots/12-profile-security-01.png) | ![Profile Personal Details Bottom](docs/screenshots/12-profile-security-02.png) |
+
+| Security, Secondary Email & Password (3/4) | Email Preferences & 7-Day Account Deletion (4/4) |
+| :---: | :---: |
+| ![Profile Security & Password](docs/screenshots/12-profile-security-03.png) | ![Email Preferences & Danger Zone](docs/screenshots/12-profile-security-04.png) |
+
+---
+
+### **Admin Console, Two-Factor Auth (2FA) & Super Admin Governance**
+| Admin Sign In — Step 1 (1/2) | Admin 2FA — Step 2 TOTP Verification (2/2) |
+| :---: | :---: |
+| ![Admin Login Step 1](docs/screenshots/14-admin-login-2fa-01.png) | ![Admin Login Step 2 TOTP](docs/screenshots/14-admin-login-2fa-02.png) |
+
+| Admin Overview & Compact USD Metrics | Admin Management & 2FA Status Badges |
+| :---: | :---: |
+| ![Admin Overview](docs/screenshots/15-admin-overview-01.png) | ![Admin Management 2FA](docs/screenshots/16-admin-management-2fa.png) |
+
+---
+
+### **Product Update Announcements & Unsubscribe Management (`SUPER_ADMIN`)**
+| Daily Quota & Eligibility Overview (1/4) | Compose & Send Batch (2/4) |
+| :---: | :---: |
+| ![Announcements Quota](docs/screenshots/17-admin-announcements-01.png) | ![Announcements Composer](docs/screenshots/17-admin-announcements-02.png) |
+
+| Batch Send History (3/4) | Unsubscribed Users List & Footer (4/4) |
+| :---: | :---: |
+| ![Announcements History](docs/screenshots/17-admin-announcements-03.png) | ![Unsubscribed Users List](docs/screenshots/17-admin-announcements-04.png) |
 
 ---
 
