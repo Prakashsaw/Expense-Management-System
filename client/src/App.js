@@ -1,4 +1,5 @@
 import { Routes, Route, Navigate } from "react-router-dom";
+import { ConfigProvider } from "antd";
 import HomePage from "./pages/HomePage";
 import DashboardOverview from "./pages/DashboardOverview";
 import AnalyticsPage from "./pages/AnalyticsPage";
@@ -25,7 +26,8 @@ import Unsubscribe from "./pages/Unsubscribe/Unsubscribe";
 import CategoryManagement from "./pages/UserDetails/CategoryManagement";
 import BudgetManagement from "./pages/UserDetails/BudgetManagement";
 import BillManagement from "./pages/UserDetails/BillManagement";
-import GroupManagement from "./pages/UserDetails/GroupManagement";
+import GroupsDirectory from "./pages/Groups/GroupsDirectory";
+import GroupWorkspace from "./pages/Groups/GroupWorkspace";
 import SavingsGoals from "./pages/UserDetails/SavingsGoals";
 import AdminDashboard from "./pages/AdminDashboard/AdminDashboard";
 import AdminLogin from "./pages/AdminDashboard/AdminLogin";
@@ -34,11 +36,32 @@ import GoogleAuthSuccess from "./pages/GoogleAuthSuccess";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import TokenManager from "./components/common/TokenManager";
 
+const getPopupContainer = (triggerNode) => {
+  if (!triggerNode || typeof triggerNode.closest !== "function") {
+    return document.body;
+  }
+
+  const modalWrap = triggerNode.closest(".ant-modal-wrap");
+  if (modalWrap) return modalWrap;
+
+  const drawerBody = triggerNode.closest(".ant-drawer-body");
+  if (drawerBody) return drawerBody;
+
+  const adminMobileDrawer = triggerNode.closest(".admin-mobile-drawer");
+  if (adminMobileDrawer) return adminMobileDrawer;
+
+  const adminScroll = triggerNode.closest(".admin-dashboard-content");
+  if (adminScroll) return adminScroll;
+
+  return document.body;
+};
+
 function App() {
   return (
     <ThemeProvider>
-      <TokenManager>
-        <Routes>
+      <ConfigProvider getPopupContainer={getPopupContainer}>
+        <TokenManager>
+          <Routes>
         <Route
           path="/user"
           element={
@@ -103,7 +126,15 @@ function App() {
           path="/user/groups"
           element={
             <ProtectedRoutes>
-              <GroupManagement />
+              <GroupsDirectory />
+            </ProtectedRoutes>
+          }
+        />
+        <Route
+          path="/user/groups/:groupId"
+          element={
+            <ProtectedRoutes>
+              <GroupWorkspace />
             </ProtectedRoutes>
           }
         />
@@ -156,8 +187,9 @@ function App() {
         <Route path="/admin/dashboard" element={<AdminDashboard />} />
         {/* if path is not correct then navigate to page not found page */}
         <Route path="*" element={<PageNotFound />} />
-        </Routes>
-      </TokenManager>
+          </Routes>
+        </TokenManager>
+      </ConfigProvider>
     </ThemeProvider>
   );
 }

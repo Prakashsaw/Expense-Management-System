@@ -3,79 +3,118 @@ const groupExpenseModel = require("../models/groupExpenseModel");
 const settlementModel = require("../models/settlementModel");
 const userModel = require("../models/userModel");
 const GoogleAuthUserModel = require("../models/model.user.googleAuth");
-const mongoose = require("mongoose");
 const { customAlphabet } = require("nanoid");
-const alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 const sendMailThroughBrevo = require("../services/brevoEmailService");
 const CLIENT_URL = require("../utils/baseURL");
 const groupInviteEmail = require("../utils/emailTemplates/groupInviteEmail");
+const {
+  round2,
+  normalizeSplits,
+  computeGroupBalances,
+} = require("../utils/groupBalanceUtils");
+
+const alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+
+const findRegisteredUserById = async (expenseAppUserId) =>
+  (await userModel.findOne({ expenseAppUserId }).lean()) ||
+  (await GoogleAuthUserModel.findOne({ expenseAppUserId }).lean());
+
+const findRegisteredUserByEmail = async (email) => {
+  const normalized = String(email || "").trim().toLowerCase();
+  if (!normalized) return null;
+  const regex = new RegExp(`^${normalized.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i");
+  return (
+    (await userModel.findOne({ email: regex }).lean()) ||
+    (await GoogleAuthUserModel.findOne({ email: regex }).lean())
+  );
+};
+
+const getMemberRole = (group, userId) => {
+  if (!group || !userId) return null;
+  if (group.createdBy === userId) return "Owner";
+  const m = group.members.find(
+    (mem) => mem.expenseAppUserId === userId && mem.isActive !== false
+  );
+  return m ? m.role : null;
+};
+
+const isGroupAdminOrOwner = (group, userId) => {
+  const role = getMemberRole(group, userId);
+  return role === "Owner" || role === "Admin";
+};
+
+const isGroupMember = (group, userId) => Boolean(getMemberRole(group, userId));
+
+const generateUniqueId = async (Model, fieldName, len = 12) => {
+  const nanoid = customAlphabet(alphabet, len);
+  while (true) {
+    const candidate = nanoid();
+    const exists = await Model.findOne({ [fieldName]: candidate }).select("_id").lean();
+    if (!exists) return candidate;
+  }
+};
+
+const computeMemberLiveBalance = async (group) => {
+  const [expenses, settlements] = await Promise.all([
+    groupExpenseModel.find({ groupId: group.groupId, isActive: true }).lean(),
+    settlementModel.find({ groupId: group.groupId, isActive: true }).lean(),
+  ]);
+  return computeGroupBalances({
+    members: group.members,
+    expenses,
+    settlements,
+  });
+};
 
 // ==================== GROUP MANAGEMENT ====================
 
 // Create a new expense group
 const createGroup = async (req, res) => {
   try {
-    const { groupName, description, groupType, currency, defaultSplitMethod, settings, memberEmails } = req.body;
+    const {
+      groupName,
+      description,
+      groupType,
+      currency,
+      defaultSplitMethod,
+      settings,
+      memberEmails,
+    } = req.body;
 
-    // Validate required fields
     if (!groupName || !groupType) {
       return res.status(400).json({
         status: "failed",
-        message: "Group name and type are required",
+        message: "Group name and type are required.",
       });
     }
 
-    // Generate unique groupId
-    const nanoid = customAlphabet(alphabet, 12);
-    let groupId;
-    let isUnique = false;
-
-    // Ensure groupId is unique
-    while (!isUnique) {
-      groupId = nanoid();
-      const existingGroup = await expenseGroupModel.findOne({ groupId });
-      if (!existingGroup) {
-        isUnique = true;
-      }
-    }
-
-    // Validate groupId was generated
-    if (!groupId) {
-      return res.status(500).json({
-        status: "failed",
-        message: "Failed to generate group ID",
-      });
-    }
-
-    // Get creator user details (check both email and Google OAuth collections)
-    const creator =
-      (await userModel.findOne({ expenseAppUserId: req.user.expenseAppUserId })) ||
-      (await GoogleAuthUserModel.findOne({ expenseAppUserId: req.user.expenseAppUserId }));
+    const creator = await findRegisteredUserById(req.user.expenseAppUserId);
     if (!creator) {
       return res.status(404).json({
         status: "failed",
-        message: "User not found",
+        message: "User account not found.",
       });
     }
 
-    // Prepare group data
+    const groupId = await generateUniqueId(expenseGroupModel, "groupId", 12);
+
     const groupData = {
-      groupId: String(groupId), // Ensure it's a string
-      groupName: groupName.trim(),
-      description: description || "",
+      groupId: String(groupId),
+      groupName: String(groupName).trim(),
+      description: String(description || "").trim(),
       groupType,
       createdBy: req.user.expenseAppUserId,
-      currency: currency || "INR",
+      currency: String(currency || "INR").toUpperCase().slice(0, 3),
       defaultSplitMethod: defaultSplitMethod || "Equal",
-      settings: settings || {
-        allowMemberAddExpense: true,
-        requireApprovalForExpense: false,
-        autoSettle: false,
+      settings: {
+        allowMemberAddExpense: settings?.allowMemberAddExpense ?? true,
+        requireApprovalForExpense: settings?.requireApprovalForExpense ?? false,
+        autoSettle: settings?.autoSettle ?? false,
       },
       members: [
         {
           expenseAppUserId: req.user.expenseAppUserId,
-          email: creator.email,
+          email: String(creator.email).toLowerCase().trim(),
           name: creator.name,
           role: "Owner",
           joinedAt: new Date(),
@@ -85,24 +124,23 @@ const createGroup = async (req, res) => {
       isActive: true,
     };
 
-    // Add members by email if provided
     const invitedUsers = [];
     const notFoundMembers = [];
-    if (memberEmails && Array.isArray(memberEmails) && memberEmails.length > 0) {
-      const uniqueEmails = [...new Set(memberEmails)];
-      for (const email of uniqueEmails) {
-        if (email === req.user.email) continue; // Skip creator as they're already added
+    if (Array.isArray(memberEmails) && memberEmails.length > 0) {
+      const seenEmails = new Set([String(creator.email).toLowerCase().trim()]);
+      for (const rawEmail of memberEmails) {
+        const normalized = String(rawEmail || "").trim().toLowerCase();
+        if (!normalized || seenEmails.has(normalized)) continue;
+        seenEmails.add(normalized);
 
-        const trimmedEmail = email.trim();
-        let user = await userModel.findOne({ email: trimmedEmail });
-        if (!user) {
-          user = await GoogleAuthUserModel.findOne({ email: trimmedEmail });
-        }
-
+        const user = await findRegisteredUserByEmail(normalized);
         if (user) {
+          if (groupData.members.some((m) => m.expenseAppUserId === user.expenseAppUserId)) {
+            continue;
+          }
           groupData.members.push({
             expenseAppUserId: user.expenseAppUserId,
-            email: user.email,
+            email: String(user.email).toLowerCase().trim(),
             name: user.name,
             role: "Member",
             joinedAt: new Date(),
@@ -110,212 +148,187 @@ const createGroup = async (req, res) => {
           });
           invitedUsers.push(user);
         } else {
-          notFoundMembers.push(trimmedEmail);
+          notFoundMembers.push(normalized);
         }
       }
-      // NOTE: Unlike addMembers, we do NOT block group creation here if all emails are invalid.
-      // Group can still be created with just the owner; UI will show which emails were not found.
     }
 
-    // Debug: Log groupData to verify groupId is present
-    console.log("Creating group with groupId:", groupData.groupId);
-    console.log("Group data structure:", {
-      groupId: groupData.groupId,
-      groupName: groupData.groupName,
-      membersCount: groupData.members.length,
-    });
-
-    // Create new group using create() method which handles validation better
     const newGroup = await expenseGroupModel.create(groupData);
 
-    // Send email notifications to invited members (best-effort, non-blocking)
+    // Best-effort invite emails
     if (invitedUsers.length > 0) {
-      try {
-        await Promise.all(
-          invitedUsers.map((member) =>
-            sendMailThroughBrevo({
-              to: member.email,
-              subject: `You've been added to a group: ${groupData.groupName}`,
-              html: groupInviteEmail(
-                member,
-                groupData,
-                creator,
-                CLIENT_URL,
-                process.env.EMAIL_FROM
-              ),
-            })
+      Promise.all(
+        invitedUsers.map((member) =>
+          sendMailThroughBrevo({
+            to: member.email,
+            subject: `You've been added to a group: ${groupData.groupName}`,
+            html: groupInviteEmail(
+              member,
+              groupData,
+              creator,
+              CLIENT_URL,
+              process.env.EMAIL_FROM
+            ),
+          }).catch((err) =>
+            console.error(`Failed group invite email to ${member.email}:`, err.message)
           )
-        );
-      } catch (emailError) {
-        console.error("Error sending group invite emails:", emailError);
-        // Do not fail the response because of email issues
-      }
+        )
+      ).catch(() => {});
     }
 
-    res.status(201).json({
+    return res.status(201).json({
       status: "success",
       message:
         notFoundMembers.length > 0
-          ? "Group created, but some member emails are not registered users."
-          : "Group created successfully",
+          ? `Group created! Note: ${notFoundMembers.length} email(s) were not registered users.`
+          : "Group created successfully!",
       group: newGroup,
       notFoundMembers,
     });
   } catch (error) {
     console.error("Error creating group:", error);
-    res.status(500).json({
+    return res.status(500).json({
       status: "failed",
-      message: "Failed to create group",
-      error: error.message,
+      message: error.message || "Failed to create group.",
     });
   }
 };
 
-// Get all groups for a user
+// Get all groups for a user (enriched with unified balances + aggregate summary)
 const getAllGroups = async (req, res) => {
   try {
     const { isActive, groupType } = req.query;
     const userId = req.user.expenseAppUserId;
 
-    // Find groups where user is creator or member
     const query = {
-      $or: [
-        { createdBy: userId },
-        { "members.expenseAppUserId": userId },
-      ],
+      $or: [{ createdBy: userId }, { "members.expenseAppUserId": userId }],
     };
+    if (isActive !== undefined) query.isActive = isActive === "true";
+    if (groupType && groupType !== "ALL") query.groupType = groupType;
 
-    if (isActive !== undefined) {
-      query.isActive = isActive === "true";
-    }
+    const groups = await expenseGroupModel.find(query).sort({ createdAt: -1 }).lean();
 
-    if (groupType) {
-      query.groupType = groupType;
-    }
+    let totalSpendAll = 0;
+    let totalYouOwe = 0;
+    let totalYouAreOwed = 0;
 
-    const groups = await expenseGroupModel.find(query).sort({ createdAt: -1 });
-
-    // Calculate group statistics
     const groupsWithStats = await Promise.all(
       groups.map(async (group) => {
-        const expenses = await groupExpenseModel.find({
-          groupId: group.groupId,
-          isActive: true,
+        const [expenses, settlements] = await Promise.all([
+          groupExpenseModel.find({ groupId: group.groupId, isActive: true }).lean(),
+          settlementModel.find({ groupId: group.groupId, isActive: true }).lean(),
+        ]);
+
+        const computed = computeGroupBalances({
+          members: group.members,
+          expenses,
+          settlements,
         });
 
-        const totalExpenses = expenses.reduce((sum, exp) => sum + exp.amount, 0);
-        const unsettledExpenses = expenses.filter((exp) => !exp.isSettled).length;
-        const pendingSettlements = await settlementModel.countDocuments({
-          groupId: group.groupId,
-          status: "Pending",
-          isActive: true,
-        });
+        const userBalance = computed.balancesByUser[userId] || {
+          expenseAppUserId: userId,
+          totalPaid: 0,
+          totalOwed: 0,
+          settledSent: 0,
+          settledReceived: 0,
+          balance: 0,
+        };
+
+        totalSpendAll = round2(totalSpendAll + computed.stats.totalExpenses);
+        if (userBalance.balance > 0) {
+          totalYouOwe = round2(totalYouOwe + userBalance.balance);
+        } else if (userBalance.balance < 0) {
+          totalYouAreOwed = round2(totalYouAreOwed + Math.abs(userBalance.balance));
+        }
 
         return {
-          ...group.toObject(),
-          stats: {
-            totalExpenses,
-            totalExpenseCount: expenses.length,
-            unsettledExpenses,
-            pendingSettlements,
-          },
+          ...group,
+          stats: computed.stats,
+          userBalance,
+          myRole: getMemberRole(group, userId),
         };
       })
     );
 
-    res.status(200).json({
+    return res.status(200).json({
       status: "success",
       message: "Groups fetched successfully",
       groups: groupsWithStats,
+      summary: {
+        totalGroups: groupsWithStats.length,
+        totalSpend: totalSpendAll,
+        youOwe: totalYouOwe,
+        youAreOwed: totalYouAreOwed,
+        netBalance: round2(totalYouAreOwed - totalYouOwe), // positive = net owed to you
+      },
     });
   } catch (error) {
     console.error("Error fetching groups:", error);
-    res.status(500).json({
+    return res.status(500).json({
       status: "failed",
-      message: "Failed to fetch groups",
-      error: error.message,
+      message: "Failed to fetch groups.",
     });
   }
 };
 
-// Get a single group by ID
+// Get a single group by ID (full workspace payload with unified balances)
 const getGroupById = async (req, res) => {
   try {
     const { groupId } = req.params;
     const userId = req.user.expenseAppUserId;
 
-    const group = await expenseGroupModel.findOne({ groupId });
-
+    const group = await expenseGroupModel.findOne({ groupId }).lean();
     if (!group) {
-      return res.status(404).json({
-        status: "failed",
-        message: "Group not found",
-      });
+      return res.status(404).json({ status: "failed", message: "Group not found." });
     }
 
-    // Check if user is a member
-    const isMember = group.createdBy === userId ||
-      group.members.some((m) => m.expenseAppUserId === userId && m.isActive);
-
-    if (!isMember) {
+    if (!isGroupMember(group, userId)) {
       return res.status(403).json({
         status: "failed",
-        message: "You don't have access to this group",
+        message: "You don't have access to this group.",
       });
     }
 
-    // Get group expenses
-    const expenses = await groupExpenseModel.find({
-      groupId,
-      isActive: true,
-    }).sort({ date: -1 });
+    const [expenses, settlements] = await Promise.all([
+      groupExpenseModel.find({ groupId, isActive: true }).sort({ date: -1, createdAt: -1 }).lean(),
+      settlementModel.find({ groupId, isActive: true }).sort({ createdAt: -1 }).lean(),
+    ]);
 
-    // Get settlements
-    const settlements = await settlementModel.find({
-      groupId,
-      isActive: true,
-    }).sort({ createdAt: -1 });
-
-    // Calculate statistics
-    const totalExpenses = expenses.reduce((sum, exp) => sum + exp.amount, 0);
-    const unsettledExpenses = expenses.filter((exp) => !exp.isSettled).length;
-    const pendingSettlementsCount = settlements.filter((s) => s.status === "Pending").length;
-
-    // Your Balance: totalOwed - totalPaid (positive = you owe, negative = you are owed)
-    const userBalance = { totalPaid: 0, totalOwed: 0, balance: 0 };
-    expenses.forEach((expense) => {
-      if (expense.paidBy.expenseAppUserId === userId) {
-        userBalance.totalPaid += expense.amount;
-      }
-      const userSplit = expense.splits.find((s) => s.expenseAppUserId === userId);
-      if (userSplit) {
-        userBalance.totalOwed += userSplit.amount;
-      }
+    const computed = computeGroupBalances({
+      members: group.members,
+      expenses,
+      settlements,
     });
-    userBalance.balance = userBalance.totalOwed - userBalance.totalPaid;
 
-    res.status(200).json({
+    const userBalance = computed.balancesByUser[userId] || {
+      expenseAppUserId: userId,
+      totalPaid: 0,
+      totalOwed: 0,
+      settledSent: 0,
+      settledReceived: 0,
+      balance: 0,
+    };
+
+    return res.status(200).json({
       status: "success",
       message: "Group fetched successfully",
       group: {
-        ...group.toObject(),
+        ...group,
+        myRole: getMemberRole(group, userId),
         expenses,
         settlements,
-        stats: {
-          totalExpenses,
-          totalExpenseCount: expenses.length,
-          unsettledExpenses,
-          pendingSettlements: pendingSettlementsCount,
-        },
+        balances: computed.balances,
+        suggestedSettlements: computed.suggestedSettlements,
+        categoryTotals: computed.categoryTotals,
+        stats: computed.stats,
         userBalance,
       },
     });
   } catch (error) {
     console.error("Error fetching group:", error);
-    res.status(500).json({
+    return res.status(500).json({
       status: "failed",
-      message: "Failed to fetch group",
-      error: error.message,
+      message: "Failed to fetch group.",
     });
   }
 };
@@ -324,136 +337,133 @@ const getGroupById = async (req, res) => {
 const updateGroup = async (req, res) => {
   try {
     const { groupId } = req.params;
-    const { groupName, description, groupType, currency, defaultSplitMethod, settings } = req.body;
+    const { groupName, description, groupType, currency, defaultSplitMethod, settings } =
+      req.body;
     const userId = req.user.expenseAppUserId;
 
     const group = await expenseGroupModel.findOne({ groupId });
-
     if (!group) {
-      return res.status(404).json({
-        status: "failed",
-        message: "Group not found",
-      });
+      return res.status(404).json({ status: "failed", message: "Group not found." });
     }
 
-    // Check if user is owner or admin
-    const isOwner = group.createdBy === userId;
-    const member = group.members.find((m) => m.expenseAppUserId === userId);
-    const isAdmin = member && (member.role === "Owner" || member.role === "Admin");
-
-    if (!isOwner && !isAdmin) {
+    if (!isGroupAdminOrOwner(group, userId)) {
       return res.status(403).json({
         status: "failed",
-        message: "Only owners and admins can update group",
+        message: "Only owners and admins can update group settings.",
       });
     }
 
-    const updateData = {};
-    if (groupName !== undefined) updateData.groupName = groupName.trim();
-    if (description !== undefined) updateData.description = description;
-    if (groupType !== undefined) updateData.groupType = groupType;
-    if (currency !== undefined) updateData.currency = currency;
-    if (defaultSplitMethod !== undefined) updateData.defaultSplitMethod = defaultSplitMethod;
-    if (settings !== undefined) updateData.settings = settings;
+    if (groupName !== undefined) {
+      const trimmed = String(groupName).trim();
+      if (!trimmed) {
+        return res.status(400).json({ status: "failed", message: "Group name cannot be empty." });
+      }
+      group.groupName = trimmed;
+    }
+    if (description !== undefined) group.description = String(description).trim();
+    if (groupType !== undefined) group.groupType = groupType;
+    if (currency !== undefined) group.currency = String(currency).toUpperCase().slice(0, 3);
+    if (defaultSplitMethod !== undefined) group.defaultSplitMethod = defaultSplitMethod;
+    if (settings !== undefined) {
+      group.settings = {
+        allowMemberAddExpense:
+          settings.allowMemberAddExpense ?? group.settings?.allowMemberAddExpense ?? true,
+        requireApprovalForExpense:
+          settings.requireApprovalForExpense ?? group.settings?.requireApprovalForExpense ?? false,
+        autoSettle: settings.autoSettle ?? group.settings?.autoSettle ?? false,
+      };
+    }
 
-    const updatedGroup = await expenseGroupModel.findOneAndUpdate(
-      { groupId },
-      { $set: updateData },
-      { new: true, runValidators: true }
-    );
+    await group.save();
 
-    res.status(200).json({
+    return res.status(200).json({
       status: "success",
-      message: "Group updated successfully",
-      group: updatedGroup,
+      message: "Group updated successfully!",
+      group,
     });
   } catch (error) {
     console.error("Error updating group:", error);
-    res.status(500).json({
+    return res.status(500).json({
       status: "failed",
-      message: "Failed to update group",
-      error: error.message,
+      message: error.message || "Failed to update group.",
     });
   }
 };
 
-// Add members to a group
+// Add members to a group (case-insensitive + supports both Email & Google OAuth inviters)
 const addMembers = async (req, res) => {
   try {
     const { groupId } = req.params;
     const { memberEmails } = req.body;
     const userId = req.user.expenseAppUserId;
 
-    if (!memberEmails || !Array.isArray(memberEmails) || memberEmails.length === 0) {
+    if (!Array.isArray(memberEmails) || memberEmails.length === 0) {
       return res.status(400).json({
         status: "failed",
-        message: "Member emails array is required",
+        message: "Please provide at least one member email address.",
       });
     }
 
     const group = await expenseGroupModel.findOne({ groupId });
-
     if (!group) {
-      return res.status(404).json({
-        status: "failed",
-        message: "Group not found",
-      });
+      return res.status(404).json({ status: "failed", message: "Group not found." });
     }
 
-    // Check if user is owner or admin
-    const isOwner = group.createdBy === userId;
-    const member = group.members.find((m) => m.expenseAppUserId === userId);
-    const isAdmin = member && (member.role === "Owner" || member.role === "Admin");
-
-    if (!isOwner && !isAdmin) {
+    if (!isGroupAdminOrOwner(group, userId)) {
       return res.status(403).json({
         status: "failed",
-        message: "Only owners and admins can add members",
+        message: "Only owners and admins can invite new members.",
       });
     }
 
-    const uniqueEmails = [...new Set(memberEmails)];
+    const existingEmails = new Set(
+      group.members.map((m) => String(m.email || "").toLowerCase().trim())
+    );
+    const seenInput = new Set();
     const addedMembers = [];
     const addedMemberUsers = [];
+    const alreadyInGroup = [];
     const notFound = [];
 
-    // First, find valid users without mutating the group
-    for (const email of uniqueEmails) {
-      const trimmedEmail = email.trim();
+    for (const rawEmail of memberEmails) {
+      const normalized = String(rawEmail || "").trim().toLowerCase();
+      if (!normalized || seenInput.has(normalized)) continue;
+      seenInput.add(normalized);
 
-      // Skip if already a member
-      if (group.members.some((m) => m.email === trimmedEmail)) {
+      if (existingEmails.has(normalized)) {
+        alreadyInGroup.push(normalized);
         continue;
       }
 
-      let user = await userModel.findOne({ email: trimmedEmail });
-      if (!user) {
-        user = await GoogleAuthUserModel.findOne({ email: trimmedEmail });
-      }
-
+      const user = await findRegisteredUserByEmail(normalized);
       if (user) {
-        addedMembers.push(user.email);
+        if (group.members.some((m) => m.expenseAppUserId === user.expenseAppUserId)) {
+          alreadyInGroup.push(normalized);
+          continue;
+        }
+        addedMembers.push(String(user.email).toLowerCase().trim());
         addedMemberUsers.push(user);
       } else {
-        notFound.push(trimmedEmail);
+        notFound.push(normalized);
       }
     }
 
-    // If user tried to add emails but none are registered, block the operation
-    if (memberEmails.length > 0 && addedMembers.length === 0) {
+    if (addedMembers.length === 0) {
       return res.status(400).json({
         status: "failed",
         message:
-          "No registered users found for provided member email(s). Please invite only registered users.",
+          alreadyInGroup.length > 0 && notFound.length === 0
+            ? "Provided user(s) are already members of this group."
+            : "No registered users found for the provided email(s). Invitees must have an ExpensePro account.",
+        alreadyInGroup,
         notFound,
       });
     }
 
-    // Now actually add the valid members to the group
     addedMemberUsers.forEach((user) => {
       group.members.push({
         expenseAppUserId: user.expenseAppUserId,
-        email: user.email,
+        email: String(user.email).toLowerCase().trim(),
         name: user.name,
         role: "Member",
         joinedAt: new Date(),
@@ -463,143 +473,239 @@ const addMembers = async (req, res) => {
 
     await group.save();
 
-    // Send email notifications to newly added members (best-effort)
-    if (addedMemberUsers.length > 0) {
-      try {
-        const inviter = await userModel.findOne({ expenseAppUserId: userId });
-        await Promise.all(
-          addedMemberUsers.map((member) =>
-            sendMailThroughBrevo({
-              to: member.email,
-              subject: `You've been added to a group: ${group.groupName}`,
-              html: groupInviteEmail(
-                member,
-                group,
-                inviter,
-                CLIENT_URL,
-                process.env.EMAIL_FROM
-              ),
-            })
-          )
-        );
-      } catch (emailError) {
-        console.error("Error sending group member invite emails:", emailError);
-      }
-    }
+    // Lookup inviter across BOTH email & Google OAuth collections
+    const inviter = await findRegisteredUserById(userId);
+    Promise.all(
+      addedMemberUsers.map((member) =>
+        sendMailThroughBrevo({
+          to: member.email,
+          subject: `You've been added to a group: ${group.groupName}`,
+          html: groupInviteEmail(
+            member,
+            group,
+            inviter || { name: "A group admin", email: process.env.EMAIL_FROM || "" },
+            CLIENT_URL,
+            process.env.EMAIL_FROM
+          ),
+        }).catch((err) =>
+          console.error(`Failed group invite email to ${member.email}:`, err.message)
+        )
+      )
+    ).catch(() => {});
 
-    res.status(200).json({
+    return res.status(200).json({
       status: "success",
       message:
         notFound.length > 0
-          ? "Some members were added, but some emails are not registered users."
-          : "Members added successfully",
+          ? `Added ${addedMembers.length} member(s). ${notFound.length} email(s) not registered.`
+          : `Added ${addedMembers.length} member${addedMembers.length === 1 ? "" : "s"} successfully!`,
       addedMembers,
+      alreadyInGroup,
       notFound,
       group,
     });
   } catch (error) {
     console.error("Error adding members:", error);
-    res.status(500).json({
+    return res.status(500).json({
       status: "failed",
-      message: "Failed to add members",
-      error: error.message,
+      message: "Failed to add members.",
     });
   }
 };
 
-// Remove member from group
+// Update member role (Owner only: Admin <-> Member)
+const updateMemberRole = async (req, res) => {
+  try {
+    const { groupId, memberId } = req.params;
+    const { role } = req.body;
+    const userId = req.user.expenseAppUserId;
+
+    if (!["Admin", "Member"].includes(role)) {
+      return res.status(400).json({
+        status: "failed",
+        message: "Role must be either Admin or Member.",
+      });
+    }
+
+    const group = await expenseGroupModel.findOne({ groupId });
+    if (!group) {
+      return res.status(404).json({ status: "failed", message: "Group not found." });
+    }
+
+    if (group.createdBy !== userId) {
+      return res.status(403).json({
+        status: "failed",
+        message: "Only the group owner can change member roles.",
+      });
+    }
+
+    const target = group.members.find((m) => m.expenseAppUserId === memberId);
+    if (!target) {
+      return res.status(404).json({ status: "failed", message: "Member not found." });
+    }
+    if (target.role === "Owner") {
+      return res.status(400).json({
+        status: "failed",
+        message: "Cannot change the group owner's role.",
+      });
+    }
+
+    target.role = role;
+    await group.save();
+
+    return res.status(200).json({
+      status: "success",
+      message: `${target.name}'s role updated to ${role}.`,
+      group,
+    });
+  } catch (error) {
+    console.error("Error updating member role:", error);
+    return res.status(500).json({
+      status: "failed",
+      message: "Failed to update member role.",
+    });
+  }
+};
+
+// Remove member from group (blocked if unsettled balance exists!)
 const removeMember = async (req, res) => {
   try {
     const { groupId, memberId } = req.params;
     const userId = req.user.expenseAppUserId;
 
     const group = await expenseGroupModel.findOne({ groupId });
-
     if (!group) {
-      return res.status(404).json({
-        status: "failed",
-        message: "Group not found",
-      });
+      return res.status(404).json({ status: "failed", message: "Group not found." });
     }
 
-    // Check if user is owner or admin
-    const isOwner = group.createdBy === userId;
-    const member = group.members.find((m) => m.expenseAppUserId === userId);
-    const isAdmin = member && (member.role === "Owner" || member.role === "Admin");
-
-    if (!isOwner && !isAdmin) {
+    if (!isGroupAdminOrOwner(group, userId)) {
       return res.status(403).json({
         status: "failed",
-        message: "You don't have permission to remove members",
+        message: "Only owners and admins can remove members.",
       });
     }
 
-    // Cannot remove owner
     const memberToRemove = group.members.find((m) => m.expenseAppUserId === memberId);
-    if (memberToRemove && memberToRemove.role === "Owner") {
+    if (!memberToRemove) {
+      return res.status(404).json({ status: "failed", message: "Member not found." });
+    }
+    if (memberToRemove.role === "Owner" || group.createdBy === memberId) {
       return res.status(400).json({
         status: "failed",
-        message: "Cannot remove the group owner",
+        message: "Cannot remove the group owner.",
       });
     }
 
-    // Remove member
+    // Prevent orphaning unsettled debts
+    const computed = await computeMemberLiveBalance(group);
+    const bal = computed.balancesByUser[memberId]?.balance || 0;
+    if (Math.abs(bal) > 0.01) {
+      const label = bal > 0 ? `owes ${group.currency} ${bal.toFixed(2)}` : `is owed ${group.currency} ${Math.abs(bal).toFixed(2)}`;
+      return res.status(400).json({
+        status: "failed",
+        message: `Cannot remove ${memberToRemove.name} because they still have an unsettled balance (${label}). Settle up first.`,
+      });
+    }
+
     group.members = group.members.filter((m) => m.expenseAppUserId !== memberId);
     await group.save();
 
-    res.status(200).json({
+    return res.status(200).json({
       status: "success",
-      message: "Member removed successfully",
+      message: `${memberToRemove.name} removed from the group.`,
       group,
     });
   } catch (error) {
     console.error("Error removing member:", error);
-    res.status(500).json({
+    return res.status(500).json({
       status: "failed",
-      message: "Failed to remove member",
-      error: error.message,
+      message: "Failed to remove member.",
     });
   }
 };
 
-// Delete a group (hard delete: remove group and all related data from DB)
+// Leave group voluntarily (non-owner only, must be settled)
+const leaveGroup = async (req, res) => {
+  try {
+    const { groupId } = req.params;
+    const userId = req.user.expenseAppUserId;
+
+    const group = await expenseGroupModel.findOne({ groupId });
+    if (!group) {
+      return res.status(404).json({ status: "failed", message: "Group not found." });
+    }
+
+    if (group.createdBy === userId) {
+      return res.status(400).json({
+        status: "failed",
+        message: "Group owners cannot leave the group. Delete the group instead.",
+      });
+    }
+
+    const me = group.members.find((m) => m.expenseAppUserId === userId);
+    if (!me) {
+      return res.status(404).json({ status: "failed", message: "You are not a member of this group." });
+    }
+
+    const computed = await computeMemberLiveBalance(group);
+    const myBal = computed.balancesByUser[userId]?.balance || 0;
+    if (Math.abs(myBal) > 0.01) {
+      const label = myBal > 0 ? `owe ${group.currency} ${myBal.toFixed(2)}` : `are owed ${group.currency} ${Math.abs(myBal).toFixed(2)}`;
+      return res.status(400).json({
+        status: "failed",
+        message: `Please settle your balance before leaving (you currently ${label}).`,
+      });
+    }
+
+    group.members = group.members.filter((m) => m.expenseAppUserId !== userId);
+    await group.save();
+
+    return res.status(200).json({
+      status: "success",
+      message: `You left "${group.groupName}".`,
+    });
+  } catch (error) {
+    console.error("Error leaving group:", error);
+    return res.status(500).json({
+      status: "failed",
+      message: "Failed to leave group.",
+    });
+  }
+};
+
+// Delete a group (hard delete: group + expenses + settlements)
 const deleteGroup = async (req, res) => {
   try {
     const { groupId } = req.params;
     const userId = req.user.expenseAppUserId;
 
     const group = await expenseGroupModel.findOne({ groupId });
-
     if (!group) {
-      return res.status(404).json({
-        status: "failed",
-        message: "Group not found",
-      });
+      return res.status(404).json({ status: "failed", message: "Group not found." });
     }
 
-    // Only owner can delete
     if (group.createdBy !== userId) {
       return res.status(403).json({
         status: "failed",
-        message: "Only the group owner can delete the group",
+        message: "Only the group owner can delete this group.",
       });
     }
 
-    // Delete all related group expenses and settlements, then the group
-    await groupExpenseModel.deleteMany({ groupId });
-    await settlementModel.deleteMany({ groupId });
-    await expenseGroupModel.deleteOne({ groupId });
+    await Promise.all([
+      groupExpenseModel.deleteMany({ groupId }),
+      settlementModel.deleteMany({ groupId }),
+      expenseGroupModel.deleteOne({ groupId }),
+    ]);
 
-    res.status(200).json({
+    return res.status(200).json({
       status: "success",
-      message: "Group deleted successfully",
+      message: "Group deleted successfully.",
     });
   } catch (error) {
     console.error("Error deleting group:", error);
-    res.status(500).json({
+    return res.status(500).json({
       status: "failed",
-      message: "Failed to delete group",
-      error: error.message,
+      message: "Failed to delete group.",
     });
   }
 };
@@ -621,125 +727,87 @@ const addExpense = async (req, res) => {
       paidBy,
     } = req.body;
 
-    // Support both URL param and body for groupId
     const groupId = req.params.groupId || groupIdFromBody;
 
-    // Validate required fields
-    if (!groupId || !expenseName || !amount || !category || !paidBy) {
+    if (!groupId || !expenseName || !amount || !category || !paidBy?.expenseAppUserId) {
       return res.status(400).json({
         status: "failed",
-        message: "Group ID, expense name, amount, category, and paid by are required",
+        message: "Expense name, amount, category, and payer are required.",
       });
     }
 
-    // Verify group exists and user is a member
     const group = await expenseGroupModel.findOne({ groupId, isActive: true });
     if (!group) {
-      return res.status(404).json({
-        status: "failed",
-        message: "Group not found",
-      });
+      return res.status(404).json({ status: "failed", message: "Group not found." });
     }
 
     const userId = req.user.expenseAppUserId;
-    const isMember = group.createdBy === userId ||
-      group.members.some((m) => m.expenseAppUserId === userId && m.isActive);
-
-    if (!isMember) {
+    const role = getMemberRole(group, userId);
+    if (!role) {
       return res.status(403).json({
         status: "failed",
-        message: "You must be a member to add expenses",
+        message: "You must be a member of this group to add expenses.",
       });
     }
 
-    // Check if approval is required
-    const requiresApproval = group.settings.requireApprovalForExpense && 
-      group.createdBy !== userId && 
-      !group.members.find((m) => m.expenseAppUserId === userId && m.role === "Admin");
-
-    // Process splits based on split method
-    let processedSplits = [];
-    const splitMethodToUse = splitMethod || group.defaultSplitMethod;
-
-    if (splitMethodToUse === "Equal") {
-      // Equal split among all active members; put rounding remainder on last so sum === amount
-      const activeMembers = group.members.filter((m) => m.isActive);
-      if (activeMembers.length === 0) {
-        return res.status(400).json({
-          status: "failed",
-          message: "Group has no active members to split expense",
-        });
-      }
-      const numMembers = activeMembers.length;
-      const perPersonAmount = Math.floor((amount / numMembers) * 100) / 100;
-      const remainder = Math.round((amount - perPersonAmount * numMembers) * 100) / 100;
-      processedSplits = activeMembers.map((member, index) => {
-        const isLast = index === numMembers - 1;
-        const splitAmount = isLast ? perPersonAmount + remainder : perPersonAmount;
-        return {
-          expenseAppUserId: member.expenseAppUserId,
-          name: member.name,
-          email: member.email,
-          amount: splitAmount,
-          percentage: Math.round((100 / numMembers) * 100) / 100,
-          isPaid: member.expenseAppUserId === paidBy.expenseAppUserId,
-          paidAt: member.expenseAppUserId === paidBy.expenseAppUserId ? new Date() : null,
-        };
+    // Enforce group permission toggle
+    if (
+      role === "Member" &&
+      group.settings &&
+      group.settings.allowMemberAddExpense === false
+    ) {
+      return res.status(403).json({
+        status: "failed",
+        message: "Only group owners and admins are allowed to add expenses in this group.",
       });
-    } else if (splitMethodToUse === "Custom" || splitMethodToUse === "Exact") {
-      // Use provided splits
-      if (!splits || !Array.isArray(splits) || splits.length === 0) {
-        return res.status(400).json({
-          status: "failed",
-          message: "Splits array is required for custom/exact split method",
-        });
-      }
-      processedSplits = splits;
-    } else if (splitMethodToUse === "Percentage") {
-      // Percentage split
-      if (!splits || !Array.isArray(splits) || splits.length === 0) {
-        return res.status(400).json({
-          status: "failed",
-          message: "Splits array with percentages is required",
-        });
-      }
-      processedSplits = splits.map((split) => ({
-        ...split,
-        amount: Math.round((amount * split.percentage / 100) * 100) / 100,
-      }));
     }
 
-    // Generate unique expenseId (cannot rely on pre-save because of validation order)
-    const nanoid = customAlphabet(alphabet, 12);
-    let expenseId;
-    let isUnique = false;
-
-    while (!isUnique) {
-      const candidateId = nanoid();
-      const existingExpense = await groupExpenseModel.findOne({ expenseId: candidateId });
-      if (!existingExpense) {
-        isUnique = true;
-        expenseId = candidateId;
-      }
+    // Ensure paidBy is an active member
+    const payerMember = group.members.find(
+      (m) => m.expenseAppUserId === paidBy.expenseAppUserId && m.isActive !== false
+    );
+    if (!payerMember) {
+      return res.status(400).json({
+        status: "failed",
+        message: "Selected payer must be an active member of this group.",
+      });
     }
 
-    // Create new expense
+    const splitMethodToUse = splitMethod || group.defaultSplitMethod || "Equal";
+    let processedSplits;
+    try {
+      processedSplits = normalizeSplits({
+        amount: Number(amount),
+        splitMethod: splitMethodToUse,
+        members: group.members,
+        splits,
+        paidByUserId: payerMember.expenseAppUserId,
+      });
+    } catch (splitErr) {
+      return res.status(400).json({ status: "failed", message: splitErr.message });
+    }
+
+    const requiresApproval =
+      Boolean(group.settings?.requireApprovalForExpense) && role === "Member";
+
+    const expenseId = await generateUniqueId(groupExpenseModel, "expenseId", 12);
+
     const newExpense = new groupExpenseModel({
       expenseId,
       groupId,
       addedBy: userId,
-      expenseName: expenseName.trim(),
-      description: description || "",
-      amount: Number(amount),
+      expenseName: String(expenseName).trim(),
+      description: String(description || "").trim(),
+      amount: round2(amount),
       currency: group.currency,
-      category: category.trim(),
+      category: String(category).trim(),
       date: date ? new Date(date) : new Date(),
       splitMethod: splitMethodToUse,
       splits: processedSplits,
       paidBy: {
-        expenseAppUserId: paidBy.expenseAppUserId,
-        name: paidBy.name,
-        email: paidBy.email,
+        expenseAppUserId: payerMember.expenseAppUserId,
+        name: payerMember.name,
+        email: payerMember.email,
       },
       requiresApproval,
       isActive: true,
@@ -747,17 +815,18 @@ const addExpense = async (req, res) => {
 
     await newExpense.save();
 
-    res.status(201).json({
+    return res.status(201).json({
       status: "success",
-      message: requiresApproval ? "Expense added and pending approval" : "Expense added successfully",
+      message: requiresApproval
+        ? "Expense added and pending admin approval."
+        : "Expense added successfully!",
       expense: newExpense,
     });
   } catch (error) {
     console.error("Error adding expense:", error);
-    res.status(500).json({
+    return res.status(500).json({
       status: "failed",
-      message: "Failed to add expense",
-      error: error.message,
+      message: error.message || "Failed to add expense.",
     });
   }
 };
@@ -769,53 +838,46 @@ const getGroupExpenses = async (req, res) => {
     const { isSettled, dateFrom, dateTo } = req.query;
     const userId = req.user.expenseAppUserId;
 
-    // Verify group and membership
-    const group = await expenseGroupModel.findOne({ groupId, isActive: true });
+    const group = await expenseGroupModel.findOne({ groupId, isActive: true }).lean();
     if (!group) {
-      return res.status(404).json({
-        status: "failed",
-        message: "Group not found",
-      });
+      return res.status(404).json({ status: "failed", message: "Group not found." });
     }
 
-    const isMember = group.createdBy === userId ||
-      group.members.some((m) => m.expenseAppUserId === userId && m.isActive);
-
-    if (!isMember) {
+    if (!isGroupMember(group, userId)) {
       return res.status(403).json({
         status: "failed",
-        message: "You don't have access to this group",
+        message: "You don't have access to this group.",
       });
     }
 
     const query = { groupId, isActive: true };
-    if (isSettled !== undefined) {
-      query.isSettled = isSettled === "true";
-    }
+    if (isSettled !== undefined) query.isSettled = isSettled === "true";
     if (dateFrom || dateTo) {
       query.date = {};
       if (dateFrom) query.date.$gte = new Date(dateFrom);
       if (dateTo) query.date.$lte = new Date(dateTo);
     }
 
-    const expenses = await groupExpenseModel.find(query).sort({ date: -1 });
+    const expenses = await groupExpenseModel
+      .find(query)
+      .sort({ date: -1, createdAt: -1 })
+      .lean();
 
-    res.status(200).json({
+    return res.status(200).json({
       status: "success",
       message: "Expenses fetched successfully",
       expenses,
     });
   } catch (error) {
     console.error("Error fetching expenses:", error);
-    res.status(500).json({
+    return res.status(500).json({
       status: "failed",
-      message: "Failed to fetch expenses",
-      error: error.message,
+      message: "Failed to fetch expenses.",
     });
   }
 };
 
-// Update expense
+// Update expense (properly recalculates splits when amount/splitMethod/paidBy change)
 const updateExpense = async (req, res) => {
   try {
     const { expenseId } = req.params;
@@ -823,65 +885,105 @@ const updateExpense = async (req, res) => {
 
     const expense = await groupExpenseModel.findOne({ expenseId, isActive: true });
     if (!expense) {
-      return res.status(404).json({
-        status: "failed",
-        message: "Expense not found",
-      });
+      return res.status(404).json({ status: "failed", message: "Expense not found." });
     }
 
-    // Check permissions: addedBy, admin, or paidBy (for isSettled only)
     const group = await expenseGroupModel.findOne({ groupId: expense.groupId });
-    const isOwner = expense.addedBy === userId;
-    const member = group.members.find((m) => m.expenseAppUserId === userId);
-    const isAdmin = member && (member.role === "Owner" || member.role === "Admin");
-    const isPaidBy = expense.paidBy && expense.paidBy.expenseAppUserId === userId;
-    const onlySettledUpdate = Object.keys(req.body).every((k) => k === "isSettled");
+    if (!group) {
+      return res.status(404).json({ status: "failed", message: "Group not found." });
+    }
 
-    const canUpdate = isOwner || isAdmin || (onlySettledUpdate && isPaidBy);
-    if (!canUpdate) {
+    const isCreator = expense.addedBy === userId;
+    const isAdmin = isGroupAdminOrOwner(group, userId);
+    const isPaidBy = expense.paidBy?.expenseAppUserId === userId;
+    const keys = Object.keys(req.body || {});
+    const onlySettledUpdate = keys.length > 0 && keys.every((k) => k === "isSettled");
+
+    if (!isCreator && !isAdmin && !(onlySettledUpdate && isPaidBy)) {
       return res.status(403).json({
         status: "failed",
-        message: "You don't have permission to update this expense",
+        message: "You don't have permission to update this expense.",
       });
     }
 
-    // Update expense
-    const updateData = {};
-    const { expenseName, description, amount, category, date, splits, isSettled } = req.body;
-    if (expenseName !== undefined) updateData.expenseName = expenseName.trim();
-    if (description !== undefined) updateData.description = description;
-    if (amount !== undefined) updateData.amount = Number(amount);
-    if (category !== undefined) updateData.category = category.trim();
-    if (date !== undefined) updateData.date = new Date(date);
-    if (splits !== undefined) updateData.splits = splits;
-    if (isSettled !== undefined) {
-      updateData.isSettled = Boolean(isSettled);
-      if (isSettled) updateData.settledAt = new Date();
-      else updateData.settledAt = null;
+    const {
+      expenseName,
+      description,
+      amount,
+      category,
+      date,
+      splitMethod,
+      splits,
+      paidBy,
+      isSettled,
+    } = req.body;
+
+    if (expenseName !== undefined) expense.expenseName = String(expenseName).trim();
+    if (description !== undefined) expense.description = String(description).trim();
+    if (category !== undefined) expense.category = String(category).trim();
+    if (date !== undefined) expense.date = new Date(date);
+
+    const amountChanged = amount !== undefined && Number(amount) !== expense.amount;
+    const methodChanged = splitMethod !== undefined && splitMethod !== expense.splitMethod;
+    const paidByChanged =
+      paidBy?.expenseAppUserId &&
+      paidBy.expenseAppUserId !== expense.paidBy?.expenseAppUserId;
+
+    if (amount !== undefined) expense.amount = round2(amount);
+    if (splitMethod !== undefined) expense.splitMethod = splitMethod;
+    if (paidBy?.expenseAppUserId) {
+      const payerMember = group.members.find(
+        (m) => m.expenseAppUserId === paidBy.expenseAppUserId && m.isActive !== false
+      );
+      if (!payerMember) {
+        return res.status(400).json({
+          status: "failed",
+          message: "Selected payer must be an active member of this group.",
+        });
+      }
+      expense.paidBy = {
+        expenseAppUserId: payerMember.expenseAppUserId,
+        name: payerMember.name,
+        email: payerMember.email,
+      };
     }
 
-    const updatedExpense = await groupExpenseModel.findOneAndUpdate(
-      { expenseId },
-      { $set: updateData },
-      { new: true, runValidators: true }
-    );
+    if (splits !== undefined || amountChanged || methodChanged || paidByChanged) {
+      try {
+        expense.splits = normalizeSplits({
+          amount: expense.amount,
+          splitMethod: expense.splitMethod,
+          members: group.members,
+          splits: splits !== undefined ? splits : expense.splits,
+          paidByUserId: expense.paidBy.expenseAppUserId,
+        });
+      } catch (splitErr) {
+        return res.status(400).json({ status: "failed", message: splitErr.message });
+      }
+    }
 
-    res.status(200).json({
+    if (isSettled !== undefined) {
+      expense.isSettled = Boolean(isSettled);
+      expense.settledAt = isSettled ? new Date() : null;
+    }
+
+    await expense.save();
+
+    return res.status(200).json({
       status: "success",
-      message: "Expense updated successfully",
-      expense: updatedExpense,
+      message: "Expense updated successfully!",
+      expense,
     });
   } catch (error) {
     console.error("Error updating expense:", error);
-    res.status(500).json({
+    return res.status(500).json({
       status: "failed",
-      message: "Failed to update expense",
-      error: error.message,
+      message: error.message || "Failed to update expense.",
     });
   }
 };
 
-// Delete expense
+// Delete expense (soft delete)
 const deleteExpense = async (req, res) => {
   try {
     const { expenseId } = req.params;
@@ -889,47 +991,34 @@ const deleteExpense = async (req, res) => {
 
     const expense = await groupExpenseModel.findOne({ expenseId, isActive: true });
     if (!expense) {
-      return res.status(404).json({
-        status: "failed",
-        message: "Expense not found",
-      });
+      return res.status(404).json({ status: "failed", message: "Expense not found." });
     }
 
-    // Check permissions
     const group = await expenseGroupModel.findOne({ groupId: expense.groupId });
-    const isOwner = expense.addedBy === userId;
-    const member = group.members.find((m) => m.expenseAppUserId === userId);
-    const isAdmin = member && (member.role === "Owner" || member.role === "Admin");
-
-    if (!isOwner && !isAdmin) {
+    if (expense.addedBy !== userId && !isGroupAdminOrOwner(group, userId)) {
       return res.status(403).json({
         status: "failed",
-        message: "You don't have permission to delete this expense",
+        message: "You don't have permission to delete this expense.",
       });
     }
 
-    // Soft delete
-    await groupExpenseModel.findOneAndUpdate(
-      { expenseId },
-      { $set: { isActive: false } },
-      { new: true }
-    );
+    expense.isActive = false;
+    await expense.save();
 
-    res.status(200).json({
+    return res.status(200).json({
       status: "success",
-      message: "Expense deleted successfully",
+      message: "Expense deleted successfully.",
     });
   } catch (error) {
     console.error("Error deleting expense:", error);
-    res.status(500).json({
+    return res.status(500).json({
       status: "failed",
-      message: "Failed to delete expense",
-      error: error.message,
+      message: "Failed to delete expense.",
     });
   }
 };
 
-// Approve expense
+// Approve expense (Owner / Admin)
 const approveExpense = async (req, res) => {
   try {
     const { expenseId } = req.params;
@@ -937,238 +1026,136 @@ const approveExpense = async (req, res) => {
 
     const expense = await groupExpenseModel.findOne({ expenseId, isActive: true });
     if (!expense) {
-      return res.status(404).json({
-        status: "failed",
-        message: "Expense not found",
-      });
+      return res.status(404).json({ status: "failed", message: "Expense not found." });
     }
 
     const group = await expenseGroupModel.findOne({ groupId: expense.groupId });
-    const member = group.members.find((m) => m.expenseAppUserId === userId);
-    const isAdmin = member && (member.role === "Owner" || member.role === "Admin");
-
-    if (!isAdmin) {
+    if (!isGroupAdminOrOwner(group, userId)) {
       return res.status(403).json({
         status: "failed",
-        message: "Only admins can approve expenses",
+        message: "Only owners and admins can approve expenses.",
       });
     }
 
-    // Check if already approved
     const alreadyApproved = expense.approvedBy.some(
-      (approval) => approval.expenseAppUserId === userId
+      (a) => a.expenseAppUserId === userId
     );
-
     if (!alreadyApproved) {
-      expense.approvedBy.push({
-        expenseAppUserId: userId,
-        approvedAt: new Date(),
-      });
-      await expense.save();
+      expense.approvedBy.push({ expenseAppUserId: userId, approvedAt: new Date() });
     }
+    expense.requiresApproval = false;
+    await expense.save();
 
-    res.status(200).json({
+    return res.status(200).json({
       status: "success",
-      message: "Expense approved successfully",
+      message: "Expense approved successfully!",
       expense,
     });
   } catch (error) {
     console.error("Error approving expense:", error);
-    res.status(500).json({
+    return res.status(500).json({
       status: "failed",
-      message: "Failed to approve expense",
-      error: error.message,
+      message: "Failed to approve expense.",
     });
   }
 };
 
 // ==================== SETTLEMENT MANAGEMENT ====================
 
-// Calculate settlements (who owes whom)
+// Calculate settlements (unified engine)
 const calculateSettlements = async (req, res) => {
   try {
     const { groupId } = req.params;
     const userId = req.user.expenseAppUserId;
 
-    // Verify group and membership
-    const group = await expenseGroupModel.findOne({ groupId, isActive: true });
+    const group = await expenseGroupModel.findOne({ groupId, isActive: true }).lean();
     if (!group) {
-      return res.status(404).json({
-        status: "failed",
-        message: "Group not found",
-      });
+      return res.status(404).json({ status: "failed", message: "Group not found." });
     }
-
-    const isMember = group.createdBy === userId ||
-      group.members.some((m) => m.expenseAppUserId === userId && m.isActive);
-
-    if (!isMember) {
+    if (!isGroupMember(group, userId)) {
       return res.status(403).json({
         status: "failed",
-        message: "You don't have access to this group",
+        message: "You don't have access to this group.",
       });
     }
 
-    // Get all unsettled expenses
-    const expenses = await groupExpenseModel.find({
-      groupId,
-      isActive: true,
-      isSettled: false,
-    });
+    const computed = await computeMemberLiveBalance(group);
 
-    // Calculate balances for each member
-    const balances = {};
-    group.members.forEach((member) => {
-      if (member.isActive) {
-        balances[member.expenseAppUserId] = {
-          expenseAppUserId: member.expenseAppUserId,
-          name: member.name,
-          email: member.email,
-          totalPaid: 0,
-          totalOwed: 0,
-          balance: 0,
-        };
-      }
-    });
-
-    // Calculate balances from expenses
-    expenses.forEach((expense) => {
-      // Add to paidBy's totalPaid
-      if (balances[expense.paidBy.expenseAppUserId]) {
-        balances[expense.paidBy.expenseAppUserId].totalPaid += expense.amount;
-      }
-
-      // Add to each split's totalOwed
-      expense.splits.forEach((split) => {
-        if (balances[split.expenseAppUserId]) {
-          balances[split.expenseAppUserId].totalOwed += split.amount;
-        }
-      });
-    });
-
-    // Calculate final balance (positive = owes money, negative = is owed money)
-    Object.keys(balances).forEach((userId) => {
-      balances[userId].balance = balances[userId].totalOwed - balances[userId].totalPaid;
-    });
-
-    // Generate settlement suggestions (simplified - who should pay whom)
-    const settlements = [];
-    const sortedBalances = Object.values(balances).sort((a, b) => b.balance - a.balance);
-
-    // Simple settlement algorithm: match positive balances (owe) with negative (are owed)
-    // balance = totalOwed - totalPaid → positive = debtor, negative = creditor
-    let i = 0;
-    let j = sortedBalances.length - 1;
-    const maxIterations = sortedBalances.length * sortedBalances.length; // safety cap
-    let iterations = 0;
-
-    while (i < j && iterations < maxIterations) {
-      iterations++;
-      const debtor = sortedBalances[i]; // Person who owes (positive balance)
-      const creditor = sortedBalances[j]; // Person who is owed (negative balance)
-
-      if (debtor.balance <= 0 || creditor.balance >= 0) break;
-
-      const amount = Math.min(Math.abs(debtor.balance), Math.abs(creditor.balance));
-      if (amount > 0.01) {
-        settlements.push({
-          fromUser: {
-            expenseAppUserId: debtor.expenseAppUserId,
-            name: debtor.name,
-            email: debtor.email,
-          },
-          toUser: {
-            expenseAppUserId: creditor.expenseAppUserId,
-            name: creditor.name,
-            email: creditor.email,
-          },
-          amount: Math.round(amount * 100) / 100,
-        });
-
-        // After debtor pays creditor: debtor owes less, creditor is owed less
-        debtor.balance -= amount;
-        creditor.balance += amount;
-      }
-
-      if (Math.abs(debtor.balance) < 0.01) i++;
-      if (Math.abs(creditor.balance) < 0.01) j--;
-    }
-
-    res.status(200).json({
+    return res.status(200).json({
       status: "success",
       message: "Settlements calculated successfully",
-      balances: Object.values(balances),
-      suggestedSettlements: settlements,
+      balances: computed.balances,
+      suggestedSettlements: computed.suggestedSettlements,
     });
   } catch (error) {
     console.error("Error calculating settlements:", error);
-    res.status(500).json({
+    return res.status(500).json({
       status: "failed",
-      message: "Failed to calculate settlements",
-      error: error.message,
+      message: "Failed to calculate settlements.",
     });
   }
 };
 
-// Create a settlement
+// Create a settlement (supports markCompleted immediately for smooth UPI/Cash UX)
 const createSettlement = async (req, res) => {
   try {
     const groupId = req.params.groupId || req.body.groupId;
-    const { fromUserId, toUserId, amount, paymentMethod, notes, expenseIds } = req.body;
+    const {
+      fromUserId,
+      toUserId,
+      amount,
+      paymentMethod,
+      notes,
+      expenseIds,
+      markCompleted,
+    } = req.body;
     const userId = req.user.expenseAppUserId;
 
-    // Validate required fields
     if (!groupId || !fromUserId || !toUserId || amount == null || amount === "") {
       return res.status(400).json({
         status: "failed",
-        message: "Group ID, from user, to user, and amount are required",
+        message: "From user, to user, and amount are required.",
       });
     }
 
-    // Verify group and membership
+    if (fromUserId === toUserId) {
+      return res.status(400).json({
+        status: "failed",
+        message: "Payer and recipient cannot be the same person.",
+      });
+    }
+
+    const numAmount = round2(amount);
+    if (!Number.isFinite(numAmount) || numAmount <= 0) {
+      return res.status(400).json({
+        status: "failed",
+        message: "Settlement amount must be greater than 0.",
+      });
+    }
+
     const group = await expenseGroupModel.findOne({ groupId, isActive: true });
     if (!group) {
-      return res.status(404).json({
-        status: "failed",
-        message: "Group not found",
-      });
+      return res.status(404).json({ status: "failed", message: "Group not found." });
     }
-
-    const isMember = group.createdBy === userId ||
-      group.members.some((m) => m.expenseAppUserId === userId && m.isActive);
-
-    if (!isMember) {
+    if (!isGroupMember(group, userId)) {
       return res.status(403).json({
         status: "failed",
-        message: "You don't have access to this group",
+        message: "You don't have access to this group.",
       });
     }
 
-    // Get user details
     const fromUser = group.members.find((m) => m.expenseAppUserId === fromUserId);
     const toUser = group.members.find((m) => m.expenseAppUserId === toUserId);
-
     if (!fromUser || !toUser) {
       return res.status(400).json({
         status: "failed",
-        message: "Invalid user IDs",
+        message: "Selected members were not found in this group.",
       });
     }
 
-    // Generate unique settlementId (required by schema; pre-save hook may run after validation)
-    const nanoid = customAlphabet(alphabet, 12);
-    let settlementId;
-    let isUnique = false;
-    while (!isUnique) {
-      const candidateId = nanoid();
-      const existing = await settlementModel.findOne({ settlementId: candidateId });
-      if (!existing) {
-        settlementId = candidateId;
-        isUnique = true;
-      }
-    }
+    const settlementId = await generateUniqueId(settlementModel, "settlementId", 12);
+    const isCompletedNow = Boolean(markCompleted);
 
-    // Create settlement
     const newSettlement = new settlementModel({
       settlementId,
       groupId,
@@ -1182,28 +1169,37 @@ const createSettlement = async (req, res) => {
         name: toUser.name,
         email: toUser.email,
       },
-      amount: Number(amount),
+      amount: numAmount,
       currency: group.currency,
-      status: "Pending",
+      status: isCompletedNow ? "Completed" : "Pending",
+      settledAt: isCompletedNow ? new Date() : null,
       paymentMethod: paymentMethod || null,
-      notes: notes || "",
-      expenseIds: expenseIds || [],
+      notes: String(notes || "").trim(),
+      expenseIds: Array.isArray(expenseIds) ? expenseIds : [],
       isActive: true,
     });
 
     await newSettlement.save();
 
-    res.status(201).json({
+    if (isCompletedNow && newSettlement.expenseIds.length > 0) {
+      await groupExpenseModel.updateMany(
+        { expenseId: { $in: newSettlement.expenseIds } },
+        { $set: { isSettled: true, settledAt: new Date() } }
+      );
+    }
+
+    return res.status(201).json({
       status: "success",
-      message: "Settlement created successfully",
+      message: isCompletedNow
+        ? "Payment recorded and balances updated!"
+        : "Settlement recorded as pending.",
       settlement: newSettlement,
     });
   } catch (error) {
     console.error("Error creating settlement:", error);
-    res.status(500).json({
+    return res.status(500).json({
       status: "failed",
-      message: "Failed to create settlement",
-      error: error.message,
+      message: error.message || "Failed to record settlement.",
     });
   }
 };
@@ -1215,48 +1211,37 @@ const getSettlements = async (req, res) => {
     const { status } = req.query;
     const userId = req.user.expenseAppUserId;
 
-    // Verify group and membership
-    const group = await expenseGroupModel.findOne({ groupId, isActive: true });
+    const group = await expenseGroupModel.findOne({ groupId, isActive: true }).lean();
     if (!group) {
-      return res.status(404).json({
-        status: "failed",
-        message: "Group not found",
-      });
+      return res.status(404).json({ status: "failed", message: "Group not found." });
     }
-
-    const isMember = group.createdBy === userId ||
-      group.members.some((m) => m.expenseAppUserId === userId && m.isActive);
-
-    if (!isMember) {
+    if (!isGroupMember(group, userId)) {
       return res.status(403).json({
         status: "failed",
-        message: "You don't have access to this group",
+        message: "You don't have access to this group.",
       });
     }
 
     const query = { groupId, isActive: true };
-    if (status) {
-      query.status = status;
-    }
+    if (status) query.status = status;
 
-    const settlements = await settlementModel.find(query).sort({ createdAt: -1 });
+    const settlements = await settlementModel.find(query).sort({ createdAt: -1 }).lean();
 
-    res.status(200).json({
+    return res.status(200).json({
       status: "success",
       message: "Settlements fetched successfully",
       settlements,
     });
   } catch (error) {
     console.error("Error fetching settlements:", error);
-    res.status(500).json({
+    return res.status(500).json({
       status: "failed",
-      message: "Failed to fetch settlements",
-      error: error.message,
+      message: "Failed to fetch settlements.",
     });
   }
 };
 
-// Update settlement status
+// Update settlement status (uses .save() so settledAt pre-save hook executes properly!)
 const updateSettlementStatus = async (req, res) => {
   try {
     const { settlementId } = req.params;
@@ -1265,170 +1250,183 @@ const updateSettlementStatus = async (req, res) => {
 
     const settlement = await settlementModel.findOne({ settlementId, isActive: true });
     if (!settlement) {
-      return res.status(404).json({
-        status: "failed",
-        message: "Settlement not found",
-      });
+      return res.status(404).json({ status: "failed", message: "Settlement not found." });
     }
 
-    // Verify group and membership
     const group = await expenseGroupModel.findOne({ groupId: settlement.groupId, isActive: true });
-    const isMember = group.createdBy === userId ||
-      group.members.some((m) => m.expenseAppUserId === userId && m.isActive);
-
-    if (!isMember) {
+    if (!group || !isGroupMember(group, userId)) {
       return res.status(403).json({
         status: "failed",
-        message: "You don't have access to this settlement",
+        message: "You don't have access to this settlement.",
       });
     }
 
-    // Update settlement
-    const updateData = {};
-    if (status !== undefined) updateData.status = status;
-    if (paymentMethod !== undefined) updateData.paymentMethod = paymentMethod;
-    if (notes !== undefined) updateData.notes = notes;
+    // Only involved payer, payee, or group Owner/Admin can change status
+    const isInvolved =
+      settlement.fromUser?.expenseAppUserId === userId ||
+      settlement.toUser?.expenseAppUserId === userId;
+    if (!isInvolved && !isGroupAdminOrOwner(group, userId)) {
+      return res.status(403).json({
+        status: "failed",
+        message: "Only the payer, payee, or a group admin can update this settlement.",
+      });
+    }
 
-    const updatedSettlement = await settlementModel.findOneAndUpdate(
-      { settlementId },
-      { $set: updateData },
-      { new: true, runValidators: true }
-    );
+    if (status !== undefined) {
+      settlement.status = status;
+      if (status === "Completed") settlement.settledAt = new Date();
+      else if (status === "Pending") settlement.settledAt = null;
+    }
+    if (paymentMethod !== undefined) settlement.paymentMethod = paymentMethod;
+    if (notes !== undefined) settlement.notes = String(notes).trim();
 
-    // If settlement is completed, mark related expenses as settled
-    if (status === "Completed" && settlement.expenseIds && settlement.expenseIds.length > 0) {
+    await settlement.save();
+
+    if (status === "Completed" && settlement.expenseIds?.length > 0) {
       await groupExpenseModel.updateMany(
         { expenseId: { $in: settlement.expenseIds } },
         { $set: { isSettled: true, settledAt: new Date() } }
       );
     }
 
-    res.status(200).json({
+    return res.status(200).json({
       status: "success",
-      message: "Settlement updated successfully",
-      settlement: updatedSettlement,
+      message: "Settlement updated successfully!",
+      settlement,
     });
   } catch (error) {
     console.error("Error updating settlement:", error);
-    res.status(500).json({
+    return res.status(500).json({
       status: "failed",
-      message: "Failed to update settlement",
-      error: error.message,
+      message: "Failed to update settlement.",
     });
   }
 };
 
-// Get group dashboard/summary
+// Delete / remove a pending settlement (or Owner/Admin cancels any)
+const deleteSettlement = async (req, res) => {
+  try {
+    const { settlementId } = req.params;
+    const userId = req.user.expenseAppUserId;
+
+    const settlement = await settlementModel.findOne({ settlementId, isActive: true });
+    if (!settlement) {
+      return res.status(404).json({ status: "failed", message: "Settlement not found." });
+    }
+
+    const group = await expenseGroupModel.findOne({ groupId: settlement.groupId, isActive: true });
+    if (!group || !isGroupMember(group, userId)) {
+      return res.status(403).json({
+        status: "failed",
+        message: "You don't have access to this settlement.",
+      });
+    }
+
+    const isInvolved =
+      settlement.fromUser?.expenseAppUserId === userId ||
+      settlement.toUser?.expenseAppUserId === userId;
+    if (!isInvolved && !isGroupAdminOrOwner(group, userId)) {
+      return res.status(403).json({
+        status: "failed",
+        message: "You don't have permission to delete this settlement.",
+      });
+    }
+
+    settlement.isActive = false;
+    await settlement.save();
+
+    return res.status(200).json({
+      status: "success",
+      message: "Settlement removed.",
+    });
+  } catch (error) {
+    console.error("Error deleting settlement:", error);
+    return res.status(500).json({
+      status: "failed",
+      message: "Failed to delete settlement.",
+    });
+  }
+};
+
+// Get group dashboard/summary (unified engine)
 const getGroupDashboard = async (req, res) => {
   try {
     const { groupId } = req.params;
     const userId = req.user.expenseAppUserId;
 
-    // Verify group and membership
-    const group = await expenseGroupModel.findOne({ groupId, isActive: true });
+    const group = await expenseGroupModel.findOne({ groupId, isActive: true }).lean();
     if (!group) {
-      return res.status(404).json({
-        status: "failed",
-        message: "Group not found",
-      });
+      return res.status(404).json({ status: "failed", message: "Group not found." });
     }
-
-    const isMember = group.createdBy === userId ||
-      group.members.some((m) => m.expenseAppUserId === userId && m.isActive);
-
-    if (!isMember) {
+    if (!isGroupMember(group, userId)) {
       return res.status(403).json({
         status: "failed",
-        message: "You don't have access to this group",
+        message: "You don't have access to this group.",
       });
     }
 
-    // Get expenses
-    const expenses = await groupExpenseModel.find({
-      groupId,
-      isActive: true,
-    }).sort({ date: -1 });
+    const [expenses, settlements] = await Promise.all([
+      groupExpenseModel.find({ groupId, isActive: true }).sort({ date: -1 }).lean(),
+      settlementModel.find({ groupId, isActive: true }).sort({ createdAt: -1 }).lean(),
+    ]);
 
-    // Get settlements
-    const settlements = await settlementModel.find({
-      groupId,
-      isActive: true,
-    }).sort({ createdAt: -1 });
+    const computed = computeGroupBalances({
+      members: group.members,
+      expenses,
+      settlements,
+    });
 
-    // Calculate statistics
-    const totalExpenses = expenses.reduce((sum, exp) => sum + exp.amount, 0);
-    const settledExpenses = expenses.filter((exp) => exp.isSettled);
-    const totalSettled = settledExpenses.reduce((sum, exp) => sum + exp.amount, 0);
-    const pendingSettlements = settlements.filter((s) => s.status === "Pending");
-    const completedSettlements = settlements.filter((s) => s.status === "Completed");
-
-    // Calculate user's balance
-    const userBalance = {
+    const userBalance = computed.balancesByUser[userId] || {
+      expenseAppUserId: userId,
       totalPaid: 0,
       totalOwed: 0,
+      settledSent: 0,
+      settledReceived: 0,
       balance: 0,
     };
 
-    expenses.forEach((expense) => {
-      if (expense.paidBy.expenseAppUserId === userId) {
-        userBalance.totalPaid += expense.amount;
-      }
-      const userSplit = expense.splits.find((s) => s.expenseAppUserId === userId);
-      if (userSplit) {
-        userBalance.totalOwed += userSplit.amount;
-      }
-    });
-
-    userBalance.balance = userBalance.totalOwed - userBalance.totalPaid;
-
-    res.status(200).json({
+    return res.status(200).json({
       status: "success",
       message: "Group dashboard fetched successfully",
       dashboard: {
         group,
-        stats: {
-          totalExpenses,
-          totalExpenseCount: expenses.length,
-          settledExpenses: settledExpenses.length,
-          totalSettled,
-          pendingSettlements: pendingSettlements.length,
-          completedSettlements: completedSettlements.length,
-        },
+        stats: computed.stats,
         recentExpenses: expenses.slice(0, 10),
         recentSettlements: settlements.slice(0, 10),
+        categoryTotals: computed.categoryTotals,
+        balances: computed.balances,
+        suggestedSettlements: computed.suggestedSettlements,
         userBalance,
       },
     });
   } catch (error) {
     console.error("Error fetching group dashboard:", error);
-    res.status(500).json({
+    return res.status(500).json({
       status: "failed",
-      message: "Failed to fetch group dashboard",
-      error: error.message,
+      message: "Failed to fetch group dashboard.",
     });
   }
 };
 
 module.exports = {
-  // Group management
   createGroup,
   getAllGroups,
   getGroupById,
   updateGroup,
   addMembers,
+  updateMemberRole,
   removeMember,
+  leaveGroup,
   deleteGroup,
-  // Expense management
   addExpense,
   getGroupExpenses,
   updateExpense,
   deleteExpense,
   approveExpense,
-  // Settlement management
   calculateSettlements,
   createSettlement,
   getSettlements,
   updateSettlementStatus,
-  // Dashboard
+  deleteSettlement,
   getGroupDashboard,
 };

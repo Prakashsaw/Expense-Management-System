@@ -5,7 +5,7 @@
 .app-topbar {
   position: sticky;
   top: 0;
-  z-index: 1020;
+  z-index: 890;
   min-height: 72px;
   padding: 12px 24px;
   background: var(--bg-primary);

@@ -947,6 +947,19 @@ html {
   color: var(--primary-light) !important;
 }
 
+/* Keep AntD v4 Select values vertically centered (incl. icon/tag options) */
+.ant-select-single .ant-select-selector .ant-select-selection-item {
+  display: flex !important;
+  align-items: center !important;
+}
+
+.ant-select-single .ant-select-selector .ant-select-selection-item > div {
+  display: inline-flex !important;
+  align-items: center !important;
+  width: 100%;
+  line-height: normal !important;
+}
+
 .dark-mode .ant-input,
 .dark-mode .ant-input-affix-wrapper,
 .dark-mode .ant-select-selector,
@@ -1545,6 +1558,19 @@ html {
   background-color: var(--gray-100) !important;
 }
 
+/* Keep AntD v4 Select values vertically centered (incl. icon/tag options) */
+.ant-select-single .ant-select-selector .ant-select-selection-item {
+  display: flex !important;
+  align-items: center !important;
+}
+
+.ant-select-single .ant-select-selector .ant-select-selection-item > div {
+  display: inline-flex !important;
+  align-items: center !important;
+  width: 100%;
+  line-height: normal !important;
+}
+
 .dark-mode .ant-select-selector,
 .dark-mode .ant-input,
 .dark-mode .ant-input-affix-wrapper,
@@ -1571,12 +1597,195 @@ html {
   color: var(--text-light) !important;
 }
 
-.dark-mode .ant-picker-input > input,
+.dark-mode .ant-picker-input > input {
+  color: var(--text-primary) !important;
+  background-color: transparent !important;
+}
+
 .dark-mode .ant-picker-separator,
 .dark-mode .ant-picker-suffix,
 .dark-mode .ant-picker-clear {
   color: var(--text-secondary) !important;
   background-color: transparent !important;
+}
+
+.dark-mode .ant-picker-clear:hover {
+  color: var(--text-primary) !important;
+}
+
+.dark-mode .ant-picker:hover {
+  border-color: var(--primary-light) !important;
+}
+
+.dark-mode .ant-picker-range .ant-picker-active-bar {
+  background-color: var(--primary-light) !important;
+}
+
+/* Global Dark Mode Calendar / DatePicker / RangePicker / TimePicker Popups */
+.dark-mode .ant-picker-dropdown .ant-picker-panel-container,
+.dark-mode .ant-picker-panel-container {
+  background-color: var(--bg-elevated) !important;
+  border: 1px solid var(--border-subtle) !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55) !important;
+  color: var(--text-primary) !important;
+}
+
+.dark-mode .ant-picker-panel,
+.dark-mode .ant-picker-date-panel,
+.dark-mode .ant-picker-month-panel,
+.dark-mode .ant-picker-year-panel,
+.dark-mode .ant-picker-decade-panel,
+.dark-mode .ant-picker-quarter-panel,
+.dark-mode .ant-picker-week-panel,
+.dark-mode .ant-picker-time-panel {
+  background-color: transparent !important;
+  border-color: var(--border-subtle) !important;
+}
+
+.dark-mode .ant-picker-range-arrow::before {
+  background-color: var(--bg-elevated) !important;
+}
+
+.dark-mode .ant-picker-range-arrow::after {
+  border-color: var(--bg-elevated) var(--bg-elevated) transparent transparent !important;
+}
+
+.dark-mode .ant-picker-panels > *:not(:last-child),
+.dark-mode .ant-picker-datetime-panel .ant-picker-time-panel,
+.dark-mode .ant-picker-time-panel-column:not(:first-child) {
+  border-color: var(--border-subtle) !important;
+}
+
+.dark-mode .ant-picker-header {
+  color: var(--text-primary) !important;
+  border-bottom-color: var(--border-subtle) !important;
+}
+
+.dark-mode .ant-picker-header button {
+  color: var(--text-secondary) !important;
+}
+
+.dark-mode .ant-picker-header button:hover {
+  color: var(--primary-light) !important;
+}
+
+.dark-mode .ant-picker-header-view,
+.dark-mode .ant-picker-header-view button {
+  color: var(--text-primary) !important;
+  font-weight: 600;
+}
+
+.dark-mode .ant-picker-header-view button:hover {
+  color: var(--primary-light) !important;
+}
+
+.dark-mode .ant-picker-content th {
+  color: var(--text-secondary) !important;
+  font-weight: 600;
+}
+
+.dark-mode .ant-picker-cell {
+  color: #475569 !important;
+}
+
+.dark-mode .ant-picker-cell-in-view {
+  color: var(--text-primary) !important;
+}
+
+.dark-mode .ant-picker-cell:hover:not(.ant-picker-cell-selected):not(.ant-picker-cell-range-start):not(.ant-picker-cell-range-end):not(.ant-picker-cell-range-hover-start):not(.ant-picker-cell-range-hover-end) .ant-picker-cell-inner {
+  background-color: var(--gray-100) !important;
+  color: var(--text-primary) !important;
+}
+
+.dark-mode .ant-picker-cell-in-view.ant-picker-cell-today .ant-picker-cell-inner::before {
+  border-color: var(--primary-light) !important;
+}
+
+.dark-mode .ant-picker-cell-in-view.ant-picker-cell-selected .ant-picker-cell-inner,
+.dark-mode .ant-picker-cell-in-view.ant-picker-cell-range-start .ant-picker-cell-inner,
+.dark-mode .ant-picker-cell-in-view.ant-picker-cell-range-end .ant-picker-cell-inner {
+  background-color: var(--primary-color) !important;
+  color: #ffffff !important;
+}
+
+.dark-mode .ant-picker-cell-in-view.ant-picker-cell-in-range::before,
+.dark-mode .ant-picker-cell-in-view.ant-picker-cell-range-start:not(.ant-picker-cell-range-start-single)::before,
+.dark-mode .ant-picker-cell-in-view.ant-picker-cell-range-end:not(.ant-picker-cell-range-end-single)::before {
+  background-color: rgba(59, 130, 246, 0.22) !important;
+}
+
+.dark-mode .ant-picker-cell-in-view.ant-picker-cell-in-range:hover .ant-picker-cell-inner,
+.dark-mode .ant-picker-cell-in-view.ant-picker-cell-range-hover .ant-picker-cell-inner {
+  background-color: rgba(59, 130, 246, 0.35) !important;
+  color: #ffffff !important;
+}
+
+.dark-mode .ant-picker-cell-in-view.ant-picker-cell-range-hover-start::after,
+.dark-mode .ant-picker-cell-in-view.ant-picker-cell-range-hover-end::after,
+.dark-mode .ant-picker-cell-in-view.ant-picker-cell-range-hover::after,
+.dark-mode .ant-picker-date-panel .ant-picker-cell-in-view.ant-picker-cell-in-range.ant-picker-cell-range-hover-start .ant-picker-cell-inner::after,
+.dark-mode .ant-picker-date-panel .ant-picker-cell-in-view.ant-picker-cell-in-range.ant-picker-cell-range-hover-end .ant-picker-cell-inner::after {
+  border-color: var(--primary-light) !important;
+  background-color: rgba(59, 130, 246, 0.22) !important;
+}
+
+.dark-mode .ant-picker-cell-disabled {
+  color: #334155 !important;
+}
+
+.dark-mode .ant-picker-cell-disabled::before {
+  background-color: rgba(148, 163, 184, 0.08) !important;
+}
+
+.dark-mode .ant-picker-cell-disabled .ant-picker-cell-inner {
+  color: #334155 !important;
+}
+
+.dark-mode .ant-picker-footer {
+  border-top-color: var(--border-subtle) !important;
+  background-color: transparent !important;
+}
+
+.dark-mode .ant-picker-footer-extra {
+  border-bottom-color: var(--border-subtle) !important;
+  color: var(--text-secondary) !important;
+}
+
+.dark-mode .ant-picker-today-btn,
+.dark-mode .ant-picker-now-btn {
+  color: var(--primary-light) !important;
+}
+
+.dark-mode .ant-picker-today-btn:hover,
+.dark-mode .ant-picker-now-btn:hover {
+  color: #93c5fd !important;
+}
+
+.dark-mode .ant-picker-today-btn-disabled {
+  color: var(--text-light) !important;
+}
+
+.dark-mode .ant-picker-ranges .ant-picker-preset > .ant-tag-blue {
+  background-color: var(--primary-soft) !important;
+  border-color: var(--primary-border) !important;
+  color: var(--primary-light) !important;
+}
+
+.dark-mode .ant-picker-time-panel-column > li.ant-picker-time-panel-cell .ant-picker-time-panel-cell-inner {
+  color: var(--text-primary) !important;
+}
+
+.dark-mode .ant-picker-time-panel-column > li.ant-picker-time-panel-cell .ant-picker-time-panel-cell-inner:hover {
+  background-color: var(--gray-100) !important;
+}
+
+.dark-mode .ant-picker-time-panel-column > li.ant-picker-time-panel-cell-selected .ant-picker-time-panel-cell-inner {
+  background-color: var(--primary-soft) !important;
+  color: var(--primary-light) !important;
+}
+
+.dark-mode input[type="date"] {
+  color-scheme: dark;
 }
 
 .dark-mode .ant-input-number-group-addon,

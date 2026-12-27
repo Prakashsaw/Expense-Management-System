@@ -560,7 +560,12 @@ const DashboardOverview = () => {
                   ) : (
                     <div className="overview-list">
                       {groups.slice(0, 3).map((g) => (
-                        <div key={g.groupId} className="overview-list-item">
+                        <div
+                          key={g.groupId}
+                          className="overview-list-item"
+                          style={{ cursor: "pointer" }}
+                          onClick={() => navigate(`/user/groups/${g.groupId}`)}
+                        >
                           <div className="list-item-text">
                             <span className="list-item-title">{g.groupName}</span>
                             <span className="list-item-sub">

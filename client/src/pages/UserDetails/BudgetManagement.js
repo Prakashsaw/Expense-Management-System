@@ -25,14 +25,10 @@ import {
   EditOutlined,
   DeleteOutlined,
   DollarOutlined,
-  CalendarOutlined,
-  FolderOutlined,
   WarningOutlined,
   CheckCircleOutlined,
   CloseCircleOutlined,
   EditFilled,
-  FundOutlined,
-  PieChartOutlined,
   ThunderboltOutlined,
 } from "@ant-design/icons";
 import Layout from "../../components/Layout/Layout";
@@ -656,25 +652,17 @@ const BudgetManagement = () => {
           )}
         </Card>
 
-        {/* Create/Edit Budget Modal */}
+        {/* Create/Edit Budget Modal (Nordic Trust — matches Create Group & Create Goal) */}
         <Modal
           title={
-            <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
               {editingBudget ? (
-                <EditFilled style={{ fontSize: "24px", color: "#ffffff" }} />
+                <EditFilled style={{ color: "var(--primary-color)" }} />
               ) : (
-                <PlusOutlined style={{ fontSize: "24px", color: "#ffffff" }} />
+                <PlusOutlined style={{ color: "var(--primary-color)" }} />
               )}
-              <span
-                style={{
-                  fontSize: "1.5rem",
-                  fontWeight: "700",
-                  color: "#ffffff",
-                }}
-              >
-                {editingBudget ? "Edit Budget" : "Create New Budget"}
-              </span>
-            </div>
+              {editingBudget ? "Edit Budget" : "Create New Budget"}
+            </span>
           }
           open={modalVisible}
           onCancel={() => {
@@ -682,10 +670,32 @@ const BudgetManagement = () => {
             setEditingBudget(null);
             form.resetFields();
           }}
-          destroyOnClose={true}
-          footer={false}
-          width={700}
-          className="transaction-form-modal"
+          destroyOnClose
+          width={560}
+          footer={[
+            <Button
+              key="cancel"
+              onClick={() => {
+                setModalVisible(false);
+                setEditingBudget(null);
+                form.resetFields();
+              }}
+            >
+              Cancel
+            </Button>,
+            <Button
+              key="submit"
+              type="primary"
+              loading={loading}
+              onClick={() => form.submit()}
+            >
+              {loading
+                ? "Saving..."
+                : editingBudget
+                ? "Update Budget"
+                : "Create Budget"}
+            </Button>,
+          ]}
         >
           <Form
             form={form}
@@ -696,36 +706,24 @@ const BudgetManagement = () => {
               alertThreshold: 80,
               rollover: false,
             }}
-            className="modern-transaction-form"
           >
             <Form.Item
-              label={
-                <span className="form-label">
-                  <FolderOutlined style={{ marginRight: "8px", color: "#2563eb" }} />
-                  Category
-                </span>
-              }
+              label="Category"
               name="category"
               rules={[{ required: true, message: "Please select category!" }]}
-              className="form-item-modern"
             >
               <Select
                 placeholder="Select category"
                 size="large"
-                className="modern-select"
-                style={{ height: "48px" }}
-                suffixIcon={<FolderOutlined />}
                 showSearch
                 optionFilterProp="children"
                 filterOption={(input, option) => {
-                  // Get the category name from the option value
-                  const categoryName = option?.value || '';
+                  const categoryName = option?.value || "";
                   return categoryName.toLowerCase().includes(input.toLowerCase());
                 }}
               >
                 {allCategories
                   .filter((cat) => {
-                    // Only show Expense categories or "Both" type categories for budgets
                     const catInfo = categoryMap[cat.name] || cat;
                     const categoryType = catInfo?.type || cat?.type;
                     return categoryType === "Expense" || categoryType === "Both";
@@ -735,27 +733,27 @@ const BudgetManagement = () => {
                     const iconName = catInfo?.icon || category?.icon || "FolderOutlined";
                     const IconComponent = getIconComponent(iconName);
                     const isCustom = catInfo?.isDefault === false || category?.isDefault === false;
-                    const categoryColor = catInfo?.color || category?.color || '#2563eb';
-                    
+                    const categoryColor = catInfo?.color || category?.color || "#2563eb";
+
                     return (
                       <Option key={category.name} value={category.name}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                          <IconComponent 
-                            style={{ 
+                        <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                          <IconComponent
+                            style={{
                               color: categoryColor,
-                              fontSize: '16px'
-                            }} 
+                              fontSize: "15px",
+                            }}
                           />
                           <span>{category.name}</span>
                           {isCustom && (
-                            <Tag 
+                            <Tag
                               color={categoryColor}
-                              style={{ 
-                                marginLeft: 'auto',
-                                fontSize: '10px',
-                                padding: '0 4px',
-                                height: '18px',
-                                lineHeight: '18px'
+                              style={{
+                                marginLeft: "auto",
+                                fontSize: "10px",
+                                padding: "0 5px",
+                                height: "18px",
+                                lineHeight: "16px",
                               }}
                             >
                               Custom
@@ -768,28 +766,20 @@ const BudgetManagement = () => {
               </Select>
             </Form.Item>
 
-            <div className="form-row-group">
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12 }}>
               <Form.Item
-                label={
-                  <span className="form-label">
-                    <DollarOutlined
-                      style={{ marginRight: "8px", color: "#2563eb" }}
-                    />
-                    Budget Amount (₹)
-                  </span>
-                }
+                label="Budget Amount (₹)"
                 name="amount"
                 rules={[
                   { required: true, message: "Please enter budget amount!" },
                   { type: "number", min: 0, message: "Amount must be positive!" },
                 ]}
-                className="form-item-modern"
               >
                 <InputNumber
                   placeholder="Enter budget amount"
                   prefix="₹"
-                  style={{ width: "100%", height: "48px" }}
-                  className="modern-input"
+                  size="large"
+                  style={{ width: "100%" }}
                   min={0}
                   formatter={(value) =>
                     `${value}`.replace(/\B(?=(\d{3})+(?!\d))/g, ",")
@@ -799,23 +789,13 @@ const BudgetManagement = () => {
               </Form.Item>
 
               <Form.Item
-                label={
-                  <span className="form-label">
-                    <CalendarOutlined
-                      style={{ marginRight: "8px", color: "#2563eb" }}
-                    />
-                    Period
-                  </span>
-                }
+                label="Period"
                 name="period"
                 rules={[{ required: true, message: "Please select period!" }]}
-                className="form-item-modern"
               >
                 <Select
                   placeholder="Select period"
                   size="large"
-                  className="modern-select"
-                  style={{ height: "48px" }}
                   onChange={(value) => {
                     const dates = getDefaultDates(value);
                     form.setFieldsValue({ dateRange: dates });
@@ -830,151 +810,51 @@ const BudgetManagement = () => {
             </div>
 
             <Form.Item
-              label={
-                <span className="form-label">
-                  <CalendarOutlined
-                    style={{ marginRight: "8px", color: "#2563eb" }}
-                  />
-                  Date Range
-                </span>
-              }
+              label="Date Range"
               name="dateRange"
               rules={[{ required: true, message: "Please select date range!" }]}
-              className="form-item-modern"
             >
               <RangePicker
                 format="YYYY-MM-DD"
-                style={{ width: "100%", height: "48px" }}
-                className="modern-datepicker"
+                size="large"
+                style={{ width: "100%" }}
               />
             </Form.Item>
 
-            <div className="form-row-group">
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12 }}>
               <Form.Item
-                label={
-                  <span className="form-label">
-                    <WarningOutlined
-                      style={{ marginRight: "8px", color: "#2563eb" }}
-                    />
-                    Alert Threshold (%)
-                  </span>
-                }
+                label="Alert Threshold (%)"
                 name="alertThreshold"
-                rules={[
-                  { required: true, message: "Please enter alert threshold!" },
-                ]}
-                className="form-item-modern"
+                rules={[{ required: true, message: "Please enter alert threshold!" }]}
               >
                 <InputNumber
                   placeholder="Alert at %"
+                  size="large"
                   min={0}
                   max={100}
-                  suffix="%"
-                  style={{ width: "100%", height: "48px" }}
-                  className="modern-input"
+                  style={{ width: "100%" }}
                 />
               </Form.Item>
 
               <Form.Item
-                label={
-                  <span className="form-label">
-                    <FundOutlined
-                      style={{ marginRight: "8px", color: "#2563eb" }}
-                    />
-                    Rollover
-                  </span>
-                }
+                label="Rollover Unused Balance"
                 name="rollover"
                 valuePropName="checked"
-                className="form-item-modern"
               >
                 <Switch />
               </Form.Item>
             </div>
 
-            <Form.Item
-              label={
-                <span className="form-label">
-                  <PieChartOutlined
-                    style={{ marginRight: "8px", color: "#2563eb" }}
-                  />
-                  Template (Optional)
-                </span>
-              }
-              name="template"
-              className="form-item-modern"
-            >
+            <Form.Item label="Template (Optional)" name="template">
               <Input
                 placeholder="e.g., Student Budget, Family Budget"
                 size="large"
-                className="modern-input"
-                style={{ height: "48px", fontSize: "16px" }}
               />
             </Form.Item>
 
-            <Form.Item
-              label={
-                <span className="form-label">
-                  <EditOutlined
-                    style={{ marginRight: "8px", color: "#2563eb" }}
-                  />
-                  Notes (Optional)
-                </span>
-              }
-              name="notes"
-              className="form-item-modern"
-            >
-              <TextArea
-                rows={3}
-                placeholder="Add any notes about this budget..."
-                className="modern-textarea"
-                style={{ fontSize: "16px" }}
-              />
+            <Form.Item label="Notes (Optional)" name="notes" style={{ marginBottom: 0 }}>
+              <TextArea rows={2} placeholder="Add any notes about this budget..." />
             </Form.Item>
-
-            <div className="form-actions">
-              <Button
-                type="default"
-                size="large"
-                onClick={() => {
-                  setModalVisible(false);
-                  setEditingBudget(null);
-                  form.resetFields();
-                }}
-                className="cancel-btn-modern"
-                style={{
-                  minWidth: "120px",
-                  height: "48px",
-                  fontSize: "16px",
-                  fontWeight: "600",
-                }}
-              >
-                Cancel
-              </Button>
-              <Button
-                type="primary"
-                htmlType="submit"
-                size="large"
-                loading={loading}
-                className="submit-btn-modern"
-                style={{
-                  minWidth: "120px",
-                  height: "48px",
-                  fontSize: "16px",
-                  fontWeight: "600",
-                  background:
-                    "linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%)",
-                  border: "none",
-                  boxShadow: "0 4px 15px rgba(37, 99, 235, 0.4)",
-                }}
-              >
-                {loading
-                  ? "Saving..."
-                  : editingBudget
-                  ? "Update Budget"
-                  : "Create Budget"}
-              </Button>
-            </div>
           </Form>
         </Modal>
 

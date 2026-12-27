@@ -6,7 +6,9 @@ const {
   getGroupById,
   updateGroup,
   addMembers,
+  updateMemberRole,
   removeMember,
+  leaveGroup,
   deleteGroup,
   // Expense management
   addExpense,
@@ -19,6 +21,7 @@ const {
   createSettlement,
   getSettlements,
   updateSettlementStatus,
+  deleteSettlement,
   // Dashboard
   getGroupDashboard,
 } = require("../controllers/groupController");
@@ -49,8 +52,14 @@ router.put("/:groupId", updateGroup);
 // Add members to a group
 router.post("/:groupId/members", addMembers);
 
+// Update member role (Owner only)
+router.put("/:groupId/members/:memberId/role", updateMemberRole);
+
 // Remove member from group
 router.delete("/:groupId/members/:memberId", removeMember);
+
+// Leave group (non-owner)
+router.post("/:groupId/leave", leaveGroup);
 
 // Delete a group
 router.delete("/:groupId", deleteGroup);
@@ -85,5 +94,8 @@ router.post("/:groupId/settlements", createSettlement);
 
 // Update settlement status
 router.put("/settlements/:settlementId", updateSettlementStatus);
+
+// Delete settlement
+router.delete("/settlements/:settlementId", deleteSettlement);
 
 module.exports = router;

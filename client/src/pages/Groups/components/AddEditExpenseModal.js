@@ -1,0 +1,502 @@
+import React, { useState, useEffect, useMemo } from "react";
+import {
+  Modal,
+  Form,
+  Input,
+  InputNumber,
+  Select,
+  DatePicker,
+  Checkbox,
+  Button,
+  Alert,
+  Segmented,
+  message,
+} from "antd";
+import {
+  DollarOutlined,
+  CheckCircleOutlined,
+  ExclamationCircleOutlined,
+} from "@ant-design/icons";
+import axios from "axios";
+import moment from "moment";
+import { BASE_URL } from "../../../utils/baseURL";
+import { getResponseError } from "../../../utils/getResponseError";
+import {
+  DEFAULT_EXPENSE_CATEGORIES,
+  getCurrencySymbol,
+  formatMoney,
+  getCurrentUser,
+} from "../utils/groupHelpers";
+
+const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+
+const AddEditExpenseModal = ({
+  open,
+  group,
+  editingExpense = null,
+  onClose,
+  onSaved,
+}) => {
+  const [form] = Form.useForm();
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState(null);
+
+  const members = useMemo(
+    () => (group?.members || []).filter((m) => m.isActive !== false),
+    [group]
+  );
+  const currency = group?.currency || "INR";
+  const sym = getCurrencySymbol(currency);
+
+  const [amount, setAmount] = useState(0);
+  const [splitMethod, setSplitMethod] = useState("Equal");
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [customValues, setCustomValues] = useState({}); // userId -> number (amount or percentage)
+
+  useEffect(() => {
+    if (!open || !group) return;
+    setErrorMsg(null);
+    const user = getCurrentUser();
+    const myId = user?.expenseAppUserId || user?.user?.expenseAppUserId;
+    const allIds = members.map((m) => m.expenseAppUserId);
+
+    if (editingExpense) {
+      const existingIds = (editingExpense.splits || []).map((s) => s.expenseAppUserId);
+      const method = editingExpense.splitMethod || "Equal";
+      const map = {};
+      for (const s of editingExpense.splits || []) {
+        map[s.expenseAppUserId] = method === "Percentage" ? s.percentage : s.amount;
+      }
+      setAmount(Number(editingExpense.amount) || 0);
+      setSplitMethod(method);
+      setSelectedIds(existingIds.length > 0 ? existingIds : allIds);
+      setCustomValues(map);
+      form.setFieldsValue({
+        expenseName: editingExpense.expenseName,
+        amount: editingExpense.amount,
+        category: editingExpense.category,
+        date: editingExpense.date ? moment(editingExpense.date) : moment(),
+        paidBy: editingExpense.paidBy?.expenseAppUserId || allIds[0],
+        description: editingExpense.description || "",
+      });
+    } else {
+      const defaultMethod = group.defaultSplitMethod || "Equal";
+      const defaultPayer = allIds.includes(myId) ? myId : allIds[0];
+      setAmount(0);
+      setSplitMethod(defaultMethod);
+      setSelectedIds(allIds);
+      const equalPct = allIds.length ? round2(100 / allIds.length) : 0;
+      const map = {};
+      allIds.forEach((id) => {
+        map[id] = defaultMethod === "Percentage" ? equalPct : 0;
+      });
+      setCustomValues(map);
+      form.setFieldsValue({
+        expenseName: "",
+        amount: undefined,
+        category: DEFAULT_EXPENSE_CATEGORIES[0],
+        date: moment(),
+        paidBy: defaultPayer,
+        description: "",
+      });
+    }
+  }, [open, group, editingExpense, members, form]);
+
+  // Compute live split preview & balance status
+  const preview = useMemo(() => {
+    const total = round2(amount);
+    const activeTargets = members.filter((m) =>
+      selectedIds.includes(m.expenseAppUserId)
+    );
+    if (activeTargets.length === 0) {
+      return { rows: [], balanced: false, diffText: "Select at least 1 member" };
+    }
+
+    if (splitMethod === "Equal") {
+      const count = activeTargets.length;
+      const base = Math.floor((total / count) * 100) / 100;
+      const rem = round2(total - base * count);
+      const rows = activeTargets.map((m, idx) => ({
+        expenseAppUserId: m.expenseAppUserId,
+        name: m.name,
+        email: m.email,
+        amount: total > 0 ? round2(idx === count - 1 ? base + rem : base) : 0,
+        percentage: round2(100 / count),
+      }));
+      return {
+        rows,
+        balanced: total > 0,
+        diffText: total > 0 ? `Equal split across ${count} member${count === 1 ? "" : "s"}` : "Enter an amount",
+      };
+    }
+
+    if (splitMethod === "Percentage") {
+      const totalPct = round2(
+        activeTargets.reduce(
+          (acc, m) => acc + (Number(customValues[m.expenseAppUserId]) || 0),
+          0
+        )
+      );
+      const diffPct = round2(100 - totalPct);
+      let running = 0;
+      const rows = activeTargets.map((m, idx) => {
+        const pct = Number(customValues[m.expenseAppUserId]) || 0;
+        const amt =
+          idx === activeTargets.length - 1
+            ? round2(total - running)
+            : round2((total * pct) / 100);
+        running = round2(running + amt);
+        return {
+          expenseAppUserId: m.expenseAppUserId,
+          name: m.name,
+          email: m.email,
+          percentage: pct,
+          amount: Math.max(0, amt),
+        };
+      });
+      const balanced = total > 0 && Math.abs(diffPct) <= 0.1;
+      return {
+        rows,
+        balanced,
+        diffText:
+          Math.abs(diffPct) <= 0.1
+            ? "100% assigned — Balanced"
+            : diffPct > 0
+            ? `${diffPct.toFixed(1)}% remaining`
+            : `${Math.abs(diffPct).toFixed(1)}% over 100%`,
+      };
+    }
+
+    // Exact / Custom
+    const totalEntered = round2(
+      activeTargets.reduce(
+        (acc, m) => acc + (Number(customValues[m.expenseAppUserId]) || 0),
+        0
+      )
+    );
+    const diff = round2(total - totalEntered);
+    const rows = activeTargets.map((m) => {
+      const amt = round2(Number(customValues[m.expenseAppUserId]) || 0);
+      return {
+        expenseAppUserId: m.expenseAppUserId,
+        name: m.name,
+        email: m.email,
+        amount: amt,
+        percentage: total > 0 ? round2((amt / total) * 100) : 0,
+      };
+    });
+    const balanced = total > 0 && Math.abs(diff) <= 0.01;
+    return {
+      rows,
+      balanced,
+      diffText:
+        Math.abs(diff) <= 0.01 && total > 0
+          ? "Balanced exactly"
+          : diff > 0
+          ? `${formatMoney(diff, currency)} remaining to assign`
+          : `${formatMoney(Math.abs(diff), currency)} over total`,
+    };
+  }, [amount, splitMethod, selectedIds, customValues, members, currency]);
+
+  const toggleMember = (userId) => {
+    setSelectedIds((prev) =>
+      prev.includes(userId) ? prev.filter((id) => id !== userId) : [...prev, userId]
+    );
+  };
+
+  const handleAutoDistribute = () => {
+    const activeTargets = members.filter((m) =>
+      selectedIds.includes(m.expenseAppUserId)
+    );
+    if (!activeTargets.length) return;
+    const map = { ...customValues };
+    if (splitMethod === "Percentage") {
+      const base = Math.floor((100 / activeTargets.length) * 100) / 100;
+      const rem = round2(100 - base * activeTargets.length);
+      activeTargets.forEach((m, i) => {
+        map[m.expenseAppUserId] =
+          i === activeTargets.length - 1 ? round2(base + rem) : base;
+      });
+    } else {
+      const total = round2(amount);
+      const base = Math.floor((total / activeTargets.length) * 100) / 100;
+      const rem = round2(total - base * activeTargets.length);
+      activeTargets.forEach((m, i) => {
+        map[m.expenseAppUserId] =
+          i === activeTargets.length - 1 ? round2(base + rem) : base;
+      });
+    }
+    setCustomValues(map);
+  };
+
+  const handleSubmit = async (values) => {
+    if (!preview.balanced) {
+      setErrorMsg(`Please balance the splits first (${preview.diffText}).`);
+      return;
+    }
+
+    const user = getCurrentUser();
+    if (!user?.token) return;
+    const payer = members.find((m) => m.expenseAppUserId === values.paidBy);
+    if (!payer) {
+      setErrorMsg("Please select who paid.");
+      return;
+    }
+
+    const payload = {
+      expenseName: values.expenseName.trim(),
+      description: (values.description || "").trim(),
+      amount: round2(values.amount),
+      category: values.category,
+      date: values.date ? values.date.toISOString() : new Date().toISOString(),
+      splitMethod,
+      paidBy: {
+        expenseAppUserId: payer.expenseAppUserId,
+        name: payer.name,
+        email: payer.email,
+      },
+      splits: preview.rows.map((r) => ({
+        expenseAppUserId: r.expenseAppUserId,
+        name: r.name,
+        email: r.email,
+        amount: r.amount,
+        percentage: r.percentage,
+      })),
+    };
+
+    try {
+      setSubmitting(true);
+      setErrorMsg(null);
+      const url = editingExpense
+        ? `${BASE_URL}/api/v1/groups/expenses/${editingExpense.expenseId}`
+        : `${BASE_URL}/api/v1/groups/${group.groupId}/expenses`;
+      const { data } = editingExpense
+        ? await axios.put(url, payload, { headers: { Authorization: `Bearer ${user.token}` } })
+        : await axios.post(url, payload, { headers: { Authorization: `Bearer ${user.token}` } });
+
+      if (data.status === "success") {
+        message.success(data.message || (editingExpense ? "Expense updated!" : "Expense added!"));
+        onSaved && onSaved();
+        onClose();
+      }
+    } catch (err) {
+      setErrorMsg(getResponseError(err) || "Failed to save expense.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <Modal
+      title={
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+          <DollarOutlined style={{ color: "var(--primary-color)" }} />
+          {editingExpense ? "Edit Group Expense" : "Add Group Expense"}
+        </span>
+      }
+      open={open}
+      onCancel={() => !submitting && onClose()}
+      footer={[
+        <Button key="cancel" disabled={submitting} onClick={onClose}>
+          Cancel
+        </Button>,
+        <Button
+          key="save"
+          type="primary"
+          loading={submitting}
+          disabled={!preview.balanced}
+          onClick={() => form.submit()}
+        >
+          {editingExpense ? "Save Changes" : "Add Expense"}
+        </Button>,
+      ]}
+      width={620}
+      destroyOnClose
+    >
+      {errorMsg && (
+        <Alert
+          type="error"
+          showIcon
+          message={errorMsg}
+          style={{ marginBottom: 14, borderRadius: 10 }}
+        />
+      )}
+
+      <Form form={form} layout="vertical" onFinish={handleSubmit}>
+        <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.5fr) minmax(0, 1fr)", gap: 12 }}>
+          <Form.Item
+            name="expenseName"
+            label="Expense Title"
+            rules={[{ required: true, message: "Enter an expense title." }]}
+          >
+            <Input placeholder="e.g., Dinner at Beach Cafe, Uber" size="large" />
+          </Form.Item>
+
+          <Form.Item
+            name="amount"
+            label={`Amount (${sym.trim()})`}
+            rules={[{ required: true, message: "Enter amount." }]}
+          >
+            <InputNumber
+              min={0.01}
+              step={10}
+              precision={2}
+              style={{ width: "100%" }}
+              size="large"
+              placeholder="0.00"
+              onChange={(val) => setAmount(Number(val) || 0)}
+            />
+          </Form.Item>
+        </div>
+
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 12 }}>
+          <Form.Item name="category" label="Category" rules={[{ required: true }]}>
+            <Select size="large" showSearch>
+              {DEFAULT_EXPENSE_CATEGORIES.map((c) => (
+                <Select.Option key={c} value={c}>
+                  {c}
+                </Select.Option>
+              ))}
+            </Select>
+          </Form.Item>
+
+          <Form.Item name="paidBy" label="Paid By" rules={[{ required: true }]}>
+            <Select size="large">
+              {members.map((m) => (
+                <Select.Option key={m.expenseAppUserId} value={m.expenseAppUserId}>
+                  {m.name}
+                </Select.Option>
+              ))}
+            </Select>
+          </Form.Item>
+
+          <Form.Item name="date" label="Date" rules={[{ required: true }]}>
+            <DatePicker style={{ width: "100%" }} size="large" format="DD MMM YYYY" />
+          </Form.Item>
+        </div>
+
+        {/* Live Split Calculator */}
+        <div className="grp-split-box" style={{ marginBottom: 16 }}>
+          <div className="grp-split-header">
+            <span>Split Between</span>
+            <Segmented
+              size="small"
+              value={splitMethod}
+              options={["Equal", "Exact", "Percentage", "Custom"]}
+              onChange={(val) => {
+                setSplitMethod(val);
+                if (val === "Percentage" || val === "Exact" || val === "Custom") {
+                  const targets = members.filter((m) =>
+                    selectedIds.includes(m.expenseAppUserId)
+                  );
+                  if (targets.length) {
+                    const map = { ...customValues };
+                    if (val === "Percentage") {
+                      const base = Math.floor((100 / targets.length) * 100) / 100;
+                      const rem = round2(100 - base * targets.length);
+                      targets.forEach((m, i) => {
+                        map[m.expenseAppUserId] =
+                          i === targets.length - 1 ? round2(base + rem) : base;
+                      });
+                    } else if (amount > 0) {
+                      const base = Math.floor((amount / targets.length) * 100) / 100;
+                      const rem = round2(amount - base * targets.length);
+                      targets.forEach((m, i) => {
+                        map[m.expenseAppUserId] =
+                          i === targets.length - 1 ? round2(base + rem) : base;
+                      });
+                    }
+                    setCustomValues(map);
+                  }
+                }
+              }}
+            />
+          </div>
+
+          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            {members.map((m) => {
+              const checked = selectedIds.includes(m.expenseAppUserId);
+              const rowPreview = preview.rows.find(
+                (r) => r.expenseAppUserId === m.expenseAppUserId
+              );
+              return (
+                <div key={m.expenseAppUserId} className="grp-split-row">
+                  <Checkbox
+                    checked={checked}
+                    onChange={() => toggleMember(m.expenseAppUserId)}
+                  >
+                    <strong style={{ color: "var(--text-primary)" }}>{m.name}</strong>
+                  </Checkbox>
+
+                  {checked && splitMethod === "Equal" && (
+                    <strong style={{ fontVariantNumeric: "tabular-nums", color: "var(--text-primary)" }}>
+                      {formatMoney(rowPreview?.amount || 0, currency)}
+                    </strong>
+                  )}
+
+                  {checked && splitMethod === "Percentage" && (
+                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                      <InputNumber
+                        size="small"
+                        min={0}
+                        max={100}
+                        precision={2}
+                        value={customValues[m.expenseAppUserId] ?? 0}
+                        onChange={(v) =>
+                          setCustomValues((prev) => ({
+                            ...prev,
+                            [m.expenseAppUserId]: Number(v) || 0,
+                          }))
+                        }
+                        style={{ width: 88 }}
+                        addonAfter="%"
+                      />
+                      <span style={{ fontSize: 12, color: "var(--text-secondary)", minWidth: 64, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
+                        {formatMoney(rowPreview?.amount || 0, currency)}
+                      </span>
+                    </div>
+                  )}
+
+                  {checked && (splitMethod === "Exact" || splitMethod === "Custom") && (
+                    <InputNumber
+                      size="small"
+                      min={0}
+                      precision={2}
+                      value={customValues[m.expenseAppUserId] ?? 0}
+                      onChange={(v) =>
+                        setCustomValues((prev) => ({
+                          ...prev,
+                          [m.expenseAppUserId]: Number(v) || 0,
+                        }))
+                      }
+                      style={{ width: 120 }}
+                      placeholder="0.00"
+                    />
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          <div className={`grp-split-summary ${preview.balanced ? "ok" : "err"}`}>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+              {preview.balanced ? <CheckCircleOutlined /> : <ExclamationCircleOutlined />}
+              {preview.diffText}
+            </span>
+            {splitMethod !== "Equal" && selectedIds.length > 0 && (
+              <Button type="link" size="small" style={{ padding: 0, height: "auto" }} onClick={handleAutoDistribute}>
+                Split evenly
+              </Button>
+            )}
+          </div>
+        </div>
+
+        <Form.Item name="description" label="Notes (Optional)">
+          <Input.TextArea rows={2} maxLength={1000} placeholder="Add receipt note or details..." />
+        </Form.Item>
+      </Form>
+    </Modal>
+  );
+};
+
+export default AddEditExpenseModal;

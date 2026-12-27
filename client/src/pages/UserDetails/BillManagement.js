@@ -19,8 +19,6 @@ import {
   PlusOutlined,
   EditOutlined,
   DeleteOutlined,
-  DollarOutlined,
-  CalendarOutlined,
   CheckCircleOutlined,
   CloseCircleOutlined,
   EditFilled,
@@ -632,25 +630,17 @@ const BillManagement = () => {
           )}
         </Card>
 
-        {/* Create/Edit Bill Modal */}
+        {/* Create/Edit Bill Modal (Nordic Trust — matches Create Group & Create Goal) */}
         <Modal
           title={
-            <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
               {editingBill ? (
-                <EditFilled style={{ fontSize: "24px", color: "#ffffff" }} />
+                <EditFilled style={{ color: "var(--primary-color)" }} />
               ) : (
-                <PlusOutlined style={{ fontSize: "24px", color: "#ffffff" }} />
+                <PlusOutlined style={{ color: "var(--primary-color)" }} />
               )}
-              <span
-                style={{
-                  fontSize: "1.5rem",
-                  fontWeight: "700",
-                  color: "#ffffff",
-                }}
-              >
-                {editingBill ? "Edit Bill Reminder" : "Create New Bill Reminder"}
-              </span>
-            </div>
+              {editingBill ? "Edit Bill Reminder" : "Create New Bill Reminder"}
+            </span>
           }
           open={modalVisible}
           onCancel={() => {
@@ -658,10 +648,32 @@ const BillManagement = () => {
             setEditingBill(null);
             form.resetFields();
           }}
-          destroyOnClose={true}
-          footer={false}
-          width={700}
-          className="transaction-form-modal"
+          destroyOnClose
+          width={560}
+          footer={[
+            <Button
+              key="cancel"
+              onClick={() => {
+                setModalVisible(false);
+                setEditingBill(null);
+                form.resetFields();
+              }}
+            >
+              Cancel
+            </Button>,
+            <Button
+              key="submit"
+              type="primary"
+              loading={loading}
+              onClick={() => form.submit()}
+            >
+              {loading
+                ? "Saving..."
+                : editingBill
+                ? "Update Bill"
+                : "Create Bill"}
+            </Button>,
+          ]}
         >
           <Form
             form={form}
@@ -671,51 +683,32 @@ const BillManagement = () => {
               frequency: "One-time",
               category: "Other",
             }}
-            className="modern-transaction-form"
           >
             <Form.Item
-              label={
-                <span className="form-label">
-                  <FileTextOutlined
-                    style={{ marginRight: "8px", color: "#2563eb" }}
-                  />
-                  Bill Name
-                </span>
-              }
+              label="Bill Name"
               name="billName"
               rules={[{ required: true, message: "Please enter bill name!" }]}
-              className="form-item-modern"
             >
               <Input
                 placeholder="e.g., Electricity Bill, Rent, Insurance"
                 size="large"
-                className="modern-input"
-                style={{ height: "48px", fontSize: "16px" }}
               />
             </Form.Item>
 
-            <div className="form-row-group">
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12 }}>
               <Form.Item
-                label={
-                  <span className="form-label">
-                    <DollarOutlined
-                      style={{ marginRight: "8px", color: "#2563eb" }}
-                    />
-                    Amount (₹)
-                  </span>
-                }
+                label="Amount (₹)"
                 name="amount"
                 rules={[
                   { required: true, message: "Please enter bill amount!" },
                   { type: "number", min: 0, message: "Amount must be positive!" },
                 ]}
-                className="form-item-modern"
               >
                 <InputNumber
                   placeholder="Enter amount"
                   prefix="₹"
-                  style={{ width: "100%", height: "48px" }}
-                  className="modern-input"
+                  size="large"
+                  style={{ width: "100%" }}
                   min={0}
                   formatter={(value) =>
                     `${value}`.replace(/\B(?=(\d{3})+(?!\d))/g, ",")
@@ -725,46 +718,25 @@ const BillManagement = () => {
               </Form.Item>
 
               <Form.Item
-                label={
-                  <span className="form-label">
-                    <CalendarOutlined
-                      style={{ marginRight: "8px", color: "#2563eb" }}
-                    />
-                    Due Date
-                  </span>
-                }
+                label="Due Date"
                 name="dueDate"
                 rules={[{ required: true, message: "Please select due date!" }]}
-                className="form-item-modern"
               >
                 <DatePicker
                   format="YYYY-MM-DD"
-                  className="modern-datepicker"
-                  style={{ width: "100%", height: "48px" }}
+                  size="large"
+                  style={{ width: "100%" }}
                 />
               </Form.Item>
             </div>
 
-            <div className="form-row-group">
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12 }}>
               <Form.Item
-                label={
-                  <span className="form-label">
-                    <FileTextOutlined
-                      style={{ marginRight: "8px", color: "#2563eb" }}
-                    />
-                    Category
-                  </span>
-                }
+                label="Category"
                 name="category"
                 rules={[{ required: true, message: "Please select category!" }]}
-                className="form-item-modern"
               >
-                <Select
-                  placeholder="Select category"
-                  size="large"
-                  className="modern-select"
-                  style={{ height: "48px" }}
-                >
+                <Select placeholder="Select category" size="large">
                   {BILL_CATEGORIES.map((cat) => (
                     <Option key={cat} value={cat}>
                       {cat}
@@ -774,24 +746,11 @@ const BillManagement = () => {
               </Form.Item>
 
               <Form.Item
-                label={
-                  <span className="form-label">
-                    <CalendarOutlined
-                      style={{ marginRight: "8px", color: "#2563eb" }}
-                    />
-                    Frequency
-                  </span>
-                }
+                label="Frequency"
                 name="frequency"
                 rules={[{ required: true, message: "Please select frequency!" }]}
-                className="form-item-modern"
               >
-                <Select
-                  placeholder="Select frequency"
-                  size="large"
-                  className="modern-select"
-                  style={{ height: "48px" }}
-                >
+                <Select placeholder="Select frequency" size="large">
                   {FREQUENCY_OPTIONS.map((freq) => (
                     <Option key={freq} value={freq}>
                       {freq}
@@ -801,67 +760,9 @@ const BillManagement = () => {
               </Form.Item>
             </div>
 
-            <Form.Item
-              label={
-                <span className="form-label">
-                  <EditOutlined style={{ marginRight: "8px", color: "#2563eb" }} />
-                  Notes (Optional)
-                </span>
-              }
-              name="notes"
-              className="form-item-modern"
-            >
-              <TextArea
-                rows={3}
-                placeholder="Add any notes about this bill..."
-                className="modern-textarea"
-                style={{ fontSize: "16px" }}
-              />
+            <Form.Item label="Notes (Optional)" name="notes" style={{ marginBottom: 0 }}>
+              <TextArea rows={3} placeholder="Add any notes about this bill..." />
             </Form.Item>
-
-            <div className="form-actions">
-              <Button
-                type="default"
-                size="large"
-                onClick={() => {
-                  setModalVisible(false);
-                  setEditingBill(null);
-                  form.resetFields();
-                }}
-                className="cancel-btn-modern"
-                style={{
-                  minWidth: "120px",
-                  height: "48px",
-                  fontSize: "16px",
-                  fontWeight: "600",
-                }}
-              >
-                Cancel
-              </Button>
-              <Button
-                type="primary"
-                htmlType="submit"
-                size="large"
-                loading={loading}
-                className="submit-btn-modern"
-                style={{
-                  minWidth: "120px",
-                  height: "48px",
-                  fontSize: "16px",
-                  fontWeight: "600",
-                  background:
-                    "linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%)",
-                  border: "none",
-                  boxShadow: "0 4px 15px rgba(37, 99, 235, 0.4)",
-                }}
-              >
-                {loading
-                  ? "Saving..."
-                  : editingBill
-                  ? "Update Bill"
-                  : "Create Bill"}
-              </Button>
-            </div>
           </Form>
         </Modal>
       </div>

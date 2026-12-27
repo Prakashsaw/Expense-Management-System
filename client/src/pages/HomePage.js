@@ -19,11 +19,6 @@ import {
   DeleteOutlined,
   ExportOutlined,
   ExclamationCircleOutlined,
-  DollarOutlined,
-  SwapOutlined,
-  FolderOutlined,
-  CalendarOutlined,
-  FileTextOutlined,
   EditFilled,
   PlusOutlined,
   ArrowUpOutlined,
@@ -92,9 +87,7 @@ const CategorySelect = ({ allCategories, categoryMap, form, value, onChange }) =
     return (
       <Select
         placeholder="Select transaction type first"
-        className="modern-select"
-        style={{ height: "48px" }}
-        suffixIcon={<FolderOutlined />}
+        size="large"
         disabled
         value={value}
         onChange={onChange}
@@ -112,9 +105,7 @@ const CategorySelect = ({ allCategories, categoryMap, form, value, onChange }) =
   return (
     <Select
       placeholder="Select category"
-      className="modern-select"
-      style={{ height: "48px" }}
-      suffixIcon={<FolderOutlined />}
+      size="large"
       value={value || undefined}
       onChange={(val) => onChange?.(val || undefined)}
       showSearch
@@ -828,24 +819,17 @@ const HomePage = () => {
         </div>
 
         {/* Add / Edit Modal */}
+        {/* Add / Edit Transaction Modal (Nordic Trust — matches Create Group & Create Goal) */}
         <Modal
           title={
-            <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
               {editable ? (
-                <EditFilled style={{ fontSize: "22px", color: "#ffffff" }} />
+                <EditFilled style={{ color: "var(--primary-color)" }} />
               ) : (
-                <PlusOutlined style={{ fontSize: "22px", color: "#ffffff" }} />
+                <PlusOutlined style={{ color: "var(--primary-color)" }} />
               )}
-              <span
-                style={{
-                  fontSize: "1.35rem",
-                  fontWeight: "700",
-                  color: "#ffffff",
-                }}
-              >
-                {editable ? "Edit Transaction" : "Add Transaction"}
-              </span>
-            </div>
+              {editable ? "Edit Transaction" : "Add Transaction"}
+            </span>
           }
           open={showModal}
           onCancel={() => {
@@ -853,56 +837,58 @@ const HomePage = () => {
             setEditable(null);
             form.resetFields();
           }}
-          destroyOnClose={true}
-          footer={false}
-          width={680}
-          className="transaction-form-modal"
+          destroyOnClose
+          width={560}
+          footer={[
+            <Button
+              key="cancel"
+              onClick={() => {
+                setShowModal(false);
+                setEditable(null);
+                form.resetFields();
+              }}
+            >
+              Cancel
+            </Button>,
+            <Button
+              key="submit"
+              type="primary"
+              loading={loading}
+              onClick={() => form.submit()}
+            >
+              {loading
+                ? "Saving..."
+                : editable
+                ? "Update Transaction"
+                : "Add Transaction"}
+            </Button>,
+          ]}
         >
-          <Form
-            form={form}
-            layout="vertical"
-            onFinish={handleSubmit}
-            className="modern-transaction-form"
-          >
-            <div className="form-row-group">
+          <Form form={form} layout="vertical" onFinish={handleSubmit}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12 }}>
               <Form.Item
-                label={
-                  <span className="form-label">
-                    <DollarOutlined style={{ marginRight: 8, color: "#2563eb" }} />
-                    Amount (₹)
-                  </span>
-                }
+                label="Amount (₹)"
                 name="amount"
                 rules={[{ required: true, message: "Please enter amount!" }]}
-                className="form-item-modern"
               >
                 <Input
                   type="number"
                   min={0.01}
                   step="any"
-                  placeholder="Enter amount"
+                  size="large"
                   prefix="₹"
-                  className="modern-input"
-                  style={{ height: "48px", fontSize: "16px" }}
+                  placeholder="Enter amount"
                 />
               </Form.Item>
 
               <Form.Item
-                label={
-                  <span className="form-label">
-                    <SwapOutlined style={{ marginRight: 8, color: "#2563eb" }} />
-                    Type
-                  </span>
-                }
+                label="Type"
                 name="type"
                 rules={[{ required: true, message: "Please select type!" }]}
-                className="form-item-modern"
               >
                 <Select
+                  size="large"
                   placeholder="Select transaction type"
-                  className="modern-select"
-                  style={{ height: "48px" }}
-                  suffixIcon={<SwapOutlined />}
                   onChange={() => form.setFieldsValue({ category: undefined })}
                 >
                   <Select.Option value="Income">
@@ -921,14 +907,9 @@ const HomePage = () => {
               </Form.Item>
             </div>
 
-            <div className="form-row-group">
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12 }}>
               <Form.Item
-                label={
-                  <span className="form-label">
-                    <FolderOutlined style={{ marginRight: 8, color: "#2563eb" }} />
-                    Category
-                  </span>
-                }
+                label="Category"
                 name="category"
                 rules={[
                   {
@@ -939,7 +920,6 @@ const HomePage = () => {
                         : Promise.resolve(),
                   },
                 ]}
-                className="form-item-modern"
                 dependencies={["type"]}
               >
                 <CategorySelect
@@ -950,95 +930,42 @@ const HomePage = () => {
               </Form.Item>
 
               <Form.Item
-                label={
-                  <span className="form-label">
-                    <CalendarOutlined style={{ marginRight: 8, color: "#2563eb" }} />
-                    Date
-                  </span>
-                }
+                label="Date"
                 name="date"
                 rules={[{ required: true, message: "Please select date!" }]}
-                className="form-item-modern"
               >
                 <DatePicker
                   format="YYYY-MM-DD"
+                  size="large"
                   placeholder="Select date"
-                  className="modern-datepicker"
-                  style={{ width: "100%", height: "48px", fontSize: "16px" }}
+                  style={{ width: "100%" }}
                 />
               </Form.Item>
             </div>
 
             <Form.Item
-              label={
-                <span className="form-label">
-                  <FileTextOutlined style={{ marginRight: 8, color: "#2563eb" }} />
-                  Reference
-                </span>
-              }
+              label="Reference"
               name="refrence"
               rules={[{ required: true, message: "Please enter reference!" }]}
-              className="form-item-modern"
             >
               <Input
                 type="text"
+                size="large"
                 placeholder="Enter reference number or merchant name"
-                className="modern-input"
-                style={{ height: "48px", fontSize: "16px" }}
               />
             </Form.Item>
 
             <Form.Item
-              label={
-                <span className="form-label">
-                  <EditOutlined style={{ marginRight: 8, color: "#2563eb" }} />
-                  Description
-                </span>
-              }
+              label="Description"
               name="description"
               rules={[{ required: true, message: "Please enter description!" }]}
-              className="form-item-modern"
+              style={{ marginBottom: 0 }}
             >
               <Input.TextArea
                 rows={3}
                 placeholder="Enter transaction description..."
-                className="modern-textarea"
-                style={{ fontSize: "15px", resize: "vertical" }}
               />
             </Form.Item>
-
-            <div className="form-actions">
-              <Button
-                type="default"
-                size="large"
-                onClick={() => {
-                  setShowModal(false);
-                  setEditable(null);
-                  form.resetFields();
-                }}
-                className="cancel-btn-modern"
-              >
-                Cancel
-              </Button>
-              <Button
-                type="primary"
-                htmlType="submit"
-                size="large"
-                loading={loading}
-                className="submit-btn-modern"
-                style={{
-                  background:
-                    "linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%)",
-                  border: "none",
-                }}
-              >
-                {loading
-                  ? "Saving..."
-                  : editable
-                  ? "Update Transaction"
-                  : "Add Transaction"}
-              </Button>
-            </div>
           </Form>
         </Modal>
 

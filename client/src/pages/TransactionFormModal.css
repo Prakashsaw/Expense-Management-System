@@ -1,102 +1,107 @@
 /* ============================================
-   TRANSACTION FORM MODAL - MODERN STYLING
+   UNIFIED NORDIC TRUST FORM MODAL STYLING
+   Matches Create New Group & Create Savings Goal
+   across Transaction, Budget, Bill & Category modals
    ============================================ */
 
 .transaction-form-modal .ant-modal-content {
-  background: rgba(255, 255, 255, 0.98);
-  backdrop-filter: blur(20px);
-  border-radius: 16px;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  background: var(--bg-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  box-shadow: var(--shadow-xl);
   overflow: hidden;
 }
 
 .dark-mode .transaction-form-modal .ant-modal-content {
   background: var(--bg-primary);
   border: 1px solid var(--border-subtle);
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.65);
 }
 
+/* Flat Nordic Trust Header (matches Create New Group) */
 .transaction-form-modal .ant-modal-header {
-  background: linear-gradient(135deg, #2563eb 0%, #1e3a8a 100%);
-  border-radius: 16px 16px 0 0;
-  padding: 20px 24px;
-  border-bottom: none;
+  background: var(--bg-primary) !important;
+  border-bottom: 1px solid var(--border-subtle) !important;
+  border-radius: 12px 12px 0 0;
+  padding: 16px 24px;
   position: relative;
 }
 
 .transaction-form-modal .ant-modal-title {
-  color: #ffffff;
-  font-weight: 700;
-  font-size: 1.5rem;
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-  letter-spacing: 0.3px;
+  color: var(--text-primary) !important;
+  font-weight: 600 !important;
+  font-size: 1.05rem !important;
+  line-height: 1.4;
+  text-shadow: none !important;
+  letter-spacing: -0.01em;
+}
+
+.transaction-form-modal .ant-modal-title > div {
+  gap: 10px !important;
 }
 
 .transaction-form-modal .ant-modal-title span {
-  color: #ffffff !important;
-  -webkit-text-fill-color: #ffffff !important;
+  color: var(--text-primary) !important;
+  -webkit-text-fill-color: var(--text-primary) !important;
+  font-size: 1.05rem !important;
+  font-weight: 600 !important;
   background: none !important;
   -webkit-background-clip: unset !important;
   background-clip: unset !important;
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.15);
+  text-shadow: none !important;
 }
 
+.transaction-form-modal .ant-modal-title .anticon {
+  color: var(--primary-color) !important;
+  font-size: 18px !important;
+}
+
+/* Subtle Neutral Close Button */
 .transaction-form-modal .ant-modal-close {
-  color: #ffffff;
-  top: 20px;
-  right: 20px;
-  width: 36px;
-  height: 36px;
+  color: var(--text-secondary) !important;
+  top: 12px;
+  right: 16px;
+  width: 32px;
+  height: 32px;
   border-radius: 8px;
-  transition: all 0.2s ease-in-out;
+  transition: background-color 150ms ease, color 150ms ease;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: transparent;
-  border: none;
-}
-
-.transaction-form-modal .ant-modal-close:hover {
-  color: #ffffff;
-  background: transparent;
-  border: none;
-  transform: scale(1.1);
-  opacity: 0.8;
-}
-
-.transaction-form-modal .ant-modal-close:active {
-  transform: scale(0.95);
-  opacity: 0.6;
-}
-
-.transaction-form-modal .ant-modal-close-x {
-  font-size: 18px;
-  font-weight: 600;
-  line-height: 36px;
-}
-
-.transaction-form-modal .ant-modal-body {
-  padding: 24px;
-  background: #ffffff;
-}
-
-.dark-mode .transaction-form-modal .ant-modal-close {
-  color: #ffffff !important;
   background: transparent !important;
   border: none !important;
   box-shadow: none !important;
 }
 
-.dark-mode .transaction-form-modal .ant-modal-close:hover {
-  background: rgba(255, 255, 255, 0.14) !important;
-  color: #ffffff !important;
+.transaction-form-modal .ant-modal-close:hover {
+  color: var(--text-primary) !important;
+  background: var(--bg-elevated) !important;
+  transform: none;
+  opacity: 1;
+}
+
+.transaction-form-modal .ant-modal-close:active {
+  transform: scale(0.95);
+}
+
+.transaction-form-modal .ant-modal-close-x {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 32px;
+  width: 32px;
+  height: 32px;
+}
+
+.transaction-form-modal .ant-modal-body {
+  padding: 20px 24px 18px;
+  background: var(--bg-primary);
 }
 
 .dark-mode .transaction-form-modal .ant-modal-body {
   background: var(--bg-primary);
 }
 
-/* Modern Form Styling */
+/* Modern Form Layout */
 .modern-transaction-form {
   width: 100%;
 }
@@ -104,41 +109,45 @@
 .modern-transaction-form .form-row-group {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 20px;
-  margin-bottom: 16px;
+  gap: 14px;
+  margin-bottom: 0;
 }
 
-.modern-transaction-form .form-item-modern {
-  margin-bottom: 20px;
+.modern-transaction-form .form-item-modern,
+.modern-transaction-form .ant-form-item {
+  margin-bottom: 14px;
+}
+
+.modern-transaction-form .ant-form-item-label {
+  padding-bottom: 6px;
 }
 
 .modern-transaction-form .form-label {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  font-weight: 600;
-  color: #1f2937;
-  font-size: 0.95rem;
-  margin-bottom: 8px;
-}
-
-.dark-mode .modern-transaction-form .form-label {
+  font-weight: 500;
   color: var(--text-primary);
+  font-size: 0.875rem;
+  margin-bottom: 0;
 }
 
 .modern-transaction-form .form-label .anticon {
-  font-size: 16px;
+  font-size: 14px;
+  color: var(--text-secondary) !important;
+  margin-right: 6px !important;
 }
 
-/* Modern Input Styling */
+/* Clean Thin Inputs (Matches Create New Group) */
 .modern-transaction-form .modern-input,
 .modern-transaction-form .modern-select,
 .modern-transaction-form .modern-datepicker {
-  border-radius: 8px;
-  border: 2px solid rgba(37, 99, 235, 0.2);
-  transition: all 0.2s ease-in-out;
-  font-size: 16px;
-  background: #ffffff;
-  color: #1f2937;
+  border-radius: 8px !important;
+  border: 1px solid var(--border-subtle) !important;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+  font-size: 0.92rem;
+  background: var(--bg-primary) !important;
+  color: var(--text-primary) !important;
+  height: 40px;
 }
 
 .dark-mode .modern-transaction-form .modern-input,
@@ -149,264 +158,221 @@
   color: var(--text-primary) !important;
 }
 
-.dark-mode .modern-transaction-form .ant-input-number-affix-wrapper .ant-input-number,
-.dark-mode .modern-transaction-form .ant-input-number-affix-wrapper input.ant-input-number-input {
+.modern-transaction-form .ant-input-affix-wrapper > input.ant-input,
+.modern-transaction-form .ant-input-number-affix-wrapper .ant-input-number,
+.modern-transaction-form .ant-input-number-affix-wrapper input.ant-input-number-input,
+.modern-transaction-form .ant-input-number-input {
   background: transparent !important;
   border: none !important;
   box-shadow: none !important;
   color: var(--text-primary) !important;
+  font-size: 0.92rem;
+  height: 36px;
 }
 
-.dark-mode .modern-transaction-form .modern-input::placeholder {
-  color: var(--text-secondary);
+.modern-transaction-form .modern-input::placeholder,
+.modern-transaction-form .ant-input::placeholder,
+.modern-transaction-form .ant-input-number-input::placeholder {
+  color: var(--text-light) !important;
 }
 
 .modern-transaction-form .modern-input:hover,
 .modern-transaction-form .modern-select:hover,
 .modern-transaction-form .modern-datepicker:hover {
-  border-color: rgba(37, 99, 235, 0.4);
-}
-
-.dark-mode .modern-transaction-form .modern-input:hover,
-.dark-mode .modern-transaction-form .modern-select:hover,
-.dark-mode .modern-transaction-form .modern-datepicker:hover {
-  border-color: rgba(37, 99, 235, 0.5);
+  border-color: var(--primary-color) !important;
 }
 
 .modern-transaction-form .modern-input:focus,
 .modern-transaction-form .modern-input-focused,
+.modern-transaction-form .ant-input-affix-wrapper-focused,
+.modern-transaction-form .ant-input-number-affix-wrapper-focused,
 .modern-transaction-form .modern-select:focus,
 .modern-transaction-form .modern-select-focused,
 .modern-transaction-form .modern-datepicker:focus,
 .modern-transaction-form .modern-datepicker-focused {
-  border-color: #2563eb;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+  border-color: var(--primary-color) !important;
+  box-shadow: 0 0 0 2px var(--primary-soft) !important;
   outline: none;
 }
 
-.dark-mode .modern-transaction-form .modern-input:focus,
-.dark-mode .modern-transaction-form .modern-input-focused,
-.dark-mode .modern-transaction-form .modern-select:focus,
-.dark-mode .modern-transaction-form .modern-select-focused,
-.dark-mode .modern-transaction-form .modern-datepicker:focus,
-.dark-mode .modern-transaction-form .modern-datepicker-focused {
-  border-color: #2563eb;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2);
-}
-
-.modern-transaction-form .ant-input-prefix {
-  color: #2563eb;
+.modern-transaction-form .ant-input-prefix,
+.modern-transaction-form .ant-input-number-prefix {
+  color: var(--text-secondary) !important;
   font-weight: 600;
   margin-right: 8px;
 }
 
-/* Modern Textarea Styling */
-.modern-transaction-form .modern-textarea {
-  border-radius: 8px;
-  border: 2px solid rgba(37, 99, 235, 0.2);
-  transition: all 0.2s ease-in-out;
-  font-size: 16px;
-  padding: 12px;
-  background: #ffffff;
-  color: #1f2937;
-}
-
-.dark-mode .modern-transaction-form .modern-textarea {
-  background: rgba(51, 65, 85, 0.9);
-  border-color: rgba(37, 99, 235, 0.3);
-  color: var(--text-primary);
-}
-
-.dark-mode .modern-transaction-form .modern-textarea::placeholder {
-  color: var(--text-secondary);
-}
-
-.modern-transaction-form .modern-textarea:hover {
-  border-color: rgba(37, 99, 235, 0.4);
-}
-
-.dark-mode .modern-transaction-form .modern-textarea:hover {
-  border-color: rgba(37, 99, 235, 0.5);
-}
-
-.modern-transaction-form .modern-textarea:focus {
-  border-color: #2563eb;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
-  outline: none;
-}
-
-.dark-mode .modern-transaction-form .modern-textarea:focus {
-  border-color: #2563eb;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2);
-}
-
-/* Select Dropdown Styling */
-.modern-transaction-form .ant-select-selector {
+/* Textarea */
+.modern-transaction-form .modern-textarea,
+.modern-transaction-form textarea.ant-input {
   border-radius: 8px !important;
-  border: 2px solid rgba(37, 99, 235, 0.2) !important;
-  height: 48px !important;
-  padding: 0 12px !important;
-  transition: all 0.2s ease-in-out !important;
-  background: #ffffff !important;
-  color: #1f2937 !important;
+  border: 1px solid var(--border-subtle) !important;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+  font-size: 0.92rem;
+  padding: 9px 12px;
+  background: var(--bg-primary) !important;
+  color: var(--text-primary) !important;
+  height: auto !important;
 }
 
-.dark-mode .modern-transaction-form .ant-select-selector {
-  background: rgba(51, 65, 85, 0.9) !important;
-  border-color: rgba(37, 99, 235, 0.3) !important;
+.dark-mode .modern-transaction-form .modern-textarea,
+.dark-mode .modern-transaction-form textarea.ant-input {
+  background: var(--bg-elevated) !important;
+  border-color: var(--border-subtle) !important;
   color: var(--text-primary) !important;
 }
 
-.modern-transaction-form .ant-select-focused .ant-select-selector {
-  border-color: #2563eb !important;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1) !important;
+.modern-transaction-form .modern-textarea:hover,
+.modern-transaction-form textarea.ant-input:hover {
+  border-color: var(--primary-color) !important;
 }
 
-.modern-transaction-form .ant-select-selection-item {
-  line-height: 46px !important;
-  font-size: 16px;
+.modern-transaction-form .modern-textarea:focus,
+.modern-transaction-form textarea.ant-input:focus {
+  border-color: var(--primary-color) !important;
+  box-shadow: 0 0 0 2px var(--primary-soft) !important;
+  outline: none;
+}
+
+/* Select Dropdown */
+.modern-transaction-form .ant-select-selector {
+  border-radius: 8px !important;
+  border: 1px solid var(--border-subtle) !important;
+  height: 40px !important;
+  padding: 0 11px !important;
+  transition: border-color 150ms ease, box-shadow 150ms ease !important;
+  background: var(--bg-primary) !important;
+  color: var(--text-primary) !important;
+  display: flex;
+  align-items: center;
+}
+
+.dark-mode .modern-transaction-form .ant-select-selector {
+  background: var(--bg-elevated) !important;
+  border-color: var(--border-subtle) !important;
+  color: var(--text-primary) !important;
+}
+
+.modern-transaction-form .ant-select-focused .ant-select-selector,
+.modern-transaction-form .ant-select:hover .ant-select-selector {
+  border-color: var(--primary-color) !important;
+}
+
+.modern-transaction-form .ant-select-focused .ant-select-selector {
+  box-shadow: 0 0 0 2px var(--primary-soft) !important;
+}
+
+.modern-transaction-form .ant-select-selection-item,
+.modern-transaction-form .ant-select-selection-placeholder {
+  line-height: 38px !important;
+  font-size: 0.92rem;
 }
 
 .modern-transaction-form .ant-select-selection-placeholder {
-  line-height: 46px !important;
-  font-size: 16px;
-  color: rgba(0, 0, 0, 0.45);
+  color: var(--text-light) !important;
 }
 
-.dark-mode .modern-transaction-form .ant-select-selection-placeholder {
-  color: var(--text-secondary);
-}
-
-/* DatePicker Styling */
+/* DatePicker */
 .modern-transaction-form .ant-picker {
   border-radius: 8px !important;
-  border: 2px solid rgba(37, 99, 235, 0.2) !important;
-  height: 48px !important;
+  border: 1px solid var(--border-subtle) !important;
+  height: 40px !important;
   width: 100% !important;
-  transition: all 0.2s ease-in-out !important;
-  background: #ffffff !important;
-  color: #1f2937 !important;
+  padding: 0 11px !important;
+  transition: border-color 150ms ease, box-shadow 150ms ease !important;
+  background: var(--bg-primary) !important;
+  color: var(--text-primary) !important;
 }
 
 .dark-mode .modern-transaction-form .ant-picker {
-  background: rgba(51, 65, 85, 0.9) !important;
-  border-color: rgba(37, 99, 235, 0.3) !important;
+  background: var(--bg-elevated) !important;
+  border-color: var(--border-subtle) !important;
   color: var(--text-primary) !important;
 }
 
 .modern-transaction-form .ant-picker:hover {
-  border-color: rgba(37, 99, 235, 0.4) !important;
-}
-
-.dark-mode .modern-transaction-form .ant-picker:hover {
-  border-color: rgba(37, 99, 235, 0.5) !important;
+  border-color: var(--primary-color) !important;
 }
 
 .modern-transaction-form .ant-picker-focused {
-  border-color: #2563eb !important;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1) !important;
+  border-color: var(--primary-color) !important;
+  box-shadow: 0 0 0 2px var(--primary-soft) !important;
 }
 
 .modern-transaction-form .ant-picker-input > input {
-  font-size: 16px !important;
-  height: 44px !important;
-  color: #1f2937 !important;
-}
-
-.dark-mode .modern-transaction-form .ant-picker-input > input {
+  font-size: 0.92rem !important;
+  height: 36px !important;
   color: var(--text-primary) !important;
+  background: transparent !important;
 }
 
-.dark-mode .modern-transaction-form .ant-picker-input > input::placeholder {
-  color: var(--text-secondary) !important;
+.modern-transaction-form .ant-picker-input > input::placeholder {
+  color: var(--text-light) !important;
 }
 
-/* Form Actions */
+/* Clean Unified Footer Actions (Matches Create New Group) */
 .modern-transaction-form .form-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 12px;
-  margin-top: 24px;
-  padding-top: 20px;
-  border-top: 2px solid rgba(37, 99, 235, 0.1);
-}
-
-.dark-mode .modern-transaction-form .form-actions {
-  border-top-color: rgba(37, 99, 235, 0.2);
+  align-items: center;
+  gap: 8px;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-subtle);
 }
 
 .modern-transaction-form .cancel-btn-modern {
-  border-radius: 8px;
-  border: 2px solid rgba(0, 0, 0, 0.2);
-  font-weight: 600;
-  transition: all 0.2s ease-in-out;
-}
-
-.dark-mode .modern-transaction-form .cancel-btn-modern {
-  border-color: rgba(255, 255, 255, 0.2);
-  color: var(--text-primary);
+  height: 36px !important;
+  min-width: 84px !important;
+  padding: 0 16px !important;
+  font-size: 0.88rem !important;
+  font-weight: 500 !important;
+  border-radius: 7px !important;
+  border: 1px solid var(--border-subtle) !important;
+  background: var(--bg-primary) !important;
+  color: var(--text-primary) !important;
+  box-shadow: none !important;
+  transform: none !important;
+  transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease !important;
 }
 
 .modern-transaction-form .cancel-btn-modern:hover {
-  border-color: rgba(0, 0, 0, 0.4);
-  background: rgba(0, 0, 0, 0.05);
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-}
-
-.dark-mode .modern-transaction-form .cancel-btn-modern:hover {
-  border-color: rgba(255, 255, 255, 0.3);
-  background: rgba(255, 255, 255, 0.1);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  border-color: var(--primary-color) !important;
+  color: var(--primary-color) !important;
+  background: var(--bg-primary) !important;
+  transform: none !important;
+  box-shadow: none !important;
 }
 
 .modern-transaction-form .submit-btn-modern {
-  border-radius: 8px;
-  font-weight: 600;
-  transition: all 0.2s ease-in-out;
+  height: 36px !important;
+  min-width: 110px !important;
+  padding: 0 18px !important;
+  font-size: 0.88rem !important;
+  font-weight: 600 !important;
+  border-radius: 7px !important;
+  background: var(--primary-color) !important;
+  border: 1px solid var(--primary-color) !important;
+  color: #ffffff !important;
+  box-shadow: none !important;
+  transform: none !important;
+  transition: background-color 150ms ease, border-color 150ms ease !important;
 }
 
 .modern-transaction-form .submit-btn-modern:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(37, 99, 235, 0.5) !important;
+  background: var(--primary-dark) !important;
+  border-color: var(--primary-dark) !important;
+  transform: none !important;
+  box-shadow: none !important;
 }
 
 .modern-transaction-form .submit-btn-modern:active {
-  transform: translateY(0);
+  transform: scale(0.98) !important;
 }
 
-/* Select Option Styling */
+/* Select Option Hover */
 .modern-transaction-form .ant-select-item {
-  padding: 12px 16px !important;
-  transition: all 0.2s ease-in-out !important;
-}
-
-.dark-mode .modern-transaction-form .ant-select-item {
-  color: var(--text-primary) !important;
-}
-
-.modern-transaction-form .ant-select-item:hover {
-  background: rgba(37, 99, 235, 0.1) !important;
-}
-
-.dark-mode .modern-transaction-form .ant-select-item:hover {
-  background: rgba(37, 99, 235, 0.2) !important;
-}
-
-.modern-transaction-form .ant-select-item-option-selected {
-  background: rgba(37, 99, 235, 0.15) !important;
-  font-weight: 600;
-}
-
-.dark-mode .modern-transaction-form .ant-select-item-option-selected {
-  background: rgba(37, 99, 235, 0.25) !important;
-}
-
-/* Error Message Styling */
-.modern-transaction-form .ant-form-item-explain-error {
-  color: #ff4d4f;
-  font-size: 0.875rem;
-  margin-top: 4px;
+  padding: 9px 12px !important;
 }
 
 /* Responsive Design */
@@ -421,40 +387,34 @@
     max-width: 95% !important;
   }
 
+  .transaction-form-modal .ant-modal-header {
+    padding: 14px 18px;
+  }
+
   .transaction-form-modal .ant-modal-body {
-    padding: 16px;
+    padding: 16px 18px;
   }
 
   .modern-transaction-form .form-actions {
-    flex-direction: column;
+    flex-direction: row;
+    flex-wrap: wrap;
   }
 
   .modern-transaction-form .form-actions button {
-    width: 100%;
+    flex: 1 1 auto;
   }
 }
 
 @media screen and (max-width: 480px) {
   .transaction-form-modal .ant-modal-body {
-    padding: 12px;
+    padding: 14px;
   }
 
-  .modern-transaction-form .form-label {
-    font-size: 0.875rem;
+  .modern-transaction-form .form-actions {
+    flex-direction: column-reverse;
   }
 
-  .modern-transaction-form .modern-input,
-  .modern-transaction-form .modern-select,
-  .modern-transaction-form .modern-datepicker {
-    font-size: 14px;
-    height: 44px !important;
-  }
-
-  .transaction-form-modal .ant-modal-header {
-    padding: 16px;
-  }
-
-  .transaction-form-modal .ant-modal-title {
-    font-size: 1.25rem;
+  .modern-transaction-form .form-actions button {
+    width: 100%;
   }
 }

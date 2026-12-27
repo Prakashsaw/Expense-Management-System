@@ -16,11 +16,7 @@ import {
   PlusOutlined,
   EditOutlined,
   DeleteOutlined,
-  FolderOutlined,
   EditFilled,
-  TagOutlined,
-  BgColorsOutlined,
-  AppstoreAddOutlined,
 } from "@ant-design/icons";
 import Layout from "../../components/Layout/Layout";
 import { useApiWithMessage } from "../../hooks/useApi";
@@ -256,24 +252,14 @@ const CategoryManagement = () => {
         {/* Create/Edit Modal */}
         <Modal
           title={
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
               {editingCategory ? (
-                <EditFilled style={{ fontSize: '24px', color: '#ffffff' }} />
+                <EditFilled style={{ color: "var(--primary-color)" }} />
               ) : (
-                <PlusOutlined style={{ fontSize: '24px', color: '#ffffff' }} />
+                <PlusOutlined style={{ color: "var(--primary-color)" }} />
               )}
-              <span
-                style={{
-                  fontSize: "1.5rem",
-                  fontWeight: "700",
-                  color: "#ffffff",
-                  textShadow: "0 2px 4px rgba(0, 0, 0, 0.15)",
-                  letterSpacing: "0.3px",
-                }}
-              >
-                {editingCategory ? "Edit Category" : "Add Category"}
-              </span>
-            </div>
+              {editingCategory ? "Edit Category" : "Add Category"}
+            </span>
           }
           open={modalVisible}
           onCancel={() => {
@@ -281,66 +267,61 @@ const CategoryManagement = () => {
             setEditingCategory(null);
             form.resetFields();
           }}
-          destroyOnClose={true}
-          footer={false}
-          width={700}
-          className="transaction-form-modal"
-          style={{
-            borderRadius: "var(--radius-xl)",
-          }}
+          destroyOnClose
+          width={520}
+          footer={[
+            <Button
+              key="cancel"
+              onClick={() => {
+                setModalVisible(false);
+                setEditingCategory(null);
+                form.resetFields();
+              }}
+            >
+              Cancel
+            </Button>,
+            <Button
+              key="submit"
+              type="primary"
+              loading={loading}
+              onClick={() => form.submit()}
+            >
+              {loading
+                ? "Saving..."
+                : editingCategory
+                ? "Update Category"
+                : "Add Category"}
+            </Button>,
+          ]}
         >
           <Form
             form={form}
             layout="vertical"
             onFinish={handleSubmit}
-            className="modern-transaction-form"
             initialValues={{
               icon: "FolderOutlined",
               color: "#2563eb",
               type: "Both",
             }}
           >
-            {/* Category Name */}
             <Form.Item
-              label={
-                <span className="form-label">
-                  <TagOutlined style={{ marginRight: '8px', color: '#2563eb' }} />
-                  Category Name
-                </span>
-              }
+              label="Category Name"
               name="name"
               rules={[
                 { required: true, message: "Please enter category name!" },
                 { max: 50, message: "Category name cannot exceed 50 characters!" },
               ]}
-              className="form-item-modern"
             >
-              <Input
-                placeholder="e.g., Groceries, Rent, Freelance"
-                className="modern-input"
-                style={{ height: '48px', fontSize: '16px' }}
-              />
+              <Input placeholder="e.g., Groceries, Rent, Freelance" size="large" />
             </Form.Item>
 
-            {/* Type and Icon Row */}
-            <div className="form-row-group">
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12 }}>
               <Form.Item
-                label={
-                  <span className="form-label">
-                    <AppstoreAddOutlined style={{ marginRight: '8px', color: '#2563eb' }} />
-                    Type
-                  </span>
-                }
+                label="Type"
                 name="type"
                 rules={[{ required: true, message: "Please select type!" }]}
-                className="form-item-modern"
               >
-                <Select
-                  placeholder="Select type"
-                  className="modern-select"
-                  style={{ height: '48px' }}
-                  suffixIcon={<AppstoreAddOutlined />}
-                >
+                <Select placeholder="Select type" size="large">
                   <Option value="Income">Income</Option>
                   <Option value="Expense">Expense</Option>
                   <Option value="Both">Both</Option>
@@ -348,24 +329,16 @@ const CategoryManagement = () => {
               </Form.Item>
 
               <Form.Item
-                label={
-                  <span className="form-label">
-                    <FolderOutlined style={{ marginRight: '8px', color: '#2563eb' }} />
-                    Icon
-                  </span>
-                }
+                label="Icon"
                 name="icon"
                 rules={[{ required: true, message: "Please select an icon!" }]}
-                className="form-item-modern"
               >
                 <Select
                   placeholder="Select icon"
-                  className="modern-select"
-                  style={{ height: '48px' }}
+                  size="large"
                   showSearch
-                  suffixIcon={<FolderOutlined />}
                   filterOption={(input, option) =>
-                    (option?.children?.props?.children?.[1] || '')
+                    (option?.children?.props?.children?.[1] || "")
                       .toLowerCase()
                       .includes(input.toLowerCase())
                   }
@@ -375,7 +348,7 @@ const CategoryManagement = () => {
                     return (
                       <Option key={icon.name} value={icon.name}>
                         <Space>
-                          <IconComponent style={{ fontSize: '16px' }} />
+                          <IconComponent style={{ fontSize: "15px" }} />
                           <span>{icon.name}</span>
                         </Space>
                       </Option>
@@ -385,35 +358,24 @@ const CategoryManagement = () => {
               </Form.Item>
             </div>
 
-            {/* Color */}
             <Form.Item
-              label={
-                <span className="form-label">
-                  <BgColorsOutlined style={{ marginRight: '8px', color: '#2563eb' }} />
-                  Color
-                </span>
-              }
+              label="Color"
               name="color"
               rules={[{ required: true, message: "Please select a color!" }]}
-              className="form-item-modern"
+              style={{ marginBottom: 0 }}
             >
-              <Select
-                placeholder="Select color"
-                className="modern-select"
-                style={{ height: '48px' }}
-                suffixIcon={<BgColorsOutlined />}
-              >
+              <Select placeholder="Select color" size="large">
                 {COLOR_OPTIONS.map((color) => (
                   <Option key={color} value={color}>
                     <Space>
                       <div
                         style={{
-                          width: "20px",
-                          height: "20px",
+                          width: "16px",
+                          height: "16px",
                           backgroundColor: color,
                           borderRadius: "4px",
                           display: "inline-block",
-                          border: "1px solid rgba(0, 0, 0, 0.1)",
+                          border: "1px solid rgba(148, 163, 184, 0.3)",
                         }}
                       />
                       <span>{color}</span>
@@ -422,41 +384,6 @@ const CategoryManagement = () => {
                 ))}
               </Select>
             </Form.Item>
-
-            {/* Action Buttons */}
-            <div className="form-actions">
-              <Button
-                type="default"
-                size="large"
-                onClick={() => {
-                  setModalVisible(false);
-                  setEditingCategory(null);
-                  form.resetFields();
-                }}
-                className="cancel-btn-modern"
-                style={{ minWidth: '120px', height: '48px', fontSize: '16px', fontWeight: '600' }}
-              >
-                Cancel
-              </Button>
-              <Button
-                type="primary"
-                htmlType="submit"
-                size="large"
-                loading={loading}
-                className="submit-btn-modern"
-                style={{
-                  minWidth: '120px',
-                  height: '48px',
-                  fontSize: '16px',
-                  fontWeight: '600',
-                  background: 'linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%)',
-                  border: 'none',
-                  boxShadow: '0 4px 15px rgba(37, 99, 235, 0.4)'
-                }}
-              >
-                {loading ? 'Saving...' : editingCategory ? 'Update Category' : 'Add Category'}
-              </Button>
-            </div>
           </Form>
         </Modal>
       </div>
