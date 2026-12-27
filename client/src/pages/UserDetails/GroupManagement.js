@@ -771,7 +771,7 @@ const GroupManagement = () => {
                         color: (selectedGroup.userBalance?.balance ?? 0) > 0 ? "#cf1322" : (selectedGroup.userBalance?.balance ?? 0) < 0 ? "#3f8600" : undefined,
                       }}
                     />
-                    <div style={{ fontSize: 12, color: "#888", marginTop: 4 }}>
+                    <div style={{ fontSize: 12, color: "var(--text-secondary)", marginTop: 4 }}>
                       {(selectedGroup.userBalance?.balance ?? 0) > 0
                         ? "You owe this amount"
                         : (selectedGroup.userBalance?.balance ?? 0) < 0
@@ -1054,7 +1054,7 @@ const GroupManagement = () => {
                           <Avatar icon={<UserOutlined />} />
                           <div>
                             <div style={{ fontWeight: 500 }}>{member.name}</div>
-                            <div style={{ fontSize: 12, color: "#888" }}>{member.email}</div>
+                            <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>{member.email}</div>
                           </div>
                         </Space>
                         <Tag

@@ -11,8 +11,9 @@
 }
 
 .dark-mode .transaction-form-modal .ant-modal-content {
-  background: rgba(30, 41, 59, 0.98);
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+  background: var(--bg-primary);
+  border: 1px solid var(--border-subtle);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
 }
 
 .transaction-form-modal .ant-modal-header {
@@ -79,8 +80,20 @@
   background: #ffffff;
 }
 
+.dark-mode .transaction-form-modal .ant-modal-close {
+  color: #ffffff !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+.dark-mode .transaction-form-modal .ant-modal-close:hover {
+  background: rgba(255, 255, 255, 0.14) !important;
+  color: #ffffff !important;
+}
+
 .dark-mode .transaction-form-modal .ant-modal-body {
-  background: rgba(30, 41, 59, 0.98);
+  background: var(--bg-primary);
 }
 
 /* Modern Form Styling */
@@ -131,9 +144,17 @@
 .dark-mode .modern-transaction-form .modern-input,
 .dark-mode .modern-transaction-form .modern-select,
 .dark-mode .modern-transaction-form .modern-datepicker {
-  background: rgba(51, 65, 85, 0.9);
-  border-color: rgba(37, 99, 235, 0.3);
-  color: var(--text-primary);
+  background: var(--bg-elevated) !important;
+  border-color: var(--border-subtle) !important;
+  color: var(--text-primary) !important;
+}
+
+.dark-mode .modern-transaction-form .ant-input-number-affix-wrapper .ant-input-number,
+.dark-mode .modern-transaction-form .ant-input-number-affix-wrapper input.ant-input-number-input {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: var(--text-primary) !important;
 }
 
 .dark-mode .modern-transaction-form .modern-input::placeholder {

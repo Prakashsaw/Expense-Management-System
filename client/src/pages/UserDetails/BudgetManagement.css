@@ -165,23 +165,26 @@
 
 .budget-card {
   border-radius: 12px;
-  transition: all 0.3s ease;
-  background: #ffffff;
+  transition: all 0.2s ease;
+  background: var(--bg-primary);
+  border: 1px solid var(--border-subtle);
   overflow: hidden;
 }
 
 .dark-mode .budget-card {
-  background: rgba(51, 65, 85, 0.5);
-  border-color: rgba(37, 99, 235, 0.3);
+  background: var(--bg-primary);
+  border-color: var(--border-subtle);
 }
 
 .budget-card:hover {
   transform: translateY(-4px);
-  box-shadow: 0 8px 25px rgba(37, 99, 235, 0.2);
+  border-color: var(--primary-border);
+  box-shadow: var(--shadow-md);
 }
 
 .dark-mode .budget-card:hover {
-  box-shadow: 0 8px 25px rgba(37, 99, 235, 0.4);
+  border-color: var(--primary-border);
+  box-shadow: var(--shadow-lg);
 }
 
 .budget-card-content {
@@ -224,7 +227,8 @@
 }
 
 .dark-mode .budget-amounts {
-  background: rgba(37, 99, 235, 0.1);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
 }
 
 .amount-row {
@@ -268,12 +272,21 @@
 
 .edit-btn,
 .delete-btn {
-  transition: all 0.3s ease;
+  transition: all 0.2s ease;
+}
+
+.dark-mode .edit-btn {
+  color: var(--text-primary);
 }
 
 .edit-btn:hover {
-  color: #2563eb;
+  color: var(--primary-color);
   background: rgba(37, 99, 235, 0.1);
+}
+
+.dark-mode .edit-btn:hover {
+  color: var(--primary-light);
+  background: rgba(59, 130, 246, 0.14);
 }
 
 .delete-btn:hover {
@@ -291,6 +304,18 @@
 .templates-list {
   max-height: 500px;
   overflow-y: auto;
+}
+
+.templates-list .ant-card {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+}
+
+.templates-list .ant-card h3 {
+  color: var(--text-primary);
+  margin: 0 0 4px 0;
+  font-weight: 700;
 }
 
 /* Responsive */

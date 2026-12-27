@@ -1035,6 +1035,25 @@ html {
   color: var(--primary-color) !important;
 }
 
+.dark-mode .ant-btn-text {
+  color: var(--text-primary) !important;
+}
+
+.dark-mode .ant-btn-text:hover,
+.dark-mode .ant-btn-text:focus {
+  color: var(--primary-light) !important;
+  background-color: rgba(59, 130, 246, 0.12) !important;
+}
+
+.dark-mode .ant-btn-link {
+  color: var(--primary-light) !important;
+}
+
+.dark-mode .ant-btn-link:hover,
+.dark-mode .ant-btn-link:focus {
+  color: #93c5fd !important;
+}
+
 .dark-mode .ant-btn-default[disabled],
 .dark-mode .ant-btn-default[disabled]:hover {
   background-color: var(--bg-elevated) !important;
@@ -1530,10 +1549,165 @@ html {
 .dark-mode .ant-input,
 .dark-mode .ant-input-affix-wrapper,
 .dark-mode .ant-input-number,
+.dark-mode .ant-input-number-affix-wrapper,
 .dark-mode .ant-picker {
-  background-color: var(--bg-secondary) !important;
-  border-color: var(--gray-200) !important;
+  background-color: var(--bg-elevated) !important;
+  border-color: var(--border-subtle) !important;
   color: var(--text-primary) !important;
+}
+
+.dark-mode .ant-input-affix-wrapper > input.ant-input,
+.dark-mode .ant-input-number-affix-wrapper .ant-input-number,
+.dark-mode .ant-input-number-affix-wrapper input.ant-input-number-input,
+.dark-mode .ant-input-number-input {
+  background-color: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: var(--text-primary) !important;
+}
+
+.dark-mode .ant-input-number-input::placeholder,
+.dark-mode .ant-picker-input > input::placeholder {
+  color: var(--text-light) !important;
+}
+
+.dark-mode .ant-picker-input > input,
+.dark-mode .ant-picker-separator,
+.dark-mode .ant-picker-suffix,
+.dark-mode .ant-picker-clear {
+  color: var(--text-secondary) !important;
+  background-color: transparent !important;
+}
+
+.dark-mode .ant-input-number-group-addon,
+.dark-mode .ant-input-group-addon {
+  background-color: var(--gray-100) !important;
+  border-color: var(--border-subtle) !important;
+  color: var(--text-secondary) !important;
+}
+
+.dark-mode .ant-input-number-prefix {
+  color: var(--primary-light) !important;
+  font-weight: 600;
+}
+
+.dark-mode .ant-input-number-handler-wrap {
+  background-color: var(--bg-elevated) !important;
+  border-left-color: var(--border-subtle) !important;
+}
+
+.dark-mode .ant-input-number-handler {
+  border-top-color: var(--border-subtle) !important;
+  color: var(--text-secondary) !important;
+}
+
+.dark-mode .ant-form-item-label > label {
+  color: var(--text-primary) !important;
+}
+
+/* Dark Mode Headings, Lists, Modals, Dividers, Tabs, Progress & Card Actions */
+.dark-mode .ant-modal-body,
+.dark-mode .ant-modal-confirm-title,
+.dark-mode .ant-modal-confirm-content,
+.dark-mode .ant-list-item,
+.dark-mode .ant-list-item-meta-title,
+.dark-mode .ant-list-item-meta-title > a,
+.dark-mode .ant-card-meta-title,
+.dark-mode .ant-typography {
+  color: var(--text-primary) !important;
+}
+
+.dark-mode .ant-modal-body h1,
+.dark-mode .ant-modal-body h2,
+.dark-mode .ant-modal-body h3,
+.dark-mode .ant-modal-body h4,
+.dark-mode .ant-modal-body h5,
+.dark-mode .ant-card-body h1,
+.dark-mode .ant-card-body h2,
+.dark-mode .ant-card-body h3,
+.dark-mode .ant-card-body h4,
+.dark-mode .ant-card-body h5 {
+  color: var(--text-primary);
+}
+
+.dark-mode .ant-list-item-meta-description,
+.dark-mode .ant-card-meta-description {
+  color: var(--text-secondary) !important;
+}
+
+.dark-mode .ant-list-split .ant-list-item {
+  border-bottom-color: var(--border-subtle) !important;
+}
+
+.dark-mode .ant-divider {
+  border-top-color: var(--border-subtle) !important;
+}
+
+.dark-mode .ant-divider-with-text {
+  border-top-color: var(--border-subtle) !important;
+  color: var(--text-secondary) !important;
+}
+
+.dark-mode .ant-divider-with-text::before,
+.dark-mode .ant-divider-with-text::after {
+  border-top-color: var(--border-subtle) !important;
+}
+
+.dark-mode .ant-divider-inner-text {
+  color: var(--text-secondary) !important;
+}
+
+.dark-mode .ant-tabs-nav::before {
+  border-bottom-color: var(--border-subtle) !important;
+}
+
+.dark-mode .ant-tabs-tab {
+  color: var(--text-secondary) !important;
+}
+
+.dark-mode .ant-tabs-tab:hover,
+.dark-mode .ant-tabs-tab .ant-tabs-tab-btn:hover {
+  color: var(--text-primary) !important;
+}
+
+.dark-mode .ant-tabs-tab.ant-tabs-tab-active .ant-tabs-tab-btn {
+  color: var(--primary-light) !important;
+}
+
+.dark-mode .ant-tabs-ink-bar {
+  background: var(--primary-color) !important;
+}
+
+.dark-mode .ant-progress-inner {
+  background-color: var(--gray-200) !important;
+}
+
+.dark-mode .ant-card-actions {
+  background-color: var(--bg-elevated) !important;
+  border-top-color: var(--border-subtle) !important;
+}
+
+.dark-mode .ant-card-actions > li {
+  color: var(--text-secondary) !important;
+}
+
+.dark-mode .ant-card-actions > li:not(:last-child) {
+  border-right-color: var(--border-subtle) !important;
+}
+
+.dark-mode .ant-card-actions > li > span,
+.dark-mode .ant-card-actions > li > span .anticon {
+  color: var(--text-secondary) !important;
+  transition: color 150ms ease;
+}
+
+.dark-mode .ant-card-actions > li > span:hover,
+.dark-mode .ant-card-actions > li > span:hover .anticon {
+  color: var(--primary-light) !important;
+}
+
+.dark-mode .ant-switch:not(.ant-switch-checked) {
+  background-color: var(--gray-300) !important;
 }
 
 .dark-mode .ant-modal-header,

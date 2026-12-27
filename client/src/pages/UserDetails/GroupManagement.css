@@ -105,10 +105,19 @@
   border-radius: 12px;
   transition: all var(--transition-base);
   height: 100%;
+  background: var(--bg-primary);
+  border: 1px solid var(--border-subtle);
+  overflow: hidden;
+}
+
+.dark-mode .group-card {
+  background: var(--bg-primary);
+  border-color: var(--border-subtle);
 }
 
 .group-card:hover {
   transform: translateY(-4px);
+  border-color: var(--primary-border);
   box-shadow: 0 12px 24px rgba(37, 99, 235, 0.15);
 }
 
@@ -144,6 +153,30 @@
 
 .view-group-modal .ant-tabs-content-holder {
   padding-top: var(--spacing-md);
+}
+
+.dark-mode .view-group-modal .ant-modal-content,
+.dark-mode .settle-up-modal .ant-modal-content {
+  background: var(--bg-primary);
+  border: 1px solid var(--border-subtle);
+}
+
+.dark-mode .view-group-modal .ant-tabs-tab-btn {
+  color: var(--text-secondary);
+}
+
+.dark-mode .view-group-modal .ant-tabs-tab-active .ant-tabs-tab-btn {
+  color: var(--primary-light);
+}
+
+.dark-mode .settle-up-modal h3,
+.dark-mode .view-group-modal h3 {
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+.dark-mode .group-tabs .ant-tabs-tab-active .ant-tabs-tab-btn {
+  color: var(--primary-light);
 }
 
 /* Responsive Design */

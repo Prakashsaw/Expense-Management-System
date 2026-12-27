@@ -997,7 +997,7 @@ const BudgetManagement = () => {
                 <div style={{ display: "flex", justifyContent: "space-between" }}>
                   <div>
                     <h3>{template.name}</h3>
-                    <p style={{ color: "#666", margin: 0 }}>
+                    <p style={{ color: "var(--text-secondary)", margin: 0 }}>
                       {template.description}
                     </p>
                     <div style={{ marginTop: "0.5rem" }}>
