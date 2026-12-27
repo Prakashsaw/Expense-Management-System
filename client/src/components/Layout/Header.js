@@ -11,6 +11,7 @@ import {
   MenuUnfoldOutlined,
 } from "@ant-design/icons";
 import ThemeToggle from "../common/ThemeToggle";
+import ProfileCircleIcon from "../common/ProfileCircleIcon";
 import "./TopBar.css";
 
 const PAGE_META = [
@@ -23,6 +24,7 @@ const PAGE_META = [
   { match: "/user/user-profile", title: "My Profile", subtitle: "Manage your account details & security" },
   { match: "/contact-us", title: "Contact Us", subtitle: "Get help or send us feedback" },
   { match: "/about-us", title: "About Us", subtitle: "Learn about ExpensePro & our mission" },
+  { match: "/faq", title: "FAQ", subtitle: "Answers to common questions" },
   { match: "/user/goals", title: "Savings Goals", subtitle: "Track targets and allocate your savings" },
   { match: "/terms-conditions", title: "Terms & Conditions", subtitle: "Service terms and usage guidelines" },
   { match: "/privacy-policy", title: "Privacy Policy", subtitle: "How we protect your personal data" },
@@ -99,6 +101,7 @@ const Header = ({
 
         <Dropdown menu={{ items: menuItems }} placement="bottomRight" trigger={["click"]}>
           <button type="button" className="topbar-user-btn" aria-label="Account menu">
+            <ProfileCircleIcon size={18} className="topbar-user-icon" />
             <span className="topbar-user-name">{user?.name || "Account"}</span>
             <DownOutlined className="topbar-user-chevron" />
           </button>

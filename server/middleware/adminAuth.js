@@ -21,6 +21,7 @@ const checkAdminAuth = async (req, res, next) => {
 
     if (
       !decoded ||
+      decoded.purpose === "ADMIN_2FA" ||
       (decoded.role !== "admin" &&
         decoded.role !== "ADMIN" &&
         decoded.role !== "SUPER_ADMIN") ||
@@ -38,7 +39,7 @@ const checkAdminAuth = async (req, res, next) => {
         isActive: true,
         isRequestApproved: true,
       })
-      .select("-adminKey")
+      .select("-adminKey -totpSecretEncrypted -pendingTotpSecretEncrypted -backupCodes")
       .lean();
 
     if (!admin) {

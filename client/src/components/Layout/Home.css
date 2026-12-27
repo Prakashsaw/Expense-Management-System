@@ -416,6 +416,30 @@
   }
 }
 
+/* Embedded About & Contact Sections on Scrolling Landing Page */
+.home-embedded-section {
+  position: relative;
+  z-index: 1;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 28px 24px 56px;
+  scroll-margin-top: 76px;
+}
+
+.home-embedded-section .about-container {
+  max-width: 100%;
+}
+
+.home-embedded-section .contact-card.contact-embedded-card {
+  max-width: 100%;
+}
+
+@media screen and (max-width: 640px) {
+  .home-embedded-section {
+    padding: 18px 14px 40px;
+  }
+}
+
 /* Bottom Call-To-Action Banner */
 .bottom-cta-section {
   position: relative;

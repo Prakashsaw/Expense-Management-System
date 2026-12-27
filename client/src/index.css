@@ -1035,6 +1035,29 @@ html {
   color: var(--primary-color) !important;
 }
 
+.dark-mode .ant-btn-default[disabled],
+.dark-mode .ant-btn-default[disabled]:hover {
+  background-color: var(--bg-elevated) !important;
+  border-color: var(--border-subtle) !important;
+  color: rgba(148, 163, 184, 0.72) !important;
+}
+
+.dark-mode .ant-btn-link[disabled],
+.dark-mode .ant-btn-link[disabled]:hover,
+.dark-mode .ant-btn-text[disabled],
+.dark-mode .ant-btn-text[disabled]:hover {
+  color: rgba(148, 163, 184, 0.78) !important;
+  background-color: transparent !important;
+  border-color: transparent !important;
+}
+
+.dark-mode .ant-btn-primary[disabled],
+.dark-mode .ant-btn-primary[disabled]:hover {
+  background-color: rgba(59, 130, 246, 0.28) !important;
+  border-color: rgba(96, 165, 250, 0.25) !important;
+  color: rgba(226, 232, 240, 0.72) !important;
+}
+
 .dark-mode .ant-dropdown-menu {
   background-color: var(--bg-primary) !important;
   border-color: var(--gray-600) !important;
@@ -1139,6 +1162,19 @@ html {
 
 .dark-mode .ant-alert-description {
   color: var(--text-secondary) !important;
+}
+
+.dark-mode .ant-alert-close-icon,
+.dark-mode .ant-alert-close-icon .anticon-close,
+.dark-mode .ant-alert-close-text {
+  color: var(--text-secondary) !important;
+  transition: color 150ms ease;
+}
+
+.dark-mode .ant-alert-close-icon:hover,
+.dark-mode .ant-alert-close-icon:hover .anticon-close,
+.dark-mode .ant-alert-close-text:hover {
+  color: var(--text-primary) !important;
 }
 
 .dark-mode .ant-statistic-title {
@@ -1565,12 +1601,37 @@ html {
   color: var(--text-light) !important;
 }
 
-.dark-mode .ant-table-placeholder {
+.dark-mode .ant-table-placeholder,
+.dark-mode .ant-table-placeholder > td {
   background-color: var(--bg-primary) !important;
+  color: var(--text-secondary) !important;
 }
 
 .dark-mode .ant-table-placeholder:hover > td {
   background-color: var(--bg-primary) !important;
+}
+
+/* Dark Mode Ant Design Empty SVG toning */
+.dark-mode .ant-empty-image .ant-empty-img-default-ellipse,
+.dark-mode .ant-empty-img-simple-ellipse {
+  fill: #1e2530 !important;
+}
+
+.dark-mode .ant-empty-image .ant-empty-img-default-path-1,
+.dark-mode .ant-empty-image .ant-empty-img-default-path-2,
+.dark-mode .ant-empty-image .ant-empty-img-default-path-3,
+.dark-mode .ant-empty-image .ant-empty-img-default-path-4,
+.dark-mode .ant-empty-image .ant-empty-img-default-path-5 {
+  fill: #2d3748 !important;
+  stroke: #475569 !important;
+}
+
+.dark-mode .ant-empty-img-simple-g {
+  stroke: #475569 !important;
+}
+
+.dark-mode .ant-empty-img-simple-path {
+  fill: #1e2530 !important;
 }
 
 .dark-mode .ant-dropdown-menu {
@@ -1585,73 +1646,4 @@ html {
 
 .dark-mode .ant-dropdown-menu-item:hover {
   background-color: var(--gray-100) !important;
-}
-
-/* Dark Mode Popconfirm & Popover safety */
-.dark-mode .ant-popover-inner {
-  background-color: var(--bg-primary) !important;
-  border: 1px solid var(--border-subtle) !important;
-  box-shadow: var(--shadow-lg) !important;
-}
-
-.dark-mode .ant-popover-inner-content,
-.dark-mode .ant-popover-message-title,
-.dark-mode .ant-popover-message {
-  color: var(--text-primary) !important;
-}
-
-.dark-mode .ant-popover-arrow-content {
-  background-color: var(--bg-primary) !important;
-}
-
-.dark-mode .ant-popover-arrow-content::before {
-  background: var(--bg-primary) !important;
-}
-
-.dark-mode .ant-empty-description {
-  color: var(--text-secondary) !important;
-}
-
-/* Dark Mode Form Controls, Optional Labels, Checkboxes & Password Icons */
-.dark-mode .ant-form-item-optional {
-  color: var(--text-secondary) !important;
-}
-
-.dark-mode .ant-form-item-tooltip,
-.dark-mode .ant-input-password-icon,
-.dark-mode .ant-input-prefix,
-.dark-mode .ant-input-clear-icon,
-.dark-mode .ant-select-arrow,
-.dark-mode .ant-input-data-count,
-.dark-mode .ant-input-textarea-show-count::after {
-  color: var(--text-secondary) !important;
-}
-
-.dark-mode .ant-form-item-tooltip:hover,
-.dark-mode .ant-input-password-icon:hover,
-.dark-mode .ant-input-clear-icon:hover {
-  color: var(--text-primary) !important;
-}
-
-.dark-mode .ant-checkbox-inner {
-  background-color: var(--bg-elevated) !important;
-  border-color: var(--gray-300) !important;
-}
-
-.dark-mode .ant-checkbox-checked .ant-checkbox-inner {
-  background-color: var(--primary-color) !important;
-  border-color: var(--primary-color) !important;
-}
-
-.dark-mode .ant-checkbox-wrapper {
-  color: var(--text-primary) !important;
-}
-
-.dark-mode .ant-select-selection-item,
-.dark-mode .ant-select-selection-placeholder {
-  color: var(--text-primary) !important;
-}
-
-.dark-mode .ant-select-selection-placeholder {
-  color: var(--text-light) !important;
 }

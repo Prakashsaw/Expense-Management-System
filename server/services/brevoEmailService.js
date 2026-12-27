@@ -2,9 +2,9 @@ const SibApiV3Sdk = require('@getbrevo/brevo');
 
 /**
  * Global Mailer Wrapper for Brevo API
- * @param {Object} options - { to, subject, html }
+ * @param {Object} options - { to, subject, html, replyTo, headers }
  */
-const sendMailThroughBrevo = async ({ to, subject, html }) => {
+const sendMailThroughBrevo = async ({ to, subject, html, replyTo = null, headers = null }) => {
   // 1. Instantiate the API class directly
   const apiInstance = new SibApiV3Sdk.TransactionalEmailsApi();
 
@@ -27,6 +27,15 @@ const sendMailThroughBrevo = async ({ to, subject, html }) => {
     name: "Expense Management System", 
     email: process.env.EMAIL_FROM 
   };
+
+  if (replyTo) {
+    sendSmtpEmail.replyTo =
+      typeof replyTo === "string" ? { email: replyTo } : replyTo;
+  }
+
+  if (headers && typeof headers === "object" && Object.keys(headers).length > 0) {
+    sendSmtpEmail.headers = headers;
+  }
 
   try {
     // 4. Send the email

@@ -7,6 +7,11 @@ import {
   SafetyCertificateOutlined,
   ArrowUpOutlined,
   ExportOutlined,
+  LinkedinOutlined,
+  GithubOutlined,
+  FacebookOutlined,
+  InstagramOutlined,
+  TwitterOutlined,
 } from "@ant-design/icons";
 import logo from "../../Images/logo.png";
 import "./Footer.css";
@@ -102,6 +107,7 @@ const Footer = () => {
           <div className="footer-col">
             <h4 className="footer-heading">Support &amp; Legal</h4>
             <ul className="footer-links">
+              <li><Link to="/faq">FAQ</Link></li>
               <li><Link to="/contact-us">Contact Us</Link></li>
               <li><Link to="/terms-conditions">Terms &amp; Conditions</Link></li>
               <li><Link to="/privacy-policy">Privacy Policy</Link></li>
@@ -111,6 +117,63 @@ const Footer = () => {
                   <li><Link to="/user/user-profile">My Profile</Link></li>
                 </>
               )}
+            </ul>
+          </div>
+
+          {/* Column 4: Socials */}
+          <div className="footer-col">
+            <h4 className="footer-heading">Socials</h4>
+            <ul className="footer-links footer-socials-list">
+              <li>
+                <a
+                  href="https://www.linkedin.com/in/prakash-saw-5b1215220/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="LinkedIn"
+                >
+                  <LinkedinOutlined className="footer-social-icon" /> LinkedIn
+                </a>
+              </li>
+              <li>
+                <a
+                  href="https://github.com/Prakashsaw"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="GitHub"
+                >
+                  <GithubOutlined className="footer-social-icon" /> GitHub
+                </a>
+              </li>
+              <li>
+                <a
+                  href="https://www.facebook.com/prakash.saw.217206/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Facebook"
+                >
+                  <FacebookOutlined className="footer-social-icon" /> Facebook
+                </a>
+              </li>
+              <li>
+                <a
+                  href="https://www.instagram.com/_prakash8873/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Instagram"
+                >
+                  <InstagramOutlined className="footer-social-icon" /> Instagram
+                </a>
+              </li>
+              <li>
+                <a
+                  href="https://x.com/prakash_saw1"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="X (Twitter)"
+                >
+                  <TwitterOutlined className="footer-social-icon" /> X (Twitter)
+                </a>
+              </li>
               <li>
                 <a
                   href="https://prakashsaw.netlify.app/"
@@ -118,13 +181,13 @@ const Footer = () => {
                   rel="noopener noreferrer"
                   className="footer-external-link"
                 >
-                  About Creator <ExportOutlined style={{ fontSize: 11 }} />
+                  <ExportOutlined className="footer-social-icon" /> About Creator
                 </a>
               </li>
             </ul>
           </div>
 
-          {/* Column 4: Contact Info */}
+          {/* Column 5: Contact Info */}
           <div className="footer-col">
             <h4 className="footer-heading">Contact</h4>
             <ul className="footer-contact-list">

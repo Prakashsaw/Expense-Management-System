@@ -44,8 +44,14 @@
 
 .app-footer-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) repeat(2, minmax(0, 0.95fr)) minmax(0, 1.4fr);
-  gap: 36px;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.85fr) minmax(0, 0.9fr) minmax(0, 0.88fr) minmax(0, 1.32fr);
+  gap: 28px;
+}
+
+.footer-social-icon {
+  font-size: 14px;
+  color: #60a5fa;
+  flex-shrink: 0;
 }
 
 .footer-col {
@@ -247,10 +253,17 @@
 }
 
 /* Responsive */
-@media screen and (max-width: 1024px) {
+@media screen and (max-width: 1120px) {
+  .app-footer-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 28px;
+  }
+}
+
+@media screen and (max-width: 768px) {
   .app-footer-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 28px;
+    gap: 26px;
   }
 }
 

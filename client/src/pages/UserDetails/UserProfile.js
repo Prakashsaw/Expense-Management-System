@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import Layout from "../../components/Layout/Layout";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { getResponseError } from "../../utils/getResponseError";
-import { message, Card, Tag, Button, Input, Select, Spin, Alert, Modal, Form, Progress, Popconfirm } from "antd";
+import { message, Card, Tag, Button, Input, Select, Spin, Alert, Modal, Form, Progress, Popconfirm, Switch } from "antd";
 import {
   UserOutlined,
   MailOutlined,
@@ -98,6 +98,9 @@ const UserProfile = () => {
   const [submittingDeletion, setSubmittingDeletion] = useState(false);
   const [cancellingDeletion, setCancellingDeletion] = useState(false);
   const [deletionError, setDeletionError] = useState(null);
+  // Email notification preferences (product updates opt-in/out)
+  const [productUpdatesEnabled, setProductUpdatesEnabled] = useState(true);
+  const [updatingEmailPref, setUpdatingEmailPref] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState(
     searchParams.get("tab") === "security" ? "security" : "details"
@@ -182,6 +185,23 @@ const UserProfile = () => {
           setDeletionRequest(delRes.data?.deletionRequest || null);
         } catch {
           setDeletionRequest(null);
+        }
+
+        // Fetch product-update email preference
+        try {
+          const prefRes = await axios.get(
+            `${BASE_URL}/api/v1/users/email-preferences`,
+            {
+              headers: {
+                Authorization: `Bearer ${user.token}`,
+              },
+            }
+          );
+          if (typeof prefRes.data?.productUpdatesEnabled === "boolean") {
+            setProductUpdatesEnabled(prefRes.data.productUpdatesEnabled);
+          }
+        } catch {
+          // keep default true
         }
 
         setLoading(false);
@@ -614,6 +634,28 @@ const UserProfile = () => {
       message.error(errMsg);
     } finally {
       setSubmittingDeletion(false);
+    }
+  };
+
+  const handleToggleProductUpdates = async (checked) => {
+    try {
+      setUpdatingEmailPref(true);
+      const user = JSON.parse(localStorage.getItem("user"));
+      const { data } = await axios.post(
+        `${BASE_URL}/api/v1/users/email-preferences`,
+        { productUpdatesEnabled: checked },
+        {
+          headers: { Authorization: `Bearer ${user.token}` },
+        }
+      );
+      if (data.status === "success") {
+        setProductUpdatesEnabled(Boolean(data.productUpdatesEnabled));
+        message.success(data.message);
+      }
+    } catch (error) {
+      message.error(getResponseError(error) || "Failed to update email preference.");
+    } finally {
+      setUpdatingEmailPref(false);
     }
   };
 
@@ -1325,6 +1367,29 @@ const UserProfile = () => {
                         </div>
                       </Form>
                     )}
+                  </div>
+                </div>
+
+                {/* Email Preferences — Product Update Announcements */}
+                <div className="security-section-card">
+                  <div className="security-section-head" style={{ marginBottom: 0 }}>
+                    <div>
+                      <h3>
+                        <MailOutlined /> Email Preferences
+                      </h3>
+                      <p>
+                        Receive occasional feature announcements and upgrade highlights
+                        (max once every 60 days). Critical OTP, password reset, bill reminder,
+                        and security emails are always sent.
+                      </p>
+                    </div>
+                    <Switch
+                      checked={productUpdatesEnabled}
+                      loading={updatingEmailPref}
+                      onChange={handleToggleProductUpdates}
+                      checkedChildren="Subscribed"
+                      unCheckedChildren="Unsubscribed"
+                    />
                   </div>
                 </div>
 

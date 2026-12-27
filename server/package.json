@@ -8,6 +8,9 @@
     "server": "nodemon server.js",
     "dev": "nodemon server.js"
   },
+  "engines": {
+    "node": ">=20.19.0"
+  },
   "keywords": [],
   "author": "Prakash",
   "license": "MIT",
@@ -29,8 +32,10 @@
     "node-cron": "^4.2.1",
     "nodemailer": "^4.7.0",
     "nodemon": "^3.0.3",
+    "otpauth": "^9.6.0",
     "passport": "^0.7.0",
     "passport-google-oauth20": "^2.0.0",
+    "qrcode": "^1.5.4",
     "resend": "^6.7.0",
     "validator": "^13.11.0"
   }

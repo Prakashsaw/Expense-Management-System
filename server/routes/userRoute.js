@@ -26,6 +26,11 @@ const {
   requestAccountDeletion,
   cancelAccountDeletion,
 } = require("../controllers/accountDeletionController");
+const {
+  handleUnsubscribeByToken,
+  getEmailPreferences,
+  updateEmailPreferences,
+} = require("../controllers/announcementController");
 
 //router object
 const router = express.Router();
@@ -77,10 +82,18 @@ router.post("/verify-secondary-email-otp", checkUserAuth, verifySecondaryEmailOT
 // POST : REMOVE SECONDARY EMAIL
 router.post("/remove-secondary-email", checkUserAuth, removeSecondaryEmail);
 
+// Public 1-click unsubscribe for product update announcements
+router.get("/email-unsubscribe", handleUnsubscribeByToken);
+router.post("/email-unsubscribe", handleUnsubscribeByToken);
+
 // Account Deletion Scheduling (7-day grace period with daily reminders)
 router.get("/account-deletion-status", checkUserAuth, getAccountDeletionStatus);
 router.post("/request-account-deletion", checkUserAuth, requestAccountDeletion);
 router.delete("/cancel-account-deletion", checkUserAuth, cancelAccountDeletion);
+
+// Email Preferences (Product Updates opt-in / opt-out)
+router.get("/email-preferences", checkUserAuth, getEmailPreferences);
+router.post("/email-preferences", checkUserAuth, updateEmailPreferences);
 
 // Export the router
 module.exports = router;

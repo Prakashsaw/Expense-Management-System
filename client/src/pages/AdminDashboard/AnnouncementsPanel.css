@@ -1,0 +1,232 @@
+.ann-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.ann-panel > * {
+  flex-shrink: 0;
+}
+
+.ann-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ann-parsed-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.ann-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+}
+
+.ann-chip-list.invalid {
+  border-color: rgba(220, 38, 38, 0.35);
+  background: rgba(220, 38, 38, 0.06);
+}
+
+.ann-options-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ann-option-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+}
+
+.ann-option-card .ant-checkbox-wrapper {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.ann-option-desc {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  padding-left: 24px;
+}
+
+.ann-quota-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.ann-subtitle {
+  margin: 6px 0 0;
+  font-size: 0.88rem;
+  color: var(--text-secondary);
+  max-width: 720px;
+}
+
+.ann-progress-wrap {
+  margin-bottom: 20px;
+}
+
+.ann-progress-labels {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 0.86rem;
+  color: var(--text-primary);
+}
+
+.ann-remaining {
+  font-weight: 700;
+  color: var(--primary-color);
+}
+
+.ann-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ann-kpi-box {
+  padding: 15px 16px;
+  border-radius: 12px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.ann-kpi-box.success {
+  border-color: rgba(5, 150, 105, 0.35);
+}
+
+.ann-kpi-box.warning {
+  border-color: rgba(217, 119, 6, 0.35);
+}
+
+.ann-kpi-box.clickable {
+  cursor: pointer;
+  transition: border-color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
+}
+
+.ann-kpi-box.clickable:hover {
+  border-color: var(--primary-color);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-sm);
+}
+
+.ann-kpi-link {
+  color: var(--primary-color);
+  font-weight: 600;
+}
+
+.ann-kpi-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ann-kpi-value {
+  font-size: 1.45rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.ann-kpi-sub {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.ann-section-heading {
+  margin: 0 0 16px;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ann-form-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 260px) minmax(0, 1fr);
+  gap: 16px;
+}
+
+.ann-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ann-field.full {
+  grid-column: 1 / -1;
+}
+
+.ann-field label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.ann-info-note {
+  justify-content: flex-end;
+}
+
+.ann-actions {
+  margin-top: 18px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+@media screen and (max-width: 960px) {
+  .ann-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ann-form-grid,
+  .ann-options-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media screen and (max-width: 560px) {
+  .ann-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ann-actions button {
+    width: 100%;
+  }
+}

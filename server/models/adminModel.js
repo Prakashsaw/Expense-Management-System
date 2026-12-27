@@ -54,6 +54,43 @@ const adminSchema = new mongoose.Schema(
       reviewedAt: { type: Date, default: null },
       reviewedBy: { type: String, default: null },
     },
+    // Two-Factor Authentication (TOTP Authenticator App + single-use Backup Codes)
+    totpEnabled: {
+      type: Boolean,
+      default: false,
+    },
+    totpSecretEncrypted: {
+      type: String,
+      default: null,
+    },
+    pendingTotpSecretEncrypted: {
+      type: String,
+      default: null,
+    },
+    totpEnabledAt: {
+      type: Date,
+      default: null,
+    },
+    lastUsedTotpStep: {
+      type: Number,
+      default: null,
+    },
+    backupCodes: [
+      {
+        codeHash: { type: String, required: true },
+        used: { type: Boolean, default: false },
+        usedAt: { type: Date, default: null },
+      },
+    ],
+    // Brute-force lockout tracking (Step 1 & Step 2)
+    failedLoginAttempts: {
+      type: Number,
+      default: 0,
+    },
+    lockUntil: {
+      type: Date,
+      default: null,
+    },
     lastLogin: {
       type: Date,
     },

@@ -72,6 +72,14 @@ const googleAuthUserSchema = new mongoose.Schema(
       type: String,
       default: null,
     },
+    productUpdatesUnsubscribed: {
+      type: Boolean,
+      default: false,
+    },
+    productUpdatesUnsubscribedAt: {
+      type: Date,
+      default: null,
+    },
   },
   { timestamps: true }
 );

@@ -14,7 +14,7 @@ import { getResponseError } from "../../utils/getResponseError";
 import { BASE_URL } from "../../utils/baseURL";
 import "./ContactUs.css";
 
-const ContactUs = () => {
+const ContactUs = ({ embedded = false }) => {
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -83,7 +83,7 @@ const ContactUs = () => {
       message.success("Message sent successfully!");
       setFormData((prev) => ({ ...prev, message: "" }));
 
-      if (!isLoggedIn) {
+      if (!isLoggedIn && !embedded) {
         setTimeout(() => {
           navigate("/");
         }, 2000);
@@ -96,11 +96,9 @@ const ContactUs = () => {
     }
   };
 
-  return (
-    <PublicOrAuthLayout>
-      <div className="contact-page-shell">
-        <div className="contact-card">
-          {/* Left Info Panel */}
+  const cardContent = (
+    <div className={`contact-card ${embedded ? "contact-embedded-card" : ""}`}>
+      {/* Left Info Panel */}
           <aside className="contact-info-panel">
             <div>
               <span className="contact-eyebrow">Support &amp; Feedback</span>
@@ -254,8 +252,16 @@ const ContactUs = () => {
               </Button>
             </form>
           </section>
-        </div>
-      </div>
+    </div>
+  );
+
+  if (embedded) {
+    return cardContent;
+  }
+
+  return (
+    <PublicOrAuthLayout>
+      <div className="contact-page-shell">{cardContent}</div>
     </PublicOrAuthLayout>
   );
 };

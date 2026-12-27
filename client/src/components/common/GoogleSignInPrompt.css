@@ -1,0 +1,157 @@
+/* ============================================
+   FLOATING "CONTINUE WITH GOOGLE" PROMPT (OPTION 3A)
+   One-Tap inspired card, Nordic Trust Light & Dark native
+   ============================================ */
+
+.google-prompt-card {
+  position: fixed;
+  top: 78px;
+  right: 22px;
+  z-index: 1028;
+  width: 318px;
+  max-width: calc(100vw - 28px);
+  padding: 16px 18px 14px;
+  border-radius: 16px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-xl);
+  animation: googlePromptSlideIn 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes googlePromptSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.google-prompt-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.google-prompt-brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.google-prompt-logo {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  object-fit: cover;
+  border: 1px solid var(--border-subtle);
+}
+
+.google-prompt-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 150ms ease, color 150ms ease;
+}
+
+.google-prompt-close:hover {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+}
+
+.google-prompt-desc {
+  margin: 0 0 13px;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.google-prompt-btn {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: border-color 150ms ease, background 150ms ease, transform 150ms ease;
+}
+
+.google-prompt-btn:hover {
+  background: var(--bg-primary);
+  border-color: var(--primary-color);
+  color: var(--text-primary);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
+}
+
+.google-prompt-footer {
+  margin-top: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 0.78rem;
+}
+
+.google-prompt-footer a {
+  color: var(--primary-color);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.google-prompt-footer a:hover {
+  text-decoration: underline;
+}
+
+.google-prompt-sep {
+  color: var(--text-light);
+}
+
+.google-prompt-note {
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 0.71rem;
+  color: var(--text-light);
+  text-align: center;
+  line-height: 1.45;
+}
+
+.google-prompt-note a {
+  color: var(--text-secondary);
+  text-decoration: underline;
+}
+
+/* Mobile: sleek bottom toast card so it never covers hero/header */
+@media screen and (max-width: 640px) {
+  .google-prompt-card {
+    top: auto;
+    bottom: 14px;
+    left: 14px;
+    right: 14px;
+    width: auto;
+    max-width: none;
+  }
+}

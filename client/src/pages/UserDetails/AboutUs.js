@@ -50,15 +50,13 @@ const FEATURES = [
   },
 ];
 
-const AboutUs = () => {
+const AboutUs = ({ embedded = false }) => {
   const isLoggedIn = Boolean(localStorage.getItem("user"));
 
-  return (
-    <PublicOrAuthLayout>
-      <div className="about-page-shell">
-        <div className="about-container">
-          {/* Hero Section */}
-          <section className="about-hero">
+  const content = (
+    <div className={`about-container ${embedded ? "about-embedded" : ""}`}>
+      {/* Hero Section */}
+      <section className="about-hero">
             <span className="about-eyebrow">
               <SafetyCertificateOutlined /> About ExpensePro
             </span>
@@ -138,35 +136,45 @@ const AboutUs = () => {
             </div>
           </section>
 
-          {/* Bottom Contact & CTA Banner */}
-          <section className="about-cta-banner">
-            <div className="about-cta-info">
-              <h2>Get in touch with our team</h2>
-              <p>
-                <EnvironmentOutlined /> BCIT Park, Bangalore, Karnataka, India 560064
-              </p>
-              <p>
-                <MailOutlined />{" "}
-                <a href="mailto:info.prakash.company@gmail.com">
-                  info.prakash.company@gmail.com
-                </a>
-              </p>
-            </div>
-            <div className="about-cta-actions">
-              <Link to="/contact-us" className="about-btn secondary">
-                Contact Us
-              </Link>
-              <Link
-                to={isLoggedIn ? "/user" : "/register"}
-                className="about-btn primary"
-              >
-                {isLoggedIn ? "Go to Dashboard" : "Get Started Free"}{" "}
-                <ArrowRightOutlined />
-              </Link>
-            </div>
-          </section>
-        </div>
-      </div>
+          {/* Bottom Contact & CTA Banner (hidden when embedded on Home which already has Contact + CTA) */}
+          {!embedded && (
+            <section className="about-cta-banner">
+              <div className="about-cta-info">
+                <h2>Get in touch with our team</h2>
+                <p>
+                  <EnvironmentOutlined /> BCIT Park, Bangalore, Karnataka, India 560064
+                </p>
+                <p>
+                  <MailOutlined />{" "}
+                  <a href="mailto:info.prakash.company@gmail.com">
+                    info.prakash.company@gmail.com
+                  </a>
+                </p>
+              </div>
+              <div className="about-cta-actions">
+                <Link to="/contact-us" className="about-btn secondary">
+                  Contact Us
+                </Link>
+                <Link
+                  to={isLoggedIn ? "/user" : "/register"}
+                  className="about-btn primary"
+                >
+                  {isLoggedIn ? "Go to Dashboard" : "Get Started Free"}{" "}
+                  <ArrowRightOutlined />
+                </Link>
+              </div>
+            </section>
+          )}
+    </div>
+  );
+
+  if (embedded) {
+    return content;
+  }
+
+  return (
+    <PublicOrAuthLayout>
+      <div className="about-page-shell">{content}</div>
     </PublicOrAuthLayout>
   );
 };

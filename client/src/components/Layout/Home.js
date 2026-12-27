@@ -1,6 +1,6 @@
 import React, { useEffect } from "react";
 import Header1 from "./Header1";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import {
   AreaChartOutlined,
   WalletOutlined,
@@ -12,6 +12,10 @@ import {
   SafetyCertificateOutlined,
 } from "@ant-design/icons";
 import Footer from "./Footer";
+import AboutUs from "../../pages/UserDetails/AboutUs";
+import FAQ from "../../pages/FAQ/FAQ";
+import ContactUs from "../../pages/UserDetails/ContactUs";
+import GoogleSignInPrompt from "../common/GoogleSignInPrompt";
 import "./Home.css";
 import homepageImg from "../../../src/Images/homepage-img.png";
 
@@ -60,6 +64,7 @@ const FEATURES = [
 
 const Home = () => {
   const navigate = useNavigate();
+  const location = useLocation();
 
   useEffect(() => {
     if (localStorage.getItem("user")) {
@@ -67,12 +72,25 @@ const Home = () => {
     }
   }, [navigate]);
 
+  // Smooth scroll to #about or #contact when arriving via hash link (e.g., from /login)
+  useEffect(() => {
+    if (!location.hash) return;
+    const id = location.hash.replace("#", "");
+    const el = document.getElementById(id);
+    if (el) {
+      setTimeout(() => {
+        el.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 100);
+    }
+  }, [location.hash]);
+
   return (
     <>
       <Header1 />
+      <GoogleSignInPrompt />
       <div className="mt-0">
         <div className="home">
-          <section className="hero-section">
+          <section id="home" className="hero-section">
             <div className="hero">
               <span className="hero-badge">Personal & Group Finance Platform</span>
               <h2>Take Complete Control of Your Finances</h2>
@@ -110,6 +128,21 @@ const Home = () => {
                 </div>
               ))}
             </div>
+          </section>
+
+          {/* Embedded About Section */}
+          <section id="about" className="home-embedded-section">
+            <AboutUs embedded />
+          </section>
+
+          {/* Compact 6-item FAQ Teaser */}
+          <section id="faq" className="home-embedded-section">
+            <FAQ embedded />
+          </section>
+
+          {/* Embedded Contact Section */}
+          <section id="contact" className="home-embedded-section">
+            <ContactUs embedded />
           </section>
 
           {/* Bottom Call-To-Action Banner */}

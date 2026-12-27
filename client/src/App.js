@@ -20,6 +20,8 @@ import SendOTPAndVerifyPhone from "./pages/OTPPhoneVerification/SendOTPAndVerify
 import OTPVerifiedSuccess from "./pages/OTPEmailVerification/OTPVerifiedSuccess";
 import ContactUs from "./pages/UserDetails/ContactUs";
 import AboutUs from "./pages/UserDetails/AboutUs";
+import FAQ from "./pages/FAQ/FAQ";
+import Unsubscribe from "./pages/Unsubscribe/Unsubscribe";
 import CategoryManagement from "./pages/UserDetails/CategoryManagement";
 import BudgetManagement from "./pages/UserDetails/BudgetManagement";
 import BillManagement from "./pages/UserDetails/BillManagement";
@@ -147,6 +149,8 @@ function App() {
         <Route path="/otp-verified-success" element={<OTPVerifiedSuccess />} />
         <Route path="/contact-us" element={<ContactUs />} />
         <Route path="/about-us" element={<AboutUs />} />
+        <Route path="/faq" element={<FAQ />} />
+        <Route path="/unsubscribe" element={<Unsubscribe />} />
         <Route path="/admin/login" element={<AdminLogin />} />
         <Route path="/admin/request-access" element={<RequestForAdminAccess />} />
         <Route path="/admin/dashboard" element={<AdminDashboard />} />

@@ -21,6 +21,43 @@ export const formatCurrency = (value, { decimals = false } = {}) => {
   return decimals ? inrFormatter.format(num) : inrCompactFormatter.format(num);
 };
 
+const usdFormatter = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  maximumFractionDigits: 0,
+});
+
+/**
+ * Format a numeric value as full USD currency (e.g., $11,126,724,774).
+ */
+export const formatUSD = (value) => {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return "$0";
+  return usdFormatter.format(num);
+};
+
+/**
+ * Format large numeric values in compact USD notation (K, M, B, T).
+ * Example: 2079802608 -> "$2.08B", 12000000000 -> "$12B"
+ */
+export const formatCompactUSD = (value, maxDecimals = 2) => {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return "$0";
+  const sign = num < 0 ? "-" : "";
+  const abs = Math.abs(num);
+
+  const fmt = (n, suffix) => {
+    const fixed = n.toFixed(maxDecimals).replace(/\.?0+$/, "");
+    return `${sign}$${fixed}${suffix}`;
+  };
+
+  if (abs >= 1e12) return fmt(abs / 1e12, "T");
+  if (abs >= 1e9) return fmt(abs / 1e9, "B");
+  if (abs >= 1e6) return fmt(abs / 1e6, "M");
+  if (abs >= 1e3) return fmt(abs / 1e3, "K");
+  return `${sign}$${Math.round(abs).toLocaleString("en-US")}`;
+};
+
 /**
  * Safely compute percentage without returning NaN or Infinity.
  */

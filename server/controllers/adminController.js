@@ -14,10 +14,16 @@ const adminDeactivationRequestedEmail = require("../utils/emailTemplates/adminDe
 const adminAccountDeactivatedEmail = require("../utils/emailTemplates/adminAccountDeactivatedEmail");
 const adminDeactivationRejectedEmail = require("../utils/emailTemplates/adminDeactivationRejectedEmail");
 const adminAccountReactivatedEmail = require("../utils/emailTemplates/adminAccountReactivatedEmail");
+const contactReplyEmail = require("../utils/emailTemplates/contactReplyEmail");
 const sendMailThroughBrevo = require("../services/brevoEmailService");
 const axios = require("axios");
 const jwt = require("jsonwebtoken");
 const { parsePhoneInput } = require("../utils/phoneUtils");
+const {
+  timingSafeStringEqual,
+  recordFailedAttemptAndMaybeLock,
+  createLoginChallenge,
+} = require("./adminTwoFactorController");
 
 // Request Admin Access
 const requestAdminAccess = async (req, res) => {
@@ -134,17 +140,41 @@ const adminLogin = async (req, res) => {
       });
     }
 
-    // Find admin by email and key (without checking isActive first)
-    const admin = await adminModel.findOne({
-      email: email.toLowerCase().trim(),
-      adminKey: adminKey,
-      isRequestApproved: true, // Only allow login if request is approved
-    });
+    const normalizedEmail = email.toLowerCase().trim();
 
-    if (!admin) {
+    // Find admin by email first so we can enforce lockout tracking accurately
+    const admin = await adminModel.findOne({ email: normalizedEmail });
+
+    if (!admin || !admin.isRequestApproved) {
       return res.status(401).json({
         status: "failed",
         message: "Invalid email or admin key, or your request has not been approved yet!",
+      });
+    }
+
+    // Check temporary brute-force lockout
+    if (admin.lockUntil && new Date(admin.lockUntil).getTime() > Date.now()) {
+      const minsLeft = Math.ceil((new Date(admin.lockUntil).getTime() - Date.now()) / 60000);
+      return res.status(429).json({
+        status: "failed",
+        message: `Account temporarily locked due to too many failed attempts. Try again in ${minsLeft} minute${minsLeft === 1 ? "" : "s"}.`,
+      });
+    }
+
+    // Constant-time comparison of the 16-char admin key
+    if (!timingSafeStringEqual(adminKey, admin.adminKey || "")) {
+      const ipAddress =
+        (typeof req.headers["x-forwarded-for"] === "string"
+          ? req.headers["x-forwarded-for"].split(",")[0].trim()
+          : null) ||
+        req.ip ||
+        "Unknown";
+      const lockInfo = await recordFailedAttemptAndMaybeLock(admin, ipAddress);
+      return res.status(lockInfo.locked ? 429 : 401).json({
+        status: "failed",
+        message: lockInfo.locked
+          ? `Too many failed login attempts. Your account is locked for ${lockInfo.lockMinutes} minutes.`
+          : "Invalid email or admin key, or your request has not been approved yet!",
       });
     }
 
@@ -165,33 +195,13 @@ const adminLogin = async (req, res) => {
       admin.role = "SUPER_ADMIN";
     }
 
-    // Update last login
-    admin.lastLogin = new Date();
+    // Step 1 passed — reset failed counter and issue Step 2 2FA challenge (NO session JWT yet!)
+    admin.failedLoginAttempts = 0;
+    admin.lockUntil = null;
     await admin.save();
 
-    const adminRole = admin.role || "ADMIN";
-
-    // Sign JWT for subsequent authenticated admin requests
-    const token = jwt.sign(
-      { adminId: admin.adminId, role: adminRole },
-      process.env.JWT_SECRETE_KEY,
-      { expiresIn: "1d" }
-    );
-
-    // Return admin data (excluding sensitive info like adminKey)
-    return res.status(200).json({
-      status: "success",
-      message: "Admin login successful!",
-      token,
-      admin: {
-        adminId: admin.adminId,
-        email: admin.email,
-        name: admin.name,
-        role: adminRole,
-        deactivationRequest: admin.deactivationRequest || { isPending: false },
-        token,
-      },
-    });
+    const challengePayload = await createLoginChallenge({ admin, req });
+    return res.status(200).json(challengePayload);
   } catch (error) {
     console.error("Admin login error:", error);
     return res.status(500).json({
@@ -418,6 +428,11 @@ const getAdminProfile = async (req, res) => {
         isPhoneVerified: admin.isPhoneVerified || false,
         isRequestApproved: admin.isRequestApproved,
         isActive: admin.isActive,
+        totpEnabled: Boolean(admin.totpEnabled),
+        totpEnabledAt: admin.totpEnabledAt || null,
+        backupCodesRemaining: Array.isArray(admin.backupCodes)
+          ? admin.backupCodes.filter((c) => c && !c.used).length
+          : 0,
         createdAt: admin.createdAt,
         lastLogin: admin.lastLogin,
       },
@@ -428,6 +443,88 @@ const getAdminProfile = async (req, res) => {
       status: "failed",
       message: "Failed to fetch admin profile.",
       error: error.message,
+    });
+  }
+};
+
+// Update Admin / Super Admin Name
+const updateAdminName = async (req, res) => {
+  try {
+    const adminId = req.admin?.adminId;
+    if (!adminId) {
+      return res.status(401).json({
+        status: "failed",
+        message: "Unauthorized: Invalid admin session!",
+      });
+    }
+
+    const rawName = (req.body?.name || "").toString().replace(/\s+/g, " ").trim();
+
+    if (!rawName || rawName.length <= 3) {
+      return res.status(400).json({
+        status: "failed",
+        message: "Name must be greater than 3 characters long.",
+      });
+    }
+
+    if (rawName.length > 60) {
+      return res.status(400).json({
+        status: "failed",
+        message: "Name cannot exceed 60 characters.",
+      });
+    }
+
+    const validNameRegex = /^[A-Za-z][A-Za-z\s.'-]*$/;
+    if (!validNameRegex.test(rawName)) {
+      return res.status(400).json({
+        status: "failed",
+        message: "Name can contain only letters, spaces, dots, apostrophes, and hyphens.",
+      });
+    }
+
+    const admin = await adminModel.findOne({
+      adminId,
+      isActive: true,
+    });
+
+    if (!admin) {
+      return res.status(404).json({
+        status: "failed",
+        message: "Invalid or inactive admin account.",
+      });
+    }
+
+    admin.name = rawName;
+    await admin.save();
+
+    return res.status(200).json({
+      status: "success",
+      message: "Name updated successfully!",
+      admin: {
+        adminId: admin.adminId,
+        email: admin.email,
+        name: admin.name,
+        role: admin.role || "ADMIN",
+        deactivationRequest: admin.deactivationRequest || { isPending: false },
+        phone: admin.phone,
+        phoneCountryCode: admin.phoneCountryCode || "+91",
+        isPhoneVerified: admin.isPhoneVerified || false,
+        isRequestApproved: admin.isRequestApproved,
+        isActive: admin.isActive,
+        totpEnabled: Boolean(admin.totpEnabled),
+        totpEnabledAt: admin.totpEnabledAt || null,
+        backupCodesRemaining: Array.isArray(admin.backupCodes)
+          ? admin.backupCodes.filter((c) => c && !c.used).length
+          : 0,
+        createdAt: admin.createdAt,
+        lastLogin: admin.lastLogin,
+      },
+    });
+  } catch (error) {
+    console.error("updateAdminName error:", error);
+    return res.status(500).json({
+      status: "failed",
+      message: "Failed to update name.",
     });
   }
 };
@@ -485,6 +582,11 @@ const updateAdminPhone = async (req, res) => {
         phone: admin.phone,
         isRequestApproved: admin.isRequestApproved,
         isActive: admin.isActive,
+        totpEnabled: Boolean(admin.totpEnabled),
+        totpEnabledAt: admin.totpEnabledAt || null,
+        backupCodesRemaining: Array.isArray(admin.backupCodes)
+          ? admin.backupCodes.filter((c) => c && !c.used).length
+          : 0,
         createdAt: admin.createdAt,
         lastLogin: admin.lastLogin,
       },
@@ -716,6 +818,11 @@ const verifyAdminPhoneOTP = async (req, res) => {
         isPhoneVerified: admin.isPhoneVerified,
         isRequestApproved: admin.isRequestApproved,
         isActive: admin.isActive,
+        totpEnabled: Boolean(admin.totpEnabled),
+        totpEnabledAt: admin.totpEnabledAt || null,
+        backupCodesRemaining: Array.isArray(admin.backupCodes)
+          ? admin.backupCodes.filter((c) => c && !c.used).length
+          : 0,
         createdAt: admin.createdAt,
         lastLogin: admin.lastLogin,
       },
@@ -776,11 +883,19 @@ const deactivateAdminAccount = async (req, res) => {
 // List all admin access requests (pending + approved)
 const getAdminRequests = async (req, res) => {
   try {
-    const requests = await adminModel
+    const rawRequests = await adminModel
       .find({})
-      .select("-adminKey")
+      .select("-adminKey -totpSecretEncrypted -pendingTotpSecretEncrypted")
       .sort({ isRequestApproved: 1, createdAt: -1 })
       .lean();
+
+    const requests = rawRequests.map(({ backupCodes, ...rest }) => ({
+      ...rest,
+      totpEnabled: Boolean(rest.totpEnabled),
+      backupCodesRemaining: Array.isArray(backupCodes)
+        ? backupCodes.filter((c) => c && !c.used).length
+        : 0,
+    }));
 
     return res.status(200).json({
       status: "success",
@@ -923,6 +1038,74 @@ const getContactMessages = async (req, res) => {
     return res.status(500).json({
       status: "failed",
       message: "Failed to fetch contact messages.",
+    });
+  }
+};
+
+// Reply directly to a Contact Us message via email (accessible to all active admins)
+const replyToContactMessage = async (req, res) => {
+  try {
+    const { messageId } = req.params;
+    const rawSubject = (req.body?.subject || "").toString().trim();
+    const replyText = (req.body?.replyMessage || "").toString().trim();
+
+    if (!replyText) {
+      return res.status(400).json({
+        status: "failed",
+        message: "Reply message cannot be empty.",
+      });
+    }
+
+    const msgDoc = await ContactUsMessageModel.findById(messageId);
+    if (!msgDoc) {
+      return res.status(404).json({
+        status: "failed",
+        message: "Contact message not found.",
+      });
+    }
+
+    const subject = rawSubject || "Re: Your Inquiry — ExpensePro Support";
+    const adminInfo = await adminModel
+      .findOne({ adminId: req.admin?.adminId })
+      .select("adminId name email")
+      .lean();
+
+    const repliedByName = adminInfo?.name || "ExpensePro Support Team";
+    const emailHtml = contactReplyEmail({
+      userName: msgDoc.name,
+      originalMessage: msgDoc.message,
+      replyMessage: replyText,
+      repliedByName,
+    });
+
+    await sendMailThroughBrevo({
+      to: msgDoc.email,
+      subject,
+      html: emailHtml,
+      replyTo: process.env.EMAIL_FROM || adminInfo?.email || undefined,
+    });
+
+    msgDoc.status = "REPLIED";
+    msgDoc.replySubject = subject;
+    msgDoc.replyText = replyText;
+    msgDoc.repliedAt = new Date();
+    msgDoc.repliedBy = {
+      adminId: adminInfo?.adminId || req.admin?.adminId || null,
+      name: repliedByName,
+      email: adminInfo?.email || null,
+    };
+    await msgDoc.save();
+
+    return res.status(200).json({
+      status: "success",
+      message: `Reply sent to ${msgDoc.email} successfully!`,
+      updatedMessage: msgDoc,
+    });
+  } catch (error) {
+    console.error("replyToContactMessage error:", error);
+    return res.status(500).json({
+      status: "failed",
+      message: "Failed to send email reply. Please verify Brevo email settings.",
     });
   }
 };
@@ -1277,6 +1460,7 @@ module.exports = {
   adminLogin,
   getDashboardData,
   getAdminProfile,
+  updateAdminName,
   updateAdminPhone,
   sendOTPForAdminPhoneVerification,
   verifyAdminPhoneOTP,
@@ -1285,6 +1469,7 @@ module.exports = {
   approveAdminRequest,
   rejectAdminRequest,
   getContactMessages,
+  replyToContactMessage,
   deleteContactMessage,
   requestSelfDeactivation,
   cancelSelfDeactivationRequest,

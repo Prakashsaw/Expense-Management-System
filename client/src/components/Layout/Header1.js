@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Dropdown } from "antd";
 import {
   MenuOutlined,
@@ -20,12 +20,39 @@ import ThemeToggle from "../common/ThemeToggle";
 const Header1 = () => {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [activeSection, setActiveSection] = useState("home");
   const location = useLocation();
+  const navigate = useNavigate();
 
   useEffect(() => {
     const user = localStorage.getItem("user");
     setIsLoggedIn(!!user);
   }, []);
+
+  // Track visible section on "/" landing page so navbar highlights Home / About / Contact on scroll
+  useEffect(() => {
+    if (location.pathname !== "/") return;
+    const ids = ["home", "about", "contact"];
+    const elements = ids
+      .map((id) => document.getElementById(id))
+      .filter(Boolean);
+    if (!elements.length || typeof IntersectionObserver === "undefined") return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((e) => e.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
+        if (visible[0]?.target?.id) {
+          setActiveSection(visible[0].target.id);
+        }
+      },
+      { threshold: [0.25, 0.5], rootMargin: "-72px 0px -30% 0px" }
+    );
+
+    elements.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, [location.pathname]);
 
   useEffect(() => {
     setMobileMenuOpen(false);
@@ -51,8 +78,41 @@ const Header1 = () => {
   }, [mobileMenuOpen]);
 
   const closeMenu = () => setMobileMenuOpen(false);
-  const isActive = (path) =>
-    path === "/" ? location.pathname === "/" : location.pathname.startsWith(path);
+  const isActive = (path) => {
+    if (location.pathname === "/") {
+      if (path === "/") return activeSection === "home";
+      if (path === "/about-us") return activeSection === "about";
+      if (path === "/contact-us") return activeSection === "contact";
+    }
+    return path === "/"
+      ? location.pathname === "/"
+      : location.pathname.startsWith(path);
+  };
+
+  const handleSectionNav = (e, sectionId, fallbackRoute) => {
+    closeMenu();
+    if (!isLoggedIn && (sectionId === "about" || sectionId === "contact" || sectionId === "home")) {
+      if (location.pathname === "/") {
+        e.preventDefault();
+        const el = document.getElementById(sectionId);
+        if (el) {
+          el.scrollIntoView({ behavior: "smooth", block: "start" });
+          setActiveSection(sectionId);
+        } else if (sectionId === "home") {
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+      } else if (sectionId !== "home") {
+        e.preventDefault();
+        navigate(`/#${sectionId}`);
+      }
+      return;
+    }
+    // Logged-in users keep standalone Sidebar-backed routes
+    if (fallbackRoute && location.pathname !== fallbackRoute) {
+      e.preventDefault();
+      navigate(fallbackRoute);
+    }
+  };
 
   const adminMenuItems = [
     {
@@ -93,18 +153,21 @@ const Header1 = () => {
             <div className="header1-nav-links">
               <Link
                 to="/"
+                onClick={(e) => handleSectionNav(e, "home", "/")}
                 className={`header1-link ${isActive("/") ? "active" : ""}`}
               >
                 Home
               </Link>
               <Link
                 to="/about-us"
+                onClick={(e) => handleSectionNav(e, "about", "/about-us")}
                 className={`header1-link ${isActive("/about-us") ? "active" : ""}`}
               >
                 About
               </Link>
               <Link
                 to="/contact-us"
+                onClick={(e) => handleSectionNav(e, "contact", "/contact-us")}
                 className={`header1-link ${isActive("/contact-us") ? "active" : ""}`}
               >
                 Contact
@@ -178,7 +241,7 @@ const Header1 = () => {
           <Link
             to="/"
             className={`header1-mobile-link ${isActive("/") ? "active" : ""}`}
-            onClick={closeMenu}
+            onClick={(e) => handleSectionNav(e, "home", "/")}
           >
             <HomeOutlined />
             <span>Home</span>
@@ -186,7 +249,7 @@ const Header1 = () => {
           <Link
             to="/about-us"
             className={`header1-mobile-link ${isActive("/about-us") ? "active" : ""}`}
-            onClick={closeMenu}
+            onClick={(e) => handleSectionNav(e, "about", "/about-us")}
           >
             <InfoCircleOutlined />
             <span>About</span>
@@ -194,7 +257,7 @@ const Header1 = () => {
           <Link
             to="/contact-us"
             className={`header1-mobile-link ${isActive("/contact-us") ? "active" : ""}`}
-            onClick={closeMenu}
+            onClick={(e) => handleSectionNav(e, "contact", "/contact-us")}
           >
             <MailOutlined />
             <span>Contact</span>
