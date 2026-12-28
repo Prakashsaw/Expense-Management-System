@@ -1856,13 +1856,32 @@ const AdminDashboard = () => {
         </div>
       </header>
 
-      {/* Mobile Slide-Down Admin Drawer */}
-      <div
+      {/* Mobile Left Slide-Over Admin Sidebar Drawer */}
+      <aside
         className={`admin-mobile-drawer ${mobileMenuOpen ? "open" : ""}`}
         aria-hidden={!mobileMenuOpen}
+        aria-label="Admin mobile navigation"
       >
+        <div className="admin-mobile-drawer-brand">
+          <div className="admin-sidebar-brand-left">
+            <img src={logo} alt="ExpensePro" className="admin-sidebar-logo" />
+            <div className="admin-sidebar-brand-text">
+              <span className="admin-sidebar-brand-title">ExpensePro</span>
+              <span className="admin-sidebar-brand-sub">Admin Console</span>
+            </div>
+          </div>
+          <button
+            type="button"
+            className="admin-mobile-close-btn"
+            onClick={() => setMobileMenuOpen(false)}
+            aria-label="Close navigation menu"
+          >
+            <CloseOutlined />
+          </button>
+        </div>
+
         <div className="admin-mobile-drawer-inner">
-          <div className="admin-mobile-section-label">Console Sections</div>
+          <div className="admin-mobile-section-label">Oversight</div>
           <button
             type="button"
             className={`admin-mobile-nav-item ${activeTab === "users" ? "active" : ""}`}
@@ -1890,6 +1909,7 @@ const AdminDashboard = () => {
           </button>
           {isSuperAdmin && (
             <>
+              <div className="admin-mobile-section-label" style={{ marginTop: 8 }}>Super Admin</div>
               <button
                 type="button"
                 className={`admin-mobile-nav-item ${activeTab === "deletions" ? "active" : ""}`}
@@ -1921,17 +1941,17 @@ const AdminDashboard = () => {
           <div className="admin-mobile-section-label">Account &amp; Actions</div>
           <button
             type="button"
-            className="admin-mobile-nav-item"
-            onClick={() => { setMobileMenuOpen(false); handleRefreshAll(); }}
+            className={`admin-mobile-nav-item ${activeTab === "profile" ? "active" : ""}`}
+            onClick={() => { setMobileMenuOpen(false); handleViewProfile(); }}
           >
-            <span><ReloadOutlined /> Refresh Data</span>
+            <span><ProfileOutlined /> Admin Profile</span>
           </button>
           <button
             type="button"
             className="admin-mobile-nav-item"
-            onClick={() => { setMobileMenuOpen(false); handleViewProfile(); }}
+            onClick={() => { setMobileMenuOpen(false); handleRefreshAll(); }}
           >
-            <span><ProfileOutlined /> Admin Profile</span>
+            <span><ReloadOutlined /> Refresh Data</span>
           </button>
           {!isSuperAdmin && (
             hasPendingSelfDeactivation ? (
@@ -1956,15 +1976,54 @@ const AdminDashboard = () => {
               </button>
             )
           )}
+        </div>
+
+        <div className="admin-mobile-drawer-footer">
           <button
             type="button"
-            className="admin-mobile-nav-item danger"
+            className="admin-sidebar-user admin-sidebar-user-btn"
+            onClick={() => { setMobileMenuOpen(false); handleViewProfile(); }}
+          >
+            <div className={`admin-sidebar-avatar ${isSuperAdmin ? "super" : "standard"}`}>
+              {(currentAdmin?.name || "A")
+                .trim()
+                .split(/\s+/)
+                .map((w) => w[0])
+                .slice(0, 2)
+                .join("")
+                .toUpperCase()}
+            </div>
+            <div className="admin-sidebar-user-info">
+              <span className="admin-sidebar-user-name">
+                {currentAdmin?.name || "Admin"}
+              </span>
+              <span
+                className={`admin-role-badge admin-sidebar-role-pill ${
+                  isSuperAdmin ? "super" : "standard"
+                }`}
+              >
+                {isSuperAdmin ? (
+                  <>
+                    <CrownOutlined /> Super Admin
+                  </>
+                ) : (
+                  <>
+                    <SafetyCertificateOutlined /> Admin
+                  </>
+                )}
+              </span>
+            </div>
+          </button>
+          <button
+            type="button"
+            className="admin-sidebar-logout-btn"
             onClick={() => { setMobileMenuOpen(false); setIsLogoutModalVisible(true); }}
           >
-            <span><LogoutOutlined /> Logout</span>
+            <LogoutOutlined />
+            <span>Logout</span>
           </button>
         </div>
-      </div>
+      </aside>
 
       <div className="admin-dashboard-content" ref={adminContentRef}>
         <div className="admin-dashboard-container">

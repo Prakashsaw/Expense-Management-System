@@ -10,6 +10,10 @@
   box-shadow: 0 24px 60px rgba(15, 23, 42, 0.24) !important;
 }
 
+.admin-session-modal .ant-modal-body {
+  padding: 0 !important;
+}
+
 .dark-mode .admin-session-modal .ant-modal-content {
   background: #131822 !important;
   border-color: rgba(96, 165, 250, 0.26) !important;
@@ -27,24 +31,24 @@
 }
 
 .admin-session-body {
-  padding: 28px 28px 24px;
+  padding: 24px 26px 22px;
   text-align: center;
 }
 
 .admin-session-icon-wrap {
   display: flex;
   justify-content: center;
-  margin-bottom: 16px;
+  margin-bottom: 14px;
 }
 
 .admin-session-icon-ring {
-  width: 60px;
-  height: 60px;
-  border-radius: 18px;
+  width: 54px;
+  height: 54px;
+  border-radius: 16px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 28px;
+  font-size: 26px;
   color: #d97706;
   background: linear-gradient(
     135deg,
@@ -53,6 +57,13 @@
   );
   border: 1px solid rgba(245, 158, 11, 0.36);
   box-shadow: 0 8px 22px rgba(245, 158, 11, 0.18);
+}
+
+.admin-session-icon-ring .anticon,
+.admin-session-icon-ring svg {
+  width: 26px;
+  height: 26px;
+  font-size: 26px;
 }
 
 .dark-mode .admin-session-icon-ring {
@@ -219,4 +230,87 @@
 .dark-mode .admin-session-logout-btn {
   color: #cbd5e1 !important;
   border-color: rgba(148, 163, 184, 0.28) !important;
+}
+
+/* Compact Responsive Sizing for Mobile & Short Viewports */
+@media screen and (max-width: 520px), screen and (max-height: 620px) {
+  .admin-session-modal {
+    max-width: calc(100vw - 24px) !important;
+    margin: 12px auto !important;
+  }
+
+  .admin-session-modal .ant-modal-content {
+    border-radius: 16px !important;
+  }
+
+  .admin-session-body {
+    padding: 18px 18px 16px;
+  }
+
+  .admin-session-icon-wrap {
+    margin-bottom: 10px;
+  }
+
+  .admin-session-icon-ring {
+    width: 44px;
+    height: 44px;
+    border-radius: 13px;
+  }
+
+  .admin-session-icon-ring .anticon,
+  .admin-session-icon-ring svg {
+    width: 22px;
+    height: 22px;
+    font-size: 22px;
+  }
+
+  .admin-session-title {
+    font-size: 1.1rem;
+    margin-bottom: 6px;
+  }
+
+  .admin-session-subtitle {
+    font-size: 0.82rem;
+    line-height: 1.45;
+    margin-bottom: 12px;
+  }
+
+  .admin-session-account-chip {
+    flex-wrap: wrap;
+    padding: 10px 12px;
+    gap: 6px 10px;
+    margin-bottom: 12px;
+  }
+
+  .admin-session-account-meta {
+    flex: 1 1 160px;
+  }
+
+  .admin-session-account-meta strong {
+    font-size: 0.84rem;
+  }
+
+  .admin-session-account-meta span {
+    font-size: 0.74rem;
+  }
+
+  .admin-session-countdown {
+    padding: 4px 10px;
+    margin-bottom: 14px;
+    font-size: 0.74rem;
+  }
+
+  .admin-session-actions {
+    gap: 8px;
+  }
+
+  .admin-session-stay-btn {
+    height: 40px !important;
+    font-size: 0.9rem !important;
+  }
+
+  .admin-session-logout-btn {
+    height: 38px !important;
+    font-size: 0.88rem !important;
+  }
 }

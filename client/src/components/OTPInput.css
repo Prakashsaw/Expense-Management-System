@@ -1,0 +1,89 @@
+/* Shared responsive OTP / TOTP 6-digit box styling (Light & Dark parity) */
+.otp-input-container {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
+.otp-input-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: 100%;
+}
+
+.otp-single-input {
+  width: 44px;
+  height: 48px;
+  border-radius: 10px;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  text-align: center;
+  font-size: 1.2rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+  padding: 0;
+  margin: 0;
+  transition: border-color 150ms ease, box-shadow 150ms ease, background 150ms ease;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.otp-single-input:hover:not(:disabled) {
+  border-color: #60a5fa;
+}
+
+.otp-single-input:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18);
+  background: #ffffff;
+}
+
+.otp-single-input:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.dark-mode .otp-single-input {
+  background: #11151c;
+  border-color: rgba(148, 163, 184, 0.28);
+  color: #f8fafc;
+}
+
+.dark-mode .otp-single-input:hover:not(:disabled) {
+  border-color: rgba(96, 165, 250, 0.65);
+}
+
+.dark-mode .otp-single-input:focus {
+  border-color: #60a5fa;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.26);
+  background: #171d27;
+}
+
+@media screen and (max-width: 420px) {
+  .otp-input-row {
+    gap: 6px;
+  }
+
+  .otp-single-input {
+    width: 40px;
+    height: 44px;
+    font-size: 1.1rem;
+    border-radius: 9px;
+  }
+}
+
+@media screen and (max-width: 340px) {
+  .otp-input-row {
+    gap: 4px;
+  }
+
+  .otp-single-input {
+    width: 36px;
+    height: 42px;
+    font-size: 1rem;
+  }
+}

@@ -778,13 +778,14 @@
   box-shadow: 0 8px 22px rgba(15, 23, 42, 0.08) !important;
 }
 
-.admin-kpi-tile.primary {
+.admin-kpi-tile.primary,
+.dark-mode .admin-kpi-tile.primary {
   background: linear-gradient(135deg, #0f2557 0%, #1e3a8a 58%, #1d4ed8 100%) !important;
-  border: 1px solid rgba(96, 165, 250, 0.3) !important;
-  box-shadow: 0 8px 24px rgba(30, 58, 138, 0.28) !important;
+  border: 1px solid rgba(96, 165, 250, 0.34) !important;
+  box-shadow: 0 8px 24px rgba(30, 58, 138, 0.32) !important;
 }
 
-.dark-mode .admin-kpi-tile {
+.dark-mode .admin-kpi-tile:not(.primary) {
   background: var(--bg-elevated, #171c24) !important;
   border-color: var(--border-subtle, #242c3a) !important;
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.22) !important;
@@ -862,29 +863,278 @@
   color: #94a3b8;
 }
 
-/* Light-Mode Admin Mobile Drawer Matching Palette */
+/* Mobile Left Slide-Over Admin Sidebar Drawer (Light + Dark) */
+.admin-mobile-backdrop {
+  display: none;
+}
+
 .admin-mobile-drawer {
-  background: linear-gradient(
-    180deg,
-    rgba(215, 229, 251, 0.98) 0%,
-    rgba(224, 235, 252, 0.98) 55%,
-    rgba(212, 239, 231, 0.98) 100%
-  ) !important;
-  border-bottom: 1px solid #cbd5e1 !important;
+  display: none;
+}
+
+@media screen and (max-width: 991px) {
+  .admin-mobile-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 1035;
+    background: rgba(15, 23, 42, 0.56);
+    backdrop-filter: blur(3px);
+  }
+
+  .admin-mobile-drawer {
+    display: flex !important;
+    flex-direction: column;
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    bottom: 0 !important;
+    right: auto !important;
+    width: 278px !important;
+    max-width: 84vw !important;
+    height: 100vh !important;
+    height: 100dvh !important;
+    max-height: none !important;
+    z-index: 1040 !important;
+    padding: 0 !important;
+    background: linear-gradient(
+      180deg,
+      #eef4fe 0%,
+      #f2f7fe 55%,
+      #edf8f4 100%
+    ) !important;
+    border-right: 1px solid #cbd5e1 !important;
+    border-bottom: none !important;
+    box-shadow: 10px 0 36px rgba(15, 23, 42, 0.18) !important;
+    transform: translateX(-104%) !important;
+    opacity: 1 !important;
+    pointer-events: none;
+    transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+  }
+
+  .admin-mobile-drawer.open {
+    transform: translateX(0) !important;
+    pointer-events: auto;
+  }
+
+  .dark-mode .admin-mobile-drawer {
+    background: linear-gradient(180deg, #0d1d3d 0%, #0b1830 55%, #091d2f 100%) !important;
+    border-right: 1px solid rgba(96, 165, 250, 0.24) !important;
+    box-shadow: 12px 0 42px rgba(0, 0, 0, 0.55) !important;
+  }
+
+  .admin-mobile-drawer-brand {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    height: 64px;
+    min-height: 64px;
+    padding: 0 14px 0 16px;
+    border-bottom: 1px solid #cbd5e1;
+    position: relative;
+    flex-shrink: 0;
+    background: linear-gradient(
+      90deg,
+      rgba(215, 229, 251, 0.92) 0%,
+      rgba(224, 235, 252, 0.92) 60%,
+      rgba(212, 239, 231, 0.92) 100%
+    );
+  }
+
+  .admin-mobile-drawer-brand::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2px;
+    background: linear-gradient(90deg, #2563eb 0%, #10b981 100%);
+  }
+
+  .dark-mode .admin-mobile-drawer-brand {
+    border-bottom-color: rgba(96, 165, 250, 0.24);
+    background: linear-gradient(
+      90deg,
+      rgba(11, 25, 54, 0.96) 0%,
+      rgba(16, 37, 75, 0.96) 60%,
+      rgba(11, 36, 56, 0.96) 100%
+    );
+  }
+
+  .admin-mobile-drawer-brand .admin-sidebar-brand-left {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .admin-mobile-drawer-brand .admin-sidebar-logo {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    object-fit: cover;
+    flex-shrink: 0;
+    border: 1px solid rgba(37, 99, 235, 0.25);
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
+  }
+
+  .admin-mobile-drawer-brand .admin-sidebar-brand-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.18;
+  }
+
+  .admin-mobile-drawer-brand .admin-sidebar-brand-title {
+    font-size: 0.98rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: #0f172a;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .admin-mobile-drawer-brand .admin-sidebar-brand-sub {
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: #475569;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .dark-mode .admin-mobile-drawer-brand .admin-sidebar-brand-title {
+    color: #f8fafc;
+  }
+
+  .dark-mode .admin-mobile-drawer-brand .admin-sidebar-brand-sub {
+    color: #94a3b8;
+  }
+
+  .admin-mobile-close-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    border: 1px solid #cbd5e1;
+    background: rgba(255, 255, 255, 0.85);
+    color: #334155;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: all 150ms ease;
+  }
+
+  .admin-mobile-close-btn:hover {
+    background: #ffffff;
+    border-color: #2563eb;
+    color: #1d4ed8;
+  }
+
+  .dark-mode .admin-mobile-close-btn {
+    background: rgba(148, 163, 184, 0.14);
+    border-color: rgba(148, 163, 184, 0.26);
+    color: #e2e8f0;
+  }
+
+  .admin-mobile-drawer-inner {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 12px 12px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(100, 116, 139, 0.28) transparent;
+  }
+
+  .admin-mobile-drawer-inner::-webkit-scrollbar {
+    width: 4px;
+  }
+
+  .admin-mobile-drawer-inner::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .admin-mobile-drawer-inner::-webkit-scrollbar-thumb {
+    background: rgba(100, 116, 139, 0.28);
+    border-radius: 999px;
+  }
+
+  .dark-mode .admin-mobile-drawer-inner {
+    scrollbar-color: rgba(148, 163, 184, 0.26) transparent;
+  }
+
+  .dark-mode .admin-mobile-drawer-inner::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.26);
+  }
+
+  .admin-mobile-drawer-footer {
+    padding: 12px;
+    border-top: 1px solid #cbd5e1;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .dark-mode .admin-mobile-drawer-footer {
+    border-top-color: rgba(96, 165, 250, 0.2);
+  }
+
+  /* Keep role pill visible inside mobile drawer footer even below 640px */
+  .admin-mobile-drawer-footer .admin-role-badge {
+    display: inline-flex !important;
+  }
 }
 
 .admin-mobile-section-label {
   color: #64748b !important;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 6px 10px 4px;
 }
 
 .admin-mobile-nav-item {
   color: #1e293b !important;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: left;
+  transition: background 140ms ease, color 140ms ease;
+}
+
+.admin-mobile-nav-item > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
 }
 
 .admin-mobile-nav-item:hover,
 .admin-mobile-nav-item.active {
   background: rgba(37, 99, 235, 0.14) !important;
   color: #1d4ed8 !important;
+}
+
+.admin-mobile-nav-item.active {
+  font-weight: 600;
 }
 
 .admin-mobile-nav-item.danger {
@@ -897,23 +1147,13 @@
   color: #1d4ed8 !important;
 }
 
-.dark-mode .admin-mobile-drawer {
-  background: linear-gradient(
-    180deg,
-    rgba(11, 25, 54, 0.98) 0%,
-    rgba(16, 37, 75, 0.98) 55%,
-    rgba(11, 36, 56, 0.98) 100%
-  ) !important;
-  border-bottom: 1px solid rgba(96, 165, 250, 0.24) !important;
-}
-
 .dark-mode .admin-mobile-nav-item {
   color: #cbd5e1 !important;
 }
 
 .dark-mode .admin-mobile-nav-item:hover,
 .dark-mode .admin-mobile-nav-item.active {
-  background: rgba(59, 130, 246, 0.2) !important;
+  background: rgba(59, 130, 246, 0.22) !important;
   color: #ffffff !important;
 }
 
