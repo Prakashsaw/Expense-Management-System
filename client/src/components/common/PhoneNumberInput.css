@@ -139,7 +139,7 @@
 
 .selected-country-display .country-code {
   font-weight: 500;
-  color: #1f2937;
+  color: var(--text-primary, #1f2937);
 }
 
 .country-code-select .ant-select-selection-item {
@@ -193,10 +193,54 @@
 
 .country-code-select .ant-select-selection-item .selected-country-display .country-code {
   font-weight: 500;
-  color: #1f2937;
+  color: var(--text-primary, #1f2937);
   font-size: 13px;
   white-space: nowrap;
   flex-shrink: 0;
+}
+
+.dark-mode .phone-number-input-group .country-code-select .ant-select-selection-item .selected-country-display .country-code,
+.dark-mode .selected-country-display .country-code,
+.dark-mode .country-option-content .country-code {
+  color: var(--text-primary) !important;
+}
+
+.dark-mode .country-option-content .country-name-hover {
+  color: var(--text-secondary) !important;
+}
+
+.dark-mode .phone-number-input-group .country-code-select .ant-select-selector::after {
+  background: var(--border-subtle) !important;
+}
+
+.phone-number-field-wrapper {
+  width: 100%;
+}
+
+.phone-inline-feedback {
+  margin-top: 5px;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.phone-inline-feedback.is-hint {
+  color: var(--text-secondary, #64748b);
+}
+
+.phone-inline-feedback.is-error {
+  color: var(--danger-color, #dc2626);
+}
+
+.phone-inline-feedback.is-valid {
+  color: #16a34a;
+}
+
+.dark-mode .phone-inline-feedback.is-valid {
+  color: #4ade80;
+}
+
+.dark-mode .phone-inline-feedback.is-error {
+  color: #f87171;
 }
 
 /* Ensure both components have same height and alignment */

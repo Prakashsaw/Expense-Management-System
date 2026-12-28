@@ -20,6 +20,13 @@ const {
   verifyEmailOtp,
   maskEmail,
 } = require("../utils/totpUtils");
+const {
+  generateAdminAccessToken,
+  issueAdminRefreshToken,
+  rotateAdminRefreshToken,
+  revokeAdminRefreshToken,
+  revokeAllAdminRefreshTokens,
+} = require("../utils/adminTokenUtils");
 
 const CHALLENGE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 const CHALLENGE_TTL_SECONDS = 300;
@@ -403,11 +410,16 @@ const verifyAdmin2FA = async (req, res) => {
     }
 
     const adminRole = admin.role || "ADMIN";
-    const token = jwt.sign(
-      { adminId: admin.adminId, role: adminRole, tfaVerified: true, tfaMethod: requestedType },
-      process.env.JWT_SECRETE_KEY,
-      { expiresIn: "1d" }
-    );
+    const {
+      token,
+      accessTokenExpiresIn,
+      accessTokenExpiresInSeconds,
+      accessTokenExpiresAt,
+    } = generateAdminAccessToken(admin, requestedType);
+    const { refreshToken, refreshTokenExpiresAt } = await issueAdminRefreshToken({
+      adminId: admin.adminId,
+      req,
+    });
 
     return res.status(200).json({
       status: "success",
@@ -415,6 +427,11 @@ const verifyAdmin2FA = async (req, res) => {
         ? `Signed in with backup code (${remainingBackupCodes} remaining).`
         : "Admin login successful!",
       token,
+      refreshToken,
+      accessTokenExpiresIn,
+      accessTokenExpiresInSeconds,
+      accessTokenExpiresAt,
+      refreshTokenExpiresAt,
       usedBackupCode,
       backupCodesRemaining: getRemainingBackupCount(admin),
       admin: {
@@ -426,6 +443,9 @@ const verifyAdmin2FA = async (req, res) => {
         backupCodesRemaining: getRemainingBackupCount(admin),
         deactivationRequest: admin.deactivationRequest || { isPending: false },
         token,
+        refreshToken,
+        accessTokenExpiresIn,
+        accessTokenExpiresAt,
       },
     });
   } catch (error) {
@@ -841,6 +861,7 @@ const superAdminResetTwoFactor = async (req, res) => {
     await target.save();
 
     await AdminLoginOtpModel.deleteMany({ adminId: target.adminId });
+    await revokeAllAdminRefreshTokens(target.adminId);
 
     const note = reason
       ? `Reset by Super Admin ${req.admin?.name || req.admin?.email}. Note: ${reason}`
@@ -867,6 +888,64 @@ const superAdminResetTwoFactor = async (req, res) => {
   }
 };
 
+// POST /api/v1/admin/refresh-token (PUBLIC — requires valid hashed refresh token)
+const refreshAdminToken = async (req, res) => {
+  try {
+    const { refreshToken } = req.body || {};
+    const result = await rotateAdminRefreshToken({ rawToken: refreshToken, req });
+
+    if (!result.ok) {
+      return res.status(result.statusCode || 401).json({
+        status: "failed",
+        code: result.code,
+        message: result.message,
+      });
+    }
+
+    return res.status(200).json({
+      status: "success",
+      message: "Admin session refreshed successfully.",
+      token: result.token,
+      refreshToken: result.refreshToken,
+      accessTokenExpiresIn: result.accessTokenExpiresIn,
+      accessTokenExpiresInSeconds: result.accessTokenExpiresInSeconds,
+      accessTokenExpiresAt: result.accessTokenExpiresAt,
+      refreshTokenExpiresAt: result.refreshTokenExpiresAt,
+      admin: {
+        ...result.admin,
+        token: result.token,
+        refreshToken: result.refreshToken,
+        accessTokenExpiresIn: result.accessTokenExpiresIn,
+        accessTokenExpiresAt: result.accessTokenExpiresAt,
+      },
+    });
+  } catch (error) {
+    console.error("refreshAdminToken error:", error);
+    return res.status(500).json({
+      status: "failed",
+      message: "Failed to refresh admin session.",
+    });
+  }
+};
+
+// POST /api/v1/admin/logout (PUBLIC idempotent — revokes refresh token if provided)
+const adminLogout = async (req, res) => {
+  try {
+    const { refreshToken } = req.body || {};
+    await revokeAdminRefreshToken(refreshToken);
+    return res.status(200).json({
+      status: "success",
+      message: "Admin logged out successfully.",
+    });
+  } catch (error) {
+    console.error("adminLogout error:", error);
+    return res.status(200).json({
+      status: "success",
+      message: "Admin logged out successfully.",
+    });
+  }
+};
+
 module.exports = {
   CHALLENGE_TTL_MS,
   MAX_OTP_ATTEMPTS,
@@ -881,6 +960,8 @@ module.exports = {
   createLoginChallenge,
   verifyAdmin2FA,
   resendAdminLoginOtp,
+  refreshAdminToken,
+  adminLogout,
   getTwoFactorStatus,
   startTotpSetup,
   verifyTotpSetup,

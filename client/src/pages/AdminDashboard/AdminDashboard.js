@@ -24,7 +24,6 @@ import {
   CalendarOutlined,
   HomeOutlined,
   TrophyOutlined,
-  DashboardOutlined,
   LogoutOutlined,
   CheckCircleOutlined,
   CloseCircleOutlined,
@@ -50,6 +49,8 @@ import {
   CloseOutlined,
   SendOutlined,
   MessageOutlined,
+  LeftOutlined,
+  EditOutlined,
 } from "@ant-design/icons";
 import {
   ResponsiveContainer,
@@ -74,15 +75,34 @@ import { getResponseError } from "../../utils/getResponseError";
 import { formatUSD, formatCompactUSD, safePercent } from "../../utils/formatters";
 import { useTheme } from "../../contexts/ThemeContext";
 import OTPInput from "../../components/OTPInput";
-import PhoneNumberInput, { parsePhoneValue } from "../../components/common/PhoneNumberInput";
+import PhoneNumberInput, { parsePhoneValue, validatePhoneValue, formatPhoneDisplay } from "../../components/common/PhoneNumberInput";
+import OtpChannelSelector, { usePhoneOtpConfig } from "../../components/common/OtpChannelSelector";
 import ThemeToggle from "../../components/common/ThemeToggle";
 import ProfileCircleIcon from "../../components/common/ProfileCircleIcon";
 import AnnouncementsPanel from "./AnnouncementsPanel";
 import SelectedAnnouncementPanel from "./SelectedAnnouncementPanel";
 import AdminTwoFactorModal from "./AdminTwoFactorModal";
+import AdminSessionModal from "../../components/common/AdminSessionModal";
+import logo from "../../Images/logo.png";
 import "./AdminDashboard.css";
+import "./AdminConsoleRedesign.css";
 
 const PROVIDER_COLORS = ["#2563eb", "#059669"];
+
+/** Safely decodes a JWT `exp` claim into epoch milliseconds (returns null if invalid). */
+const decodeJwtExpMs = (token) => {
+  try {
+    if (!token || typeof token !== "string") return null;
+    const parts = token.split(".");
+    if (parts.length !== 3) return null;
+    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base64 + "=".repeat((4 - (base64.length % 4)) % 4);
+    const payload = JSON.parse(atob(padded));
+    return typeof payload?.exp === "number" ? payload.exp * 1000 : null;
+  } catch {
+    return null;
+  }
+};
 
 const AdminDashboard = () => {
   const [activeTab, setActiveTab] = useState("users");
@@ -111,7 +131,6 @@ const AdminDashboard = () => {
   const [isModalVisible, setIsModalVisible] = useState(false);
 
   const [adminProfile, setAdminProfile] = useState(null);
-  const [isProfileModalVisible, setIsProfileModalVisible] = useState(false);
   const [profileLoading, setProfileLoading] = useState(false);
 
   const [isEditingPhone, setIsEditingPhone] = useState(false);
@@ -126,6 +145,10 @@ const AdminDashboard = () => {
   const [sendingPhoneOTP, setSendingPhoneOTP] = useState(false);
   const [verifyingPhoneOTP, setVerifyingPhoneOTP] = useState(false);
   const [phoneOTPError, setPhoneOTPError] = useState(null);
+  const otpConfig = usePhoneOtpConfig();
+  const [phoneOTPChannel, setPhoneOTPChannel] = useState("whatsapp");
+  const [phoneOTPSentChannel, setPhoneOTPSentChannel] = useState("whatsapp");
+  const [phoneOTPFallbackUsed, setPhoneOTPFallbackUsed] = useState(false);
   const [tempPhoneNumber, setTempPhoneNumber] = useState("");
   const [phoneOTPCooldown, setPhoneOTPCooldown] = useState(0);
 
@@ -136,9 +159,29 @@ const AdminDashboard = () => {
   const [replyBody, setReplyBody] = useState("");
   const [sendingReply, setSendingReply] = useState(false);
 
-  // Mobile hamburger drawer state
+  // Mobile hamburger drawer & desktop collapsible sidebar state
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const adminContentRef = useRef(null);
+
+  const activeSectionMeta = useMemo(() => {
+    switch (activeTab) {
+      case "requests":
+        return { title: "Admin Management", subtitle: "Approve requests, manage roles & access" };
+      case "messages":
+        return { title: "Contact Inbox", subtitle: "Review & reply to user inquiries" };
+      case "deletions":
+        return { title: "Deletion Requests", subtitle: "Scheduled 7-day account deletions (read-only)" };
+      case "announcements":
+        return { title: "Announcements", subtitle: "Verified batch email campaigns & unsubscribes" };
+      case "selected-announcement":
+        return { title: "Send Selected Email", subtitle: "Targeted test & announcement delivery" };
+      case "profile":
+        return { title: "Admin Profile", subtitle: "Manage your account, phone verification & 2FA security" };
+      default:
+        return { title: "Overview & Users", subtitle: "Platform analytics, accounts & oversight" };
+    }
+  }, [activeTab]);
 
   const [isDeactivateModalVisible, setIsDeactivateModalVisible] = useState(false);
   const [selfDeactivateReason, setSelfDeactivateReason] = useState("");
@@ -165,6 +208,10 @@ const AdminDashboard = () => {
   const [resetTfaTarget, setResetTfaTarget] = useState(null);
   const [resetTfaReason, setResetTfaReason] = useState("");
   const [resettingTfa, setResettingTfa] = useState(false);
+
+  // Admin Refresh Token / Session Expired prompt state
+  const [sessionExpiredOpen, setSessionExpiredOpen] = useState(false);
+  const sessionExpiredShownRef = useRef(false);
 
   const [summaryStats, setSummaryStats] = useState({
     totalUsers: 0,
@@ -208,11 +255,65 @@ const AdminDashboard = () => {
     }
   }, []);
 
-  const handleUnauthorized = useCallback(() => {
-    localStorage.removeItem("admin");
-    message.error("Admin session expired. Please sign in again.");
-    navigate("/admin/login");
-  }, [navigate]);
+  const performAdminLogout = useCallback(
+    async (toastMessage = "Logged out from Admin Dashboard.", redirectTo = "/admin/login") => {
+      try {
+        const raw = localStorage.getItem("admin");
+        const parsed = raw ? JSON.parse(raw) : null;
+        if (parsed?.refreshToken) {
+          await axios
+            .post(`${BASE_URL}/api/v1/admin/logout`, {
+              refreshToken: parsed.refreshToken,
+            })
+            .catch(() => {});
+        }
+      } catch {
+        // Best-effort revocation; always clear local session
+      }
+      sessionExpiredShownRef.current = false;
+      setSessionExpiredOpen(false);
+      localStorage.removeItem("admin");
+      if (toastMessage) message.info(toastMessage);
+      navigate(redirectTo);
+    },
+    [navigate]
+  );
+
+  const handleUnauthorized = useCallback(
+    (error) => {
+      let stored = null;
+      try {
+        stored = JSON.parse(localStorage.getItem("admin") || "null");
+      } catch {
+        stored = null;
+      }
+
+      const errCode = error?.response?.data?.code;
+      const expMs = decodeJwtExpMs(stored?.token);
+      const isClientExpired = Boolean(expMs && expMs <= Date.now());
+
+      // If admin has a refresh token and session is expired (not explicitly revoked/invalid),
+      // prompt them with the modern "Stay Signed In?" modal instead of kicking them out immediately.
+      if (
+        stored?.refreshToken &&
+        errCode !== "ADMIN_TOKEN_INVALID" &&
+        (errCode === "ADMIN_TOKEN_EXPIRED" || isClientExpired || !error)
+      ) {
+        if (!sessionExpiredShownRef.current) {
+          sessionExpiredShownRef.current = true;
+          setSessionExpiredOpen(true);
+        }
+        return;
+      }
+
+      sessionExpiredShownRef.current = false;
+      setSessionExpiredOpen(false);
+      localStorage.removeItem("admin");
+      message.error("Admin session expired. Please sign in again.");
+      navigate("/admin/login");
+    },
+    [navigate]
+  );
 
   const fetchDashboardData = useCallback(async () => {
     const admin = getAdminSession();
@@ -453,7 +554,7 @@ const AdminDashboard = () => {
       "User ID": u.userId,
       Name: u.name || "",
       Email: u.email,
-      Phone: u.phone || "Not Provided",
+      Phone: formatPhoneDisplay(u.phone, u.phoneCountryCode),
       Provider: u.registeredWith || "EMAIL",
       Verified: u.isVerified ? "Yes" : "No",
       Transactions: u.transactionCount || 0,
@@ -657,6 +758,11 @@ const AdminDashboard = () => {
   const handleViewProfile = async () => {
     const admin = getAdminSession();
     if (!admin) return handleUnauthorized();
+    setActiveTab("profile");
+    setIsEditingPhone(false);
+    setIsEditingName(false);
+    setNameError(null);
+    scrollAdminTop();
     try {
       setProfileLoading(true);
       const { data } = await axios.post(
@@ -667,7 +773,6 @@ const AdminDashboard = () => {
       if (data.status === "success") {
         setAdminProfile(data.admin);
         setPhoneValue(data.admin.phone !== "Not Provided" ? data.admin.phone : "");
-        setIsProfileModalVisible(true);
         fetchTwoFactorStatus();
       } else {
         message.error(data.message || "Failed to load admin profile.");
@@ -728,12 +833,12 @@ const AdminDashboard = () => {
   };
 
   const handleUpdatePhone = () => {
-    const parsed = parsePhoneValue(phoneValue, "+91");
-    if (!parsed.number) {
-      message.warning("Please enter a valid mobile number.");
+    const phoneCheck = validatePhoneValue(phoneValue, adminProfile?.phoneCountryCode || "+91", { required: true });
+    if (!phoneCheck.isValid) {
+      message.warning(phoneCheck.error || "Please enter a valid mobile number.");
       return;
     }
-    setTempPhoneNumber(parsed.fullNumber);
+    setTempPhoneNumber(phoneCheck.fullNumber);
     setPhoneOTPModalVisible(true);
     setPhoneOTPSent(false);
     setPhoneOTP("");
@@ -744,18 +849,29 @@ const AdminDashboard = () => {
     const admin = getAdminSession();
     if (!admin) return handleUnauthorized();
     const parsed = parsePhoneValue(tempPhoneNumber, "+91");
+    const channelToSend =
+      parsed.countryCode && parsed.countryCode !== "+91" ? "whatsapp" : phoneOTPChannel;
     try {
       setSendingPhoneOTP(true);
       setPhoneOTPError(null);
       const { data } = await axios.post(
         `${BASE_URL}/api/v1/admin/send-phone-otp`,
-        { phoneNumber: parsed.fullNumber || tempPhoneNumber, phoneCountryCode: parsed.countryCode },
+        {
+          phoneNumber: parsed.fullNumber || tempPhoneNumber,
+          phoneCountryCode: parsed.countryCode,
+          channel: channelToSend,
+        },
         { headers: { Authorization: `Bearer ${admin.token}` } }
       );
       if (data.status === "success") {
+        const activeCh = data.channel || channelToSend;
         setPhoneOTPSent(true);
+        setPhoneOTPSentChannel(activeCh);
+        setPhoneOTPFallbackUsed(Boolean(data.fallbackUsed));
         setPhoneOTPCooldown(data.cooldownSeconds || 60);
-        message.success("OTP sent successfully!");
+        message.success(
+          data.message || `OTP sent successfully via ${activeCh === "whatsapp" ? "WhatsApp" : "SMS"}!`
+        );
       }
     } catch (error) {
       if (error.response?.status === 401) return handleUnauthorized();
@@ -913,10 +1029,73 @@ const AdminDashboard = () => {
   };
 
   const confirmLogout = () => {
-    localStorage.removeItem("admin");
-    message.success("Logged out from Admin Dashboard.");
-    navigate("/");
+    setIsLogoutModalVisible(false);
+    performAdminLogout("Logged out from Admin Dashboard.", "/");
   };
+
+  // Proactive session expiry watcher — pops the "Session Expired" modal right when the
+  // JWT `exp` timestamp is reached (works even when the admin is completely idle, and catches
+  // wake-from-sleep / background tab resumes via `visibilitychange`).
+  useEffect(() => {
+    const token = currentAdmin?.token;
+    const refreshToken = currentAdmin?.refreshToken;
+    if (!token || !refreshToken) return;
+
+    const expMs = decodeJwtExpMs(token);
+    if (!expMs) return;
+
+    const triggerExpiryPrompt = () => {
+      if (!sessionExpiredShownRef.current) {
+        sessionExpiredShownRef.current = true;
+        setSessionExpiredOpen(true);
+      }
+    };
+
+    const delayMs = expMs - Date.now();
+    if (delayMs <= 0) {
+      triggerExpiryPrompt();
+      return;
+    }
+
+    // Cap setTimeout below 32-bit signed max (~24.8 days) just in case
+    const safeDelay = Math.min(delayMs, 2147483640);
+    const timer = setTimeout(triggerExpiryPrompt, safeDelay);
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible" && Date.now() >= expMs) {
+        triggerExpiryPrompt();
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [currentAdmin?.token, currentAdmin?.refreshToken]);
+
+  const handleSessionRefreshed = useCallback(
+    (mergedAdmin) => {
+      sessionExpiredShownRef.current = false;
+      setSessionExpiredOpen(false);
+      setCurrentAdmin(mergedAdmin);
+      // Silently re-sync active dashboard views so any request that hit 401 recovers cleanly
+      fetchDashboardData();
+      fetchAdminRequests();
+      fetchContactMessages();
+      fetchTwoFactorStatus();
+      if ((mergedAdmin?.role || "ADMIN") === "SUPER_ADMIN") {
+        fetchDeletionRequests();
+      }
+    },
+    [
+      fetchDashboardData,
+      fetchAdminRequests,
+      fetchContactMessages,
+      fetchTwoFactorStatus,
+      fetchDeletionRequests,
+    ]
+  );
 
   const userColumns = [
     {
@@ -1315,8 +1494,9 @@ const AdminDashboard = () => {
   if (loading && users.length === 0) {
     return (
       <div className="admin-dashboard-wrapper">
-        <div style={{ display: "flex", justifyContent: "center", alignItems: "center", height: "100vh" }}>
-          <Spin size="large" tip="Loading admin console..." />
+        <div className="admin-fullscreen-loader">
+          <Spin size="large" />
+          <p className="admin-fullscreen-loader-text">Loading admin console...</p>
         </div>
       </div>
     );
@@ -1333,27 +1513,194 @@ const AdminDashboard = () => {
         />
       )}
 
-      {/* Header */}
+      {/* Desktop Collapsible Admin Sidebar (silky-smooth, zero-jump transitions) */}
+      <aside
+        className={`admin-sidebar ${sidebarCollapsed ? "collapsed" : ""}`}
+        aria-label="Admin navigation"
+      >
+        <div className="admin-sidebar-brand">
+          <button
+            type="button"
+            className="admin-sidebar-brand-link"
+            onClick={() => setActiveTab("users")}
+            title="ExpensePro Admin Console"
+          >
+            <img src={logo} alt="ExpensePro" className="admin-sidebar-logo" />
+            <div className="admin-sidebar-brand-text admin-sb-fade">
+              <span className="admin-sidebar-brand-name">ExpensePro</span>
+              <span className="admin-sidebar-brand-tag">Admin Console</span>
+            </div>
+          </button>
+        </div>
+
+        <nav className="admin-sidebar-nav">
+          <div className="admin-sidebar-section">
+            <div className="admin-sidebar-section-title admin-sb-section-fade">Oversight</div>
+            <button
+              type="button"
+              className={`admin-sidebar-link ${activeTab === "users" ? "active" : ""}`}
+              onClick={() => setActiveTab("users")}
+              title={sidebarCollapsed ? "Overview & Users" : undefined}
+            >
+              <span className="admin-sidebar-link-icon"><TeamOutlined /></span>
+              <span className="admin-sidebar-link-label admin-sb-fade">Overview &amp; Users</span>
+            </button>
+            <button
+              type="button"
+              className={`admin-sidebar-link ${activeTab === "requests" ? "active" : ""}`}
+              onClick={() => setActiveTab("requests")}
+              title={sidebarCollapsed ? "Admin Management" : undefined}
+            >
+              <span className="admin-sidebar-link-icon"><SafetyCertificateOutlined /></span>
+              <span className="admin-sidebar-link-label admin-sb-fade">Admin Management</span>
+              {totalAdminBadgeCount > 0 && (
+                <Badge count={totalAdminBadgeCount} className="admin-sidebar-badge admin-sb-fade" />
+              )}
+            </button>
+            <button
+              type="button"
+              className={`admin-sidebar-link ${activeTab === "messages" ? "active" : ""}`}
+              onClick={() => setActiveTab("messages")}
+              title={sidebarCollapsed ? "Contact Inbox" : undefined}
+            >
+              <span className="admin-sidebar-link-icon"><InboxOutlined /></span>
+              <span className="admin-sidebar-link-label admin-sb-fade">Contact Inbox</span>
+              {summaryStats.contactMessageCount > 0 && (
+                <Badge
+                  count={summaryStats.contactMessageCount}
+                  className="admin-sidebar-badge admin-sb-fade"
+                  style={{ backgroundColor: "#3b82f6" }}
+                />
+              )}
+            </button>
+          </div>
+
+          {isSuperAdmin && (
+            <div className="admin-sidebar-section">
+              <div className="admin-sidebar-section-title admin-sb-section-fade">Super Admin</div>
+              <button
+                type="button"
+                className={`admin-sidebar-link ${activeTab === "deletions" ? "active" : ""}`}
+                onClick={() => setActiveTab("deletions")}
+                title={sidebarCollapsed ? "Deletion Requests" : undefined}
+              >
+                <span className="admin-sidebar-link-icon"><UserDeleteOutlined /></span>
+                <span className="admin-sidebar-link-label admin-sb-fade">Deletion Requests</span>
+                {summaryStats.pendingDeletionRequests > 0 && (
+                  <Badge
+                    count={summaryStats.pendingDeletionRequests}
+                    className="admin-sidebar-badge admin-sb-fade"
+                    style={{ backgroundColor: "#f59e0b" }}
+                  />
+                )}
+              </button>
+              <button
+                type="button"
+                className={`admin-sidebar-link ${activeTab === "announcements" ? "active" : ""}`}
+                onClick={() => setActiveTab("announcements")}
+                title={sidebarCollapsed ? "Announcements" : undefined}
+              >
+                <span className="admin-sidebar-link-icon"><MailOutlined /></span>
+                <span className="admin-sidebar-link-label admin-sb-fade">Announcements</span>
+              </button>
+              <button
+                type="button"
+                className={`admin-sidebar-link ${activeTab === "selected-announcement" ? "active" : ""}`}
+                onClick={() => setActiveTab("selected-announcement")}
+                title={sidebarCollapsed ? "Send Selected Email" : undefined}
+              >
+                <span className="admin-sidebar-link-icon"><SendOutlined /></span>
+                <span className="admin-sidebar-link-label admin-sb-fade">Send Selected Email</span>
+              </button>
+            </div>
+          )}
+
+          <div className="admin-sidebar-section">
+            <div className="admin-sidebar-section-title admin-sb-section-fade">Account</div>
+            <button
+              type="button"
+              className={`admin-sidebar-link ${activeTab === "profile" ? "active" : ""}`}
+              onClick={handleViewProfile}
+              title={sidebarCollapsed ? "Admin Profile" : undefined}
+            >
+              <span className="admin-sidebar-link-icon"><ProfileOutlined /></span>
+              <span className="admin-sidebar-link-label admin-sb-fade">Admin Profile</span>
+            </button>
+          </div>
+        </nav>
+
+        <div className="admin-sidebar-footer">
+          <button
+            type="button"
+            className="admin-sidebar-user admin-sidebar-user-btn"
+            onClick={handleViewProfile}
+            title={sidebarCollapsed ? `${currentAdmin?.name || "Admin"} — Open Profile` : "Open Admin Profile"}
+          >
+            <div className={`admin-sidebar-avatar ${isSuperAdmin ? "super" : "standard"}`}>
+              {(currentAdmin?.name || "A")
+                .trim()
+                .split(/\s+/)
+                .map((w) => w[0])
+                .slice(0, 2)
+                .join("")
+                .toUpperCase()}
+            </div>
+            <div className="admin-sidebar-user-info admin-sb-fade">
+              <span className="admin-sidebar-user-name">
+                {currentAdmin?.name || "Admin"}
+              </span>
+              <span
+                className={`admin-role-badge admin-sidebar-role-pill ${
+                  isSuperAdmin ? "super" : "standard"
+                }`}
+              >
+                {isSuperAdmin ? (
+                  <>
+                    <CrownOutlined /> Super Admin
+                  </>
+                ) : (
+                  <>
+                    <SafetyCertificateOutlined /> Admin
+                  </>
+                )}
+              </span>
+            </div>
+          </button>
+          <button
+            type="button"
+            className="admin-sidebar-logout-btn"
+            onClick={() => setIsLogoutModalVisible(true)}
+            title={sidebarCollapsed ? "Logout" : undefined}
+          >
+            <LogoutOutlined className="admin-sidebar-logout-icon" />
+            <span className="admin-sb-fade admin-sidebar-logout-label">Logout</span>
+          </button>
+        </div>
+
+        <button
+          type="button"
+          className="admin-sidebar-collapse-btn"
+          onClick={() => setSidebarCollapsed((c) => !c)}
+          aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+          title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+        >
+          <LeftOutlined className="admin-collapse-chevron" />
+        </button>
+      </aside>
+
+      <div className="admin-main-shell">
+      {/* Header (exact 72px height aligned with Sidebar brand box) */}
       <header className="admin-dashboard-header">
         <div className="admin-header-content">
           <div className="admin-header-left">
-            <DashboardOutlined className="admin-header-icon" />
+            <div className="admin-header-brand-mobile">
+              <img src={logo} alt="ExpensePro" className="admin-header-logo-mobile" />
+            </div>
             <div className="admin-header-text">
-              <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-                <h1 className="admin-header-title">Admin Console</h1>
-                <span className={`admin-role-badge ${isSuperAdmin ? "super" : "standard"}`}>
-                  {isSuperAdmin ? (
-                    <>
-                      <CrownOutlined /> Super Admin
-                    </>
-                  ) : (
-                    <>
-                      <SafetyCertificateOutlined /> Admin
-                    </>
-                  )}
-                </span>
+              <div className="admin-header-title-row">
+                <h1 className="admin-header-title">{activeSectionMeta.title}</h1>
               </div>
-              <p className="admin-header-subtitle">ExpensePro Management &amp; Oversight</p>
+              <p className="admin-header-subtitle">{activeSectionMeta.subtitle}</p>
             </div>
           </div>
 
@@ -1739,40 +2086,58 @@ const AdminDashboard = () => {
             <>
               <div className="admin-kpi-grid-6">
                 <div className="admin-kpi-tile primary">
-                  <span className="admin-kpi-label"><UserOutlined /> Total Users</span>
+                  <div className="admin-kpi-top">
+                    <span className="admin-kpi-label">Total Users</span>
+                    <span className="admin-kpi-icon-chip hero"><UserOutlined /></span>
+                  </div>
                   <span className="admin-kpi-val">{summaryStats.totalUsers}</span>
                   <span className="admin-kpi-sub">
                     {summaryStats.emailUsers} Email &bull; {summaryStats.googleUsers} Google
                   </span>
                 </div>
                 <div className="admin-kpi-tile">
-                  <span className="admin-kpi-label"><CheckCircleOutlined /> Verified Rate</span>
+                  <div className="admin-kpi-top">
+                    <span className="admin-kpi-label">Verified Rate</span>
+                    <span className="admin-kpi-icon-chip emerald"><CheckCircleOutlined /></span>
+                  </div>
                   <span className="admin-kpi-val">{verifiedRate}%</span>
                   <span className="admin-kpi-sub">
                     {summaryStats.verifiedUsers} verified &bull; {summaryStats.unverifiedUsers} pending
                   </span>
                 </div>
                 <div className="admin-kpi-tile">
-                  <span className="admin-kpi-label"><SwapOutlined /> Transactions</span>
+                  <div className="admin-kpi-top">
+                    <span className="admin-kpi-label">Transactions</span>
+                    <span className="admin-kpi-icon-chip slate"><SwapOutlined /></span>
+                  </div>
                   <span className="admin-kpi-val">{summaryStats.transactionCount}</span>
                   <span className="admin-kpi-sub">Total platform entries</span>
                 </div>
                 <div className="admin-kpi-tile" title={formatUSD(summaryStats.totalIncome)}>
-                  <span className="admin-kpi-label"><ArrowUpOutlined /> Total Income</span>
+                  <div className="admin-kpi-top">
+                    <span className="admin-kpi-label">Total Income</span>
+                    <span className="admin-kpi-icon-chip emerald"><ArrowUpOutlined /></span>
+                  </div>
                   <span className="admin-kpi-val positive">
                     {formatCompactUSD(summaryStats.totalIncome)}
                   </span>
                   <span className="admin-kpi-sub">{formatUSD(summaryStats.totalIncome)}</span>
                 </div>
                 <div className="admin-kpi-tile" title={formatUSD(summaryStats.totalExpense)}>
-                  <span className="admin-kpi-label"><ArrowDownOutlined /> Total Expense</span>
+                  <div className="admin-kpi-top">
+                    <span className="admin-kpi-label">Total Expense</span>
+                    <span className="admin-kpi-icon-chip rose"><ArrowDownOutlined /></span>
+                  </div>
                   <span className="admin-kpi-val negative">
                     {formatCompactUSD(summaryStats.totalExpense)}
                   </span>
                   <span className="admin-kpi-sub">{formatUSD(summaryStats.totalExpense)}</span>
                 </div>
                 <div className="admin-kpi-tile" title={formatUSD(summaryStats.totalTurnover)}>
-                  <span className="admin-kpi-label"><DollarOutlined /> Total Turnover</span>
+                  <div className="admin-kpi-top">
+                    <span className="admin-kpi-label">Total Turnover</span>
+                    <span className="admin-kpi-icon-chip blue"><DollarOutlined /></span>
+                  </div>
                   <span className="admin-kpi-val">
                     {formatCompactUSD(summaryStats.totalTurnover)}
                   </span>
@@ -1783,7 +2148,7 @@ const AdminDashboard = () => {
               {/* Charts Row */}
               <div className="admin-charts-row">
                 <Card className="admin-panel-card" title="Users by Sign-In Provider">
-                  <ResponsiveContainer width="100%" height={220}>
+                  <ResponsiveContainer width="100%" height={220} debounce={280}>
                     <PieChart>
                       <Pie
                         data={providerChartData}
@@ -1812,7 +2177,7 @@ const AdminDashboard = () => {
                 </Card>
 
                 <Card className="admin-panel-card" title="Platform Cashflow Totals">
-                  <ResponsiveContainer width="100%" height={240}>
+                  <ResponsiveContainer width="100%" height={240} debounce={280}>
                     <BarChart
                       data={cashflowChartData}
                       margin={{ top: 12, right: 18, left: 10, bottom: 4 }}
@@ -2086,6 +2451,429 @@ const AdminDashboard = () => {
               )}
             </Card>
           )}
+
+          {/* TAB: DEDICATED ADMIN PROFILE PAGE */}
+          {activeTab === "profile" && (
+            <div className="admin-profile-page">
+              {profileLoading && !adminProfile ? (
+                <Card className="admin-profile-card">
+                  <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 12, padding: "48px 0" }}>
+                    <Spin size="large" />
+                    <span style={{ color: "var(--text-secondary)", fontSize: "0.9rem" }}>Loading profile...</span>
+                  </div>
+                </Card>
+              ) : adminProfile ? (
+                <>
+                  {/* Hero Banner */}
+                  <div className="admin-profile-page-hero">
+                    <div
+                      className={`admin-profile-hero-avatar ${
+                        adminProfile.role === "SUPER_ADMIN" ? "super" : "standard"
+                      }`}
+                    >
+                      {(adminProfile.name || "A")
+                        .trim()
+                        .split(/\s+/)
+                        .map((w) => w[0])
+                        .slice(0, 2)
+                        .join("")
+                        .toUpperCase()}
+                    </div>
+                    <div className="admin-profile-hero-info">
+                      <div className="admin-profile-hero-name-row">
+                        <h3>{adminProfile.name}</h3>
+                        <span
+                          className={`admin-dd-role-pill ${
+                            adminProfile.role === "SUPER_ADMIN" ? "super" : "standard"
+                          }`}
+                        >
+                          {adminProfile.role === "SUPER_ADMIN" ? (
+                            <>
+                              <CrownOutlined /> Super Admin
+                            </>
+                          ) : (
+                            <>
+                              <SafetyCertificateOutlined /> Admin
+                            </>
+                          )}
+                        </span>
+                      </div>
+                      <p className="admin-profile-hero-email">{adminProfile.email}</p>
+                      <div className="admin-profile-hero-meta">
+                        <span
+                          className={`admin-profile-status-dot ${
+                            adminProfile.isActive ? "active" : "inactive"
+                          }`}
+                        >
+                          <span /> {adminProfile.isActive ? "Active Account" : "Inactive"}
+                        </span>
+                        {adminProfile.createdAt && (
+                          <span className="admin-profile-since">
+                            Joined {moment(adminProfile.createdAt).format("MMM YYYY")}
+                          </span>
+                        )}
+                        {adminProfile.lastLogin && (
+                          <span className="admin-profile-since">
+                            Last login {moment(adminProfile.lastLogin).format("DD MMM YYYY, HH:mm")}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <div className="admin-profile-hero-actions">
+                      <Button
+                        icon={<ReloadOutlined />}
+                        onClick={handleViewProfile}
+                        loading={profileLoading}
+                        className="admin-profile-refresh-btn"
+                      >
+                        Refresh Profile
+                      </Button>
+                    </div>
+                  </div>
+
+                  {/* Two-Column Details & Security Grid */}
+                  <div className="admin-profile-page-grid">
+                    {/* Account Details Card */}
+                    <section className="admin-profile-card">
+                      <div className="admin-profile-card-header">
+                        <div className="admin-profile-card-icon blue">
+                          <ProfileOutlined />
+                        </div>
+                        <div>
+                          <h4>Account Details</h4>
+                          <p>Manage your display name and verified phone number.</p>
+                        </div>
+                      </div>
+
+                      <div className="admin-profile-fields-grid">
+                        <div className="admin-profile-field full">
+                          <span className="admin-profile-field-label">
+                            <UserOutlined /> Full Name
+                          </span>
+                          {isEditingName ? (
+                            <div style={{ marginTop: 8 }}>
+                              <Input
+                                value={nameValue}
+                                onChange={(e) => {
+                                  setNameValue(e.target.value);
+                                  if (nameError) setNameError(null);
+                                }}
+                                onPressEnter={handleSaveAdminName}
+                                placeholder="Enter full name"
+                                maxLength={60}
+                                size="large"
+                                disabled={savingName}
+                                autoFocus
+                              />
+                              {nameError && (
+                                <span className="admin-profile-field-error">
+                                  {nameError}
+                                </span>
+                              )}
+                              <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+                                <Button
+                                  type="primary"
+                                  loading={savingName}
+                                  onClick={handleSaveAdminName}
+                                >
+                                  Save Changes
+                                </Button>
+                                <Button
+                                  disabled={savingName}
+                                  onClick={() => {
+                                    setIsEditingName(false);
+                                    setNameError(null);
+                                    setNameValue(adminProfile.name || "");
+                                  }}
+                                >
+                                  Cancel
+                                </Button>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="admin-profile-field-row">
+                              <strong className="admin-profile-field-value">
+                                {adminProfile.name}
+                              </strong>
+                              <Button
+                                size="small"
+                                icon={<EditOutlined />}
+                                className="admin-profile-edit-btn"
+                                onClick={() => {
+                                  setNameValue(adminProfile.name || "");
+                                  setNameError(null);
+                                  setIsEditingName(true);
+                                }}
+                              >
+                                Edit
+                              </Button>
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="admin-profile-field full">
+                          <span className="admin-profile-field-label">
+                            <MailOutlined /> Email Address
+                          </span>
+                          <div className="admin-profile-field-row">
+                            <strong className="admin-profile-field-value admin-profile-email-value">
+                              {adminProfile.email}
+                            </strong>
+                            <Tag color="success" style={{ margin: 0, flexShrink: 0 }}>
+                              Primary
+                            </Tag>
+                          </div>
+                        </div>
+
+                        <div className="admin-profile-field">
+                          <span className="admin-profile-field-label">
+                            <CrownOutlined /> Role
+                          </span>
+                          <div className="admin-profile-field-row">
+                            <Tag
+                              color={adminProfile.role === "SUPER_ADMIN" ? "gold" : "geekblue"}
+                              icon={
+                                adminProfile.role === "SUPER_ADMIN" ? (
+                                  <CrownOutlined />
+                                ) : (
+                                  <SafetyCertificateOutlined />
+                                )
+                              }
+                              style={{ margin: 0 }}
+                            >
+                              {adminProfile.role === "SUPER_ADMIN" ? "Super Admin" : "Admin"}
+                            </Tag>
+                          </div>
+                        </div>
+
+                        <div className="admin-profile-field">
+                          <span className="admin-profile-field-label">
+                            <CheckCircleOutlined /> Account Status
+                          </span>
+                          <div className="admin-profile-field-row">
+                            <Tag
+                              color={adminProfile.isActive ? "success" : "error"}
+                              style={{ margin: 0 }}
+                            >
+                              {adminProfile.isActive ? "Active" : "Inactive"}
+                            </Tag>
+                          </div>
+                        </div>
+
+                        <div className="admin-profile-field full">
+                          <span className="admin-profile-field-label">
+                            <PhoneOutlined /> Phone Number
+                          </span>
+                          {isEditingPhone ? (
+                            <div style={{ marginTop: 8 }}>
+                              <PhoneNumberInput
+                                value={phoneValue}
+                                onChange={(val) => setPhoneValue(val)}
+                                defaultCountryCode={adminProfile?.phoneCountryCode || "+91"}
+                                size="large"
+                              />
+                              <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+                                <Button
+                                  type="primary"
+                                  disabled={
+                                    !validatePhoneValue(
+                                      phoneValue,
+                                      adminProfile?.phoneCountryCode || "+91",
+                                      { required: true }
+                                    ).isValid
+                                  }
+                                  onClick={handleUpdatePhone}
+                                >
+                                  Verify with OTP
+                                </Button>
+                                <Button onClick={() => setIsEditingPhone(false)}>
+                                  Cancel
+                                </Button>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="admin-profile-field-row">
+                              <div style={{ display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                                <strong>
+                                  {formatPhoneDisplay(
+                                    adminProfile?.phone,
+                                    adminProfile?.phoneCountryCode
+                                  )}
+                                </strong>
+                                {adminProfile.phone && adminProfile.phone !== "Not Provided" && (
+                                  <Tag
+                                    color={adminProfile.isPhoneVerified ? "success" : "warning"}
+                                    style={{ margin: 0 }}
+                                  >
+                                    {adminProfile.isPhoneVerified ? "Verified" : "Unverified"}
+                                  </Tag>
+                                )}
+                              </div>
+                              <Button
+                                size="small"
+                                icon={<EditOutlined />}
+                                className="admin-profile-edit-btn"
+                                onClick={() => {
+                                  setIsEditingPhone(true);
+                                  setPhoneValue(
+                                    adminProfile.phone !== "Not Provided" ? adminProfile.phone : ""
+                                  );
+                                }}
+                              >
+                                {adminProfile.phone !== "Not Provided" ? "Edit" : "Add"}
+                              </Button>
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="admin-profile-field">
+                          <span className="admin-profile-field-label">
+                            <CalendarOutlined /> Created On
+                          </span>
+                          <strong>{moment(adminProfile.createdAt).format("DD MMM YYYY")}</strong>
+                        </div>
+
+                        <div className="admin-profile-field">
+                          <span className="admin-profile-field-label">
+                            <ClockCircleOutlined /> Last Login
+                          </span>
+                          <strong>
+                            {adminProfile.lastLogin
+                              ? moment(adminProfile.lastLogin).format("DD MMM YYYY, HH:mm")
+                              : "Current Session"}
+                          </strong>
+                        </div>
+                      </div>
+                    </section>
+
+                    {/* Security & Lifecycle Column */}
+                    <div className="admin-profile-side-col">
+                      <section className="admin-profile-card">
+                        <div className="admin-profile-card-header">
+                          <div className="admin-profile-card-icon emerald">
+                            <SafetyCertificateOutlined />
+                          </div>
+                          <div>
+                            <h4>Two-Factor Authentication</h4>
+                            <p>Protect admin access with authenticator app codes &amp; backups.</p>
+                          </div>
+                        </div>
+
+                        <div className="admin-profile-security-box">
+                          <div className="admin-profile-badge-row">
+                            <Tag
+                              color={twoFactorStatus.totpEnabled ? "success" : "warning"}
+                              style={{ margin: 0 }}
+                            >
+                              {twoFactorStatus.totpEnabled
+                                ? "Authenticator App (TOTP) Active"
+                                : "Email OTP Only (Upgrade Recommended)"}
+                            </Tag>
+                            {twoFactorStatus.totpEnabled && (
+                              <Tag
+                                color={twoFactorStatus.backupCodesRemaining <= 2 ? "error" : "blue"}
+                                style={{ margin: 0 }}
+                              >
+                                {twoFactorStatus.backupCodesRemaining}/{twoFactorStatus.backupCodesTotal} Backup Codes Left
+                              </Tag>
+                            )}
+                          </div>
+                          <p className="admin-profile-security-desc">
+                            {twoFactorStatus.totpEnabled
+                              ? "Offline TOTP codes protect this account even if your email inbox is compromised."
+                              : "Enable Google Authenticator, Microsoft Authenticator, or Authy along with 10 single-use backup codes."}
+                          </p>
+                          <div className="admin-profile-security-actions">
+                            {!twoFactorStatus.totpEnabled ? (
+                              <Button
+                                type="primary"
+                                icon={<SafetyCertificateOutlined />}
+                                onClick={() => setTfaModalMode("setup")}
+                              >
+                                Enable Authenticator App
+                              </Button>
+                            ) : (
+                              <>
+                                <Button onClick={() => setTfaModalMode("regenerate")}>
+                                  Regenerate Backup Codes
+                                </Button>
+                                <Button danger onClick={() => setTfaModalMode("disable")}>
+                                  Disable TOTP
+                                </Button>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      </section>
+
+                      <section className="admin-profile-card">
+                        <div className="admin-profile-card-header">
+                          <div className="admin-profile-card-icon amber">
+                            <StopOutlined />
+                          </div>
+                          <div>
+                            <h4>Account Access &amp; Lifecycle</h4>
+                            <p>
+                              {isSuperAdmin
+                                ? "Super Admin accounts have protected platform oversight access."
+                                : "Request deactivation if you need to step back from admin duties."}
+                            </p>
+                          </div>
+                        </div>
+
+                        {isSuperAdmin ? (
+                          <div className="admin-profile-lifecycle-box protected">
+                            <CrownOutlined style={{ color: "#d97706", fontSize: 18 }} />
+                            <div>
+                              <strong>Protected Super Admin Role</strong>
+                              <p>
+                                Your account can approve admins, manage platform oversight, and assist with mutual 2FA resets.
+                              </p>
+                            </div>
+                          </div>
+                        ) : hasPendingSelfDeactivation ? (
+                          <div className="admin-profile-lifecycle-box pending">
+                            <div>
+                              <strong>Deactivation Request Pending</strong>
+                              <p>A Super Admin is reviewing your deactivation request.</p>
+                            </div>
+                            <Button
+                              icon={<UndoOutlined />}
+                              loading={cancellingSelfDeact}
+                              onClick={handleCancelSelfDeactivationRequest}
+                            >
+                              Cancel Request
+                            </Button>
+                          </div>
+                        ) : (
+                          <div className="admin-profile-lifecycle-box">
+                            <div>
+                              <strong>Request Account Deactivation</strong>
+                              <p>Requires Super Admin approval before access is revoked.</p>
+                            </div>
+                            <Button
+                              danger
+                              icon={<StopOutlined />}
+                              onClick={() => {
+                                setSelfDeactivateReason("");
+                                setIsDeactivateModalVisible(true);
+                              }}
+                            >
+                              Request Deactivation
+                            </Button>
+                          </div>
+                        )}
+                      </section>
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <Card className="admin-profile-card">
+                  <Empty description="Could not load admin profile." />
+                </Card>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Modern Compact Admin Utility Footer */}
@@ -2114,6 +2902,7 @@ const AdminDashboard = () => {
           </div>
         </footer>
       </div>
+      </div>
 
       {/* User Details Modal */}
       <Modal
@@ -2129,7 +2918,7 @@ const AdminDashboard = () => {
             <div className="admin-modal-tile"><span>User ID</span><Tag color="blue">{selectedUser.userId}</Tag></div>
             <div className="admin-modal-tile"><span>Name</span><strong>{selectedUser.name || "Not Provided"}</strong></div>
             <div className="admin-modal-tile"><span><MailOutlined /> Email</span><strong>{selectedUser.email}</strong></div>
-            <div className="admin-modal-tile"><span><PhoneOutlined /> Phone</span><strong>{selectedUser.phone || "Not Provided"}</strong></div>
+            <div className="admin-modal-tile"><span><PhoneOutlined /> Phone</span><strong>{formatPhoneDisplay(selectedUser.phone, selectedUser.phoneCountryCode)}</strong></div>
             <div className="admin-modal-tile"><span>Verification</span><Tag color={selectedUser.isVerified ? "success" : "error"}>{selectedUser.isVerified ? "Verified" : "Unverified"}</Tag></div>
             <div className="admin-modal-tile"><span>Provider</span><Tag color={selectedUser.registeredWith === "GOOGLE" ? "orange" : "purple"}>{selectedUser.registeredWith || "EMAIL"}</Tag></div>
             <div className="admin-modal-tile"><span><CalendarOutlined /> Joined</span><strong>{moment(selectedUser.createdDate).format("DD MMM YYYY")}</strong></div>
@@ -2139,257 +2928,6 @@ const AdminDashboard = () => {
             <div className="admin-modal-tile" title={formatUSD(selectedUser.totalExpense)}><span>Total Expense</span><strong style={{ color: "#dc2626" }}>{formatCompactUSD(selectedUser.totalExpense)}</strong></div>
             <div className="admin-modal-tile full" title={formatUSD(selectedUser.totalTurnover)}><span>Total Turnover ({selectedUser.transactionCount || 0} entries)</span><strong style={{ color: "var(--primary-color)" }}>{formatCompactUSD(selectedUser.totalTurnover)} ({formatUSD(selectedUser.totalTurnover)})</strong></div>
           </div>
-        )}
-      </Modal>
-
-      {/* Admin Profile Modal */}
-      <Modal
-        title={<span><ProfileOutlined style={{ marginRight: 8 }} />Admin Profile</span>}
-        open={isProfileModalVisible}
-        onCancel={() => {
-          setIsProfileModalVisible(false);
-          setIsEditingPhone(false);
-          setIsEditingName(false);
-          setNameError(null);
-        }}
-        footer={[
-          <Button
-            key="close"
-            onClick={() => {
-              setIsProfileModalVisible(false);
-              setIsEditingPhone(false);
-              setIsEditingName(false);
-              setNameError(null);
-            }}
-          >
-            Close
-          </Button>,
-        ]}
-        width={680}
-        className="admin-profile-modal"
-      >
-        {adminProfile && (
-          <>
-            <div className="admin-profile-hero">
-              <div
-                className={`admin-profile-hero-avatar ${
-                  adminProfile.role === "SUPER_ADMIN" ? "super" : "standard"
-                }`}
-              >
-                {(adminProfile.name || "A")
-                  .trim()
-                  .split(/\s+/)
-                  .map((w) => w[0])
-                  .slice(0, 2)
-                  .join("")
-                  .toUpperCase()}
-              </div>
-              <div className="admin-profile-hero-info">
-                <div className="admin-profile-hero-name-row">
-                  <h3>{adminProfile.name}</h3>
-                  <span
-                    className={`admin-dd-role-pill ${
-                      adminProfile.role === "SUPER_ADMIN" ? "super" : "standard"
-                    }`}
-                  >
-                    {adminProfile.role === "SUPER_ADMIN" ? (
-                      <>
-                        <CrownOutlined /> Super Admin
-                      </>
-                    ) : (
-                      <>
-                        <SafetyCertificateOutlined /> Admin
-                      </>
-                    )}
-                  </span>
-                </div>
-                <p className="admin-profile-hero-email">{adminProfile.email}</p>
-                <div className="admin-profile-hero-meta">
-                  <span
-                    className={`admin-profile-status-dot ${
-                      adminProfile.isActive ? "active" : "inactive"
-                    }`}
-                  >
-                    <span /> {adminProfile.isActive ? "Active Account" : "Inactive"}
-                  </span>
-                  {adminProfile.createdAt && (
-                    <span className="admin-profile-since">
-                      Joined {moment(adminProfile.createdAt).format("MMM YYYY")}
-                    </span>
-                  )}
-                </div>
-              </div>
-            </div>
-            <div className="admin-modal-grid">
-            <div className="admin-modal-tile">
-              <span>Name</span>
-              {isEditingName ? (
-                <div style={{ marginTop: 6 }}>
-                  <Input
-                    value={nameValue}
-                    onChange={(e) => {
-                      setNameValue(e.target.value);
-                      if (nameError) setNameError(null);
-                    }}
-                    onPressEnter={handleSaveAdminName}
-                    placeholder="Enter full name"
-                    maxLength={60}
-                    size="small"
-                    disabled={savingName}
-                    autoFocus
-                  />
-                  {nameError && (
-                    <span
-                      style={{
-                        display: "block",
-                        marginTop: 4,
-                        fontSize: "0.74rem",
-                        color: "var(--danger-color)",
-                      }}
-                    >
-                      {nameError}
-                    </span>
-                  )}
-                  <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
-                    <Button
-                      type="primary"
-                      size="small"
-                      loading={savingName}
-                      onClick={handleSaveAdminName}
-                    >
-                      Save
-                    </Button>
-                    <Button
-                      size="small"
-                      disabled={savingName}
-                      onClick={() => {
-                        setIsEditingName(false);
-                        setNameError(null);
-                        setNameValue(adminProfile.name || "");
-                      }}
-                    >
-                      Cancel
-                    </Button>
-                  </div>
-                </div>
-              ) : (
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                  <strong>{adminProfile.name}</strong>
-                  <Button
-                    type="link"
-                    size="small"
-                    style={{ padding: 0, height: "auto" }}
-                    onClick={() => {
-                      setNameValue(adminProfile.name || "");
-                      setNameError(null);
-                      setIsEditingName(true);
-                    }}
-                  >
-                    Edit
-                  </Button>
-                </div>
-              )}
-            </div>
-            <div className="admin-modal-tile"><span>Email</span><strong>{adminProfile.email}</strong></div>
-            <div className="admin-modal-tile">
-              <span>Role</span>
-              <Tag color={adminProfile.role === "SUPER_ADMIN" ? "gold" : "geekblue"} icon={adminProfile.role === "SUPER_ADMIN" ? <CrownOutlined /> : <SafetyCertificateOutlined />} style={{ width: "fit-content" }}>
-                {adminProfile.role === "SUPER_ADMIN" ? "Super Admin" : "Admin"}
-              </Tag>
-            </div>
-            <div className="admin-modal-tile"><span>Status</span><Tag color={adminProfile.isActive ? "success" : "error"} style={{ width: "fit-content" }}>{adminProfile.isActive ? "Active" : "Inactive"}</Tag></div>
-            <div className="admin-modal-tile full">
-              <span><PhoneOutlined /> Phone Number</span>
-              {isEditingPhone ? (
-                <div style={{ marginTop: 8 }}>
-                  <PhoneNumberInput
-                    value={phoneValue}
-                    onChange={(val) => setPhoneValue(val)}
-                    defaultCountryCode={adminProfile.phoneCountryCode || "+91"}
-                    size="large"
-                  />
-                  <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
-                    <Button type="primary" size="small" onClick={handleUpdatePhone}>Verify with OTP</Button>
-                    <Button size="small" onClick={() => setIsEditingPhone(false)}>Cancel</Button>
-                  </div>
-                </div>
-              ) : (
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                  <div>
-                    <strong>{adminProfile.phone !== "Not Provided" ? adminProfile.phone : "Not Provided"}</strong>{" "}
-                    {adminProfile.phone !== "Not Provided" && (
-                      <Tag color={adminProfile.isPhoneVerified ? "success" : "warning"}>
-                        {adminProfile.isPhoneVerified ? "Verified" : "Unverified"}
-                      </Tag>
-                    )}
-                  </div>
-                  <Button type="link" size="small" onClick={() => {
-                    setIsEditingPhone(true);
-                    setPhoneValue(adminProfile.phone !== "Not Provided" ? adminProfile.phone : "");
-                  }}>
-                    {adminProfile.phone !== "Not Provided" ? "Edit" : "Add"}
-                  </Button>
-                </div>
-              )}
-            </div>
-            <div className="admin-modal-tile full">
-              <span><SafetyCertificateOutlined /> Two-Factor Authentication (2FA)</span>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, marginTop: 6 }}>
-                <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                    <Tag color={twoFactorStatus.totpEnabled ? "success" : "warning"} style={{ margin: 0 }}>
-                      {twoFactorStatus.totpEnabled
-                        ? "Authenticator App (TOTP) Active"
-                        : "Email OTP Only (Upgrade Recommended)"}
-                    </Tag>
-                    {twoFactorStatus.totpEnabled && (
-                      <Tag color={twoFactorStatus.backupCodesRemaining <= 2 ? "error" : "blue"} style={{ margin: 0 }}>
-                        {twoFactorStatus.backupCodesRemaining}/{twoFactorStatus.backupCodesTotal} Backup Codes Left
-                      </Tag>
-                    )}
-                  </div>
-                  <span style={{ fontSize: "0.78rem", color: "var(--text-secondary)" }}>
-                    {twoFactorStatus.totpEnabled
-                      ? "Offline TOTP codes protect this account even if email is compromised."
-                      : "Enable Google Authenticator, Microsoft Authenticator, or Authy + 10 backup codes."}
-                  </span>
-                </div>
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                  {!twoFactorStatus.totpEnabled ? (
-                    <Button
-                      type="primary"
-                      size="small"
-                      icon={<SafetyCertificateOutlined />}
-                      onClick={() => setTfaModalMode("setup")}
-                    >
-                      Enable Authenticator App
-                    </Button>
-                  ) : (
-                    <>
-                      <Button
-                        size="small"
-                        onClick={() => setTfaModalMode("regenerate")}
-                      >
-                        Regenerate Backup Codes
-                      </Button>
-                      <Button
-                        danger
-                        size="small"
-                        onClick={() => setTfaModalMode("disable")}
-                      >
-                        Disable TOTP
-                      </Button>
-                    </>
-                  )}
-                </div>
-              </div>
-            </div>
-            <div className="admin-modal-tile"><span>Created</span><strong>{moment(adminProfile.createdAt).format("DD MMM YYYY")}</strong></div>
-            {adminProfile.lastLogin && (
-              <div className="admin-modal-tile"><span>Last Login</span><strong>{moment(adminProfile.lastLogin).format("DD MMM YYYY, HH:mm")}</strong></div>
-            )}
-            </div>
-          </>
         )}
       </Modal>
 
@@ -2404,7 +2942,13 @@ const AdminDashboard = () => {
         <div style={{ padding: "12px 0" }}>
           {!phoneOTPSent ? (
             <>
-              <p>We will send a 6-digit OTP to <strong>{tempPhoneNumber}</strong>.</p>
+              <p>We will send a 6-digit OTP to <strong>{formatPhoneDisplay(tempPhoneNumber, adminProfile?.phoneCountryCode)}</strong>.</p>
+              <OtpChannelSelector
+                value={phoneOTPChannel}
+                onChange={setPhoneOTPChannel}
+                config={otpConfig}
+                isIndian={(parsePhoneValue(tempPhoneNumber, "+91").countryCode || "+91") === "+91"}
+              />
               {phoneOTPError && <Alert message={phoneOTPError} type="error" showIcon style={{ marginBottom: 14 }} />}
               <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
                 <Button onClick={() => setPhoneOTPModalVisible(false)}>Cancel</Button>
@@ -2420,7 +2964,19 @@ const AdminDashboard = () => {
             </>
           ) : (
             <>
-              <p>Enter the 6-digit OTP sent to <strong>{tempPhoneNumber}</strong>:</p>
+              <p>
+                Enter the 6-digit OTP sent via{" "}
+                <strong>{phoneOTPSentChannel === "whatsapp" ? "WhatsApp" : "SMS"}</strong> to{" "}
+                <strong>{formatPhoneDisplay(tempPhoneNumber, adminProfile?.phoneCountryCode)}</strong>:
+              </p>
+              {phoneOTPFallbackUsed && (
+                <Alert
+                  message="WhatsApp was unavailable, so we sent your OTP via SMS."
+                  type="info"
+                  showIcon
+                  style={{ marginBottom: 14 }}
+                />
+              )}
               <div style={{ display: "flex", justifyContent: "center", marginBottom: 16 }}>
                 <OTPInput otp={phoneOTP.split("")} onChange={(v) => setPhoneOTP(v)} />
               </div>
@@ -2753,6 +3309,14 @@ const AdminDashboard = () => {
           </div>
         )}
       </Modal>
+
+      {/* Admin Session Expired / Refresh Token Prompt Modal */}
+      <AdminSessionModal
+        open={sessionExpiredOpen}
+        admin={currentAdmin}
+        onRefreshed={handleSessionRefreshed}
+        onLogout={(reason) => performAdminLogout(reason, "/admin/login")}
+      />
 
       {/* Admin 2FA Setup / Regenerate / Disable Modal */}
       <AdminTwoFactorModal

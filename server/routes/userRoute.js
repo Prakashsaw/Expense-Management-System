@@ -8,6 +8,7 @@ const {
   verifyEmail,
   sendEmailForOTPVerification,
   verifyEmailThroughOTP,
+  getPhoneOtpConfigHandler,
   sendOTPForMobileVerification,
   verifyMobileNumberThroughOTP,
   updateUserProfile,
@@ -57,7 +58,8 @@ router.post("/send-email-otp", sendEmailForOTPVerification);
 // verify OTP
 router.post("/verify-email-otp/:expenseAppUserId", verifyEmailThroughOTP);
 
-// OTP Verification through mobile number
+// OTP Verification through mobile number (public channel config + dual-provider WhatsApp/Fast2SMS)
+router.get("/phone-otp-config", getPhoneOtpConfigHandler);
 router.post("/send-phone-otp", sendOTPForMobileVerification);
 // verify OTP
 router.post("/verify-phone-otp", verifyMobileNumberThroughOTP);

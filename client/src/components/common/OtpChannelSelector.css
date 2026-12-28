@@ -1,0 +1,199 @@
+.otp-channel-selector {
+  margin-bottom: 16px;
+}
+
+.otp-channel-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-bottom: 8px;
+}
+
+.otp-channel-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.otp-channel-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1.5px solid var(--border-subtle, #e2e8f0);
+  background: var(--bg-secondary, #f8fafc);
+  color: var(--text-primary);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
+  width: 100%;
+}
+
+.otp-channel-option:hover:not(:disabled) {
+  border-color: var(--primary-color, #2563eb);
+  background: var(--bg-primary, #ffffff);
+}
+
+.otp-channel-whatsapp.is-selected {
+  border-color: #16a34a;
+  background: rgba(22, 163, 74, 0.08);
+  box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.14);
+}
+
+.otp-channel-sms.is-selected {
+  border-color: var(--primary-color, #2563eb);
+  background: rgba(37, 99, 235, 0.08);
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.14);
+}
+
+.otp-channel-option.is-disabled,
+.otp-channel-option:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.otp-channel-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  font-size: 17px;
+  flex-shrink: 0;
+}
+
+.otp-channel-whatsapp .otp-channel-icon {
+  background: rgba(22, 163, 74, 0.14);
+  color: #16a34a;
+}
+
+.otp-channel-sms .otp-channel-icon {
+  background: rgba(37, 99, 235, 0.12);
+  color: var(--primary-color, #2563eb);
+}
+
+.otp-channel-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.otp-channel-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  line-height: 1.25;
+}
+
+.otp-channel-pill {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(22, 163, 74, 0.15);
+  color: #15803d;
+  letter-spacing: 0.01em;
+}
+
+.otp-channel-sub {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  line-height: 1.3;
+  margin-top: 2px;
+}
+
+.otp-channel-hint {
+  margin-top: 6px;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.otp-channel-single-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  background: var(--bg-secondary, #f8fafc);
+  border: 1px solid var(--border-subtle, #e2e8f0);
+  margin-bottom: 14px;
+}
+
+.otp-channel-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+}
+
+.otp-channel-dot.is-whatsapp {
+  color: #16a34a;
+}
+
+.otp-channel-dot.is-sms {
+  color: var(--primary-color, #2563eb);
+}
+
+/* Dark mode parity */
+.dark-mode .otp-channel-option {
+  background: var(--bg-elevated, #171c24);
+  border-color: var(--border-subtle, #242c3a);
+}
+
+.dark-mode .otp-channel-option:hover:not(:disabled) {
+  background: var(--gray-100, #1e2530);
+}
+
+.dark-mode .otp-channel-whatsapp.is-selected {
+  border-color: #22c55e;
+  background: rgba(34, 197, 94, 0.14);
+  box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.2);
+}
+
+.dark-mode .otp-channel-whatsapp .otp-channel-icon {
+  background: rgba(34, 197, 94, 0.18);
+  color: #4ade80;
+}
+
+.dark-mode .otp-channel-pill {
+  background: rgba(34, 197, 94, 0.2);
+  color: #86efac;
+}
+
+.dark-mode .otp-channel-sms.is-selected {
+  border-color: #60a5fa;
+  background: rgba(59, 130, 246, 0.16);
+  box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.22);
+}
+
+.dark-mode .otp-channel-sms .otp-channel-icon {
+  background: rgba(59, 130, 246, 0.2);
+  color: #60a5fa;
+}
+
+.dark-mode .otp-channel-single-badge {
+  background: var(--bg-elevated, #171c24);
+  border-color: var(--border-subtle, #242c3a);
+  color: var(--text-secondary);
+}
+
+.dark-mode .otp-channel-dot.is-whatsapp {
+  color: #4ade80;
+}
+
+.dark-mode .otp-channel-dot.is-sms {
+  color: #60a5fa;
+}
+
+@media (max-width: 440px) {
+  .otp-channel-grid {
+    grid-template-columns: 1fr;
+  }
+}

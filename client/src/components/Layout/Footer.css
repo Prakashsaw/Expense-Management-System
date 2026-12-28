@@ -1,34 +1,37 @@
 /* ============================================
    MODERN ARCHITECTURAL FOOTER (NORDIC TRUST)
-   Subtle gradient hairline, obsidian ambient surface, icon chips
+   Distinct tonal band in BOTH Light & Dark Mode
+   2px Trust Blue -> Emerald accent bar + edge-to-edge copyright strip
    ============================================ */
 
 .app-footer {
   margin-top: auto;
   width: 100%;
   background:
-    radial-gradient(ellipse 60% 45% at 50% 0%, rgba(37, 99, 235, 0.09) 0%, transparent 70%),
-    #0b0e13;
-  color: #cbd5e1;
-  border-top: 1px solid rgba(148, 163, 184, 0.14);
+    radial-gradient(ellipse 65% 55% at 50% 0%, rgba(37, 99, 235, 0.08) 0%, transparent 70%),
+    linear-gradient(180deg, #eef3fa 0%, #e4ecf6 100%);
+  color: #334155;
+  border-top: 1px solid #cbd5e1;
+  box-shadow: 0 -6px 20px rgba(15, 23, 42, 0.05);
   position: relative;
   z-index: 2;
   overflow: hidden;
+  transition: background 200ms ease, color 200ms ease, border-color 200ms ease, box-shadow 200ms ease;
 }
 
-/* Razor-thin top Trust Blue -> Emerald accent hairline */
+/* Crisp 2px top Trust Blue -> Emerald accent bar */
 .app-footer::before {
   content: "";
   position: absolute;
   top: 0;
   left: 0;
   right: 0;
-  height: 1px;
+  height: 2px;
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(59, 130, 246, 0.55) 35%,
-    rgba(16, 185, 129, 0.45) 65%,
+    rgba(37, 99, 235, 0.72) 32%,
+    rgba(16, 185, 129, 0.62) 68%,
     transparent 100%
   );
   pointer-events: none;
@@ -37,7 +40,7 @@
 .app-footer-inner {
   max-width: 1360px;
   margin: 0 auto;
-  padding: 46px 28px 24px;
+  padding: 46px 28px 34px;
   position: relative;
   z-index: 1;
 }
@@ -50,7 +53,7 @@
 
 .footer-social-icon {
   font-size: 14px;
-  color: #60a5fa;
+  color: #2563eb;
   flex-shrink: 0;
 }
 
@@ -67,15 +70,16 @@
   align-items: center;
   gap: 11px;
   text-decoration: none;
-  color: #f8fafc;
+  color: #0f172a;
   width: fit-content;
 }
 
 .footer-logo {
-  width: 38px;
-  height: 38px;
+  width: 40px;
+  height: 40px;
   border-radius: 10px;
-  border: 1px solid rgba(148, 163, 184, 0.25);
+  border: 1px solid #cbd5e1;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
   object-fit: cover;
   flex-shrink: 0;
 }
@@ -87,15 +91,15 @@
 }
 
 .footer-brand-name {
-  font-size: 1.06rem;
+  font-size: 1.08rem;
   font-weight: 700;
   letter-spacing: -0.02em;
-  color: #f8fafc;
+  color: #0f172a;
 }
 
 .footer-brand-sub {
   font-size: 0.72rem;
-  color: #64748b;
+  color: #475569;
   font-weight: 500;
 }
 
@@ -103,7 +107,7 @@
   margin: 0;
   font-size: 0.85rem;
   line-height: 1.65;
-  color: #94a3b8;
+  color: #334155;
   max-width: 330px;
 }
 
@@ -112,13 +116,14 @@
   align-items: center;
   gap: 7px;
   width: fit-content;
-  padding: 5px 11px;
+  padding: 5px 12px;
   border-radius: 999px;
-  background: rgba(16, 185, 129, 0.1);
-  border: 1px solid rgba(16, 185, 129, 0.25);
-  color: #34d399;
+  background: rgba(255, 255, 255, 0.82);
+  border: 1px solid rgba(5, 150, 105, 0.32);
+  color: #047857;
   font-size: 0.74rem;
   font-weight: 600;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
 }
 
 /* Column Headings & Links */
@@ -128,7 +133,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.09em;
-  color: #f1f5f9;
+  color: #0f172a;
 }
 
 .footer-links,
@@ -142,19 +147,19 @@
 }
 
 .footer-links a {
-  color: #94a3b8;
+  color: #334155;
   text-decoration: none;
   font-size: 0.86rem;
   font-weight: 500;
   transition: color 150ms ease, transform 150ms ease;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   width: fit-content;
 }
 
 .footer-links a:hover {
-  color: #f8fafc;
+  color: #1d4ed8;
   transform: translateX(2px);
 }
 
@@ -163,7 +168,7 @@
   align-items: center;
   gap: 10px;
   font-size: 0.85rem;
-  color: #94a3b8;
+  color: #334155;
   line-height: 1.45;
 }
 
@@ -171,32 +176,42 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   border-radius: 8px;
-  background: rgba(59, 130, 246, 0.12);
-  border: 1px solid rgba(59, 130, 246, 0.2);
-  color: #60a5fa;
-  font-size: 13px;
+  background: #ffffff;
+  border: 1px solid rgba(37, 99, 235, 0.22);
+  color: #2563eb;
+  font-size: 13.5px;
   flex-shrink: 0;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
 }
 
 .footer-contact-list a {
-  color: #94a3b8;
+  color: #334155;
   text-decoration: none;
   word-break: break-word;
+  font-weight: 500;
   transition: color 150ms ease;
 }
 
 .footer-contact-list a:hover {
-  color: #f8fafc;
+  color: #1d4ed8;
 }
 
-/* Bottom Bar */
+/* Full-Width Bottom Copyright Strip */
+.app-footer-bottom-bar {
+  width: 100%;
+  background: rgba(15, 23, 42, 0.05);
+  border-top: 1px solid #cbd5e1;
+  position: relative;
+  z-index: 1;
+}
+
 .app-footer-bottom {
-  margin-top: 34px;
-  padding-top: 20px;
-  border-top: 1px solid rgba(148, 163, 184, 0.12);
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 16px 28px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -207,7 +222,8 @@
 .footer-copyright {
   margin: 0;
   font-size: 0.81rem;
-  color: #64748b;
+  color: #475569;
+  font-weight: 500;
 }
 
 .footer-bottom-right {
@@ -218,17 +234,18 @@
 }
 
 .footer-bottom-right a {
-  color: #94a3b8;
+  color: #334155;
   text-decoration: none;
+  font-weight: 500;
   transition: color 150ms ease;
 }
 
 .footer-bottom-right a:hover {
-  color: #f8fafc;
+  color: #1d4ed8;
 }
 
 .footer-dot {
-  color: #334155;
+  color: #94a3b8;
 }
 
 .footer-top-btn {
@@ -237,18 +254,115 @@
   gap: 5px;
   padding: 5px 12px;
   border-radius: 8px;
-  border: 1px solid rgba(148, 163, 184, 0.2);
-  background: rgba(255, 255, 255, 0.05);
-  color: #cbd5e1;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #1e293b;
   font-size: 0.77rem;
   font-weight: 600;
   cursor: pointer;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
   transition: all 150ms ease;
 }
 
 .footer-top-btn:hover {
-  background: rgba(59, 130, 246, 0.18);
-  border-color: rgba(96, 165, 250, 0.45);
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
+}
+
+/* ============================================
+   DARK MODE (Deep Anchor Obsidian Surface)
+   ============================================ */
+
+.dark-mode .app-footer {
+  background:
+    radial-gradient(ellipse 65% 55% at 50% 0%, rgba(59, 130, 246, 0.12) 0%, transparent 70%),
+    linear-gradient(180deg, #090d14 0%, #06090e 100%);
+  color: #cbd5e1;
+  border-top-color: rgba(148, 163, 184, 0.2);
+  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.dark-mode .app-footer::before {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(59, 130, 246, 0.7) 32%,
+    rgba(16, 185, 129, 0.58) 68%,
+    transparent 100%
+  );
+}
+
+.dark-mode .footer-social-icon {
+  color: #60a5fa;
+}
+
+.dark-mode .footer-brand-link,
+.dark-mode .footer-brand-name {
+  color: #f8fafc;
+}
+
+.dark-mode .footer-logo {
+  border-color: rgba(148, 163, 184, 0.28);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+.dark-mode .footer-brand-sub,
+.dark-mode .footer-copyright {
+  color: #64748b;
+}
+
+.dark-mode .footer-description,
+.dark-mode .footer-links a,
+.dark-mode .footer-contact-list li,
+.dark-mode .footer-contact-list a,
+.dark-mode .footer-bottom-right a {
+  color: #94a3b8;
+}
+
+.dark-mode .footer-links a:hover,
+.dark-mode .footer-contact-list a:hover,
+.dark-mode .footer-bottom-right a:hover {
+  color: #f8fafc;
+}
+
+.dark-mode .footer-heading {
+  color: #f1f5f9;
+}
+
+.dark-mode .footer-security-pill {
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(52, 211, 153, 0.3);
+  color: #34d399;
+  box-shadow: none;
+}
+
+.dark-mode .footer-contact-icon {
+  background: rgba(59, 130, 246, 0.14);
+  border-color: rgba(96, 165, 250, 0.24);
+  color: #60a5fa;
+  box-shadow: none;
+}
+
+.dark-mode .app-footer-bottom-bar {
+  background: rgba(255, 255, 255, 0.025);
+  border-top-color: rgba(148, 163, 184, 0.14);
+}
+
+.dark-mode .footer-dot {
+  color: #334155;
+}
+
+.dark-mode .footer-top-btn {
+  border-color: rgba(148, 163, 184, 0.24);
+  background: rgba(255, 255, 255, 0.06);
+  color: #e2e8f0;
+  box-shadow: none;
+}
+
+.dark-mode .footer-top-btn:hover {
+  background: #2563eb;
+  border-color: #3b82f6;
   color: #ffffff;
 }
 
@@ -269,16 +383,17 @@
 
 @media screen and (max-width: 576px) {
   .app-footer-inner {
-    padding: 32px 18px 22px;
+    padding: 34px 18px 26px;
+  }
+
+  .app-footer-bottom {
+    padding: 16px 18px;
+    flex-direction: column;
+    align-items: flex-start;
   }
 
   .app-footer-grid {
     grid-template-columns: 1fr;
     gap: 24px;
-  }
-
-  .app-footer-bottom {
-    flex-direction: column;
-    align-items: flex-start;
   }
 }

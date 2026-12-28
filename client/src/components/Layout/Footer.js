@@ -208,8 +208,10 @@ const Footer = () => {
             </ul>
           </div>
         </div>
+      </div>
 
-        {/* Bottom Copyright Bar */}
+      {/* Full-Width Bottom Copyright Strip */}
+      <div className="app-footer-bottom-bar">
         <div className="app-footer-bottom">
           <p className="footer-copyright">
             &copy; 2023&ndash;{currentYear} Prakash &amp; Company Pvt Ltd. All rights reserved.

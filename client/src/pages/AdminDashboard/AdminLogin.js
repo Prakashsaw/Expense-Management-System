@@ -165,9 +165,19 @@ const AdminLogin = () => {
       });
 
       if (data.status === "success" && (data.token || data.admin?.token)) {
+        const finalToken = data.token || data.admin?.token;
+        const finalRefreshToken = data.refreshToken || data.admin?.refreshToken || "";
         localStorage.setItem(
           "admin",
-          JSON.stringify({ ...data.admin, token: data.token || data.admin?.token })
+          JSON.stringify({
+            ...data.admin,
+            token: finalToken,
+            refreshToken: finalRefreshToken,
+            accessTokenExpiresIn:
+              data.accessTokenExpiresIn || data.admin?.accessTokenExpiresIn || "",
+            accessTokenExpiresAt:
+              data.accessTokenExpiresAt || data.admin?.accessTokenExpiresAt || "",
+          })
         );
         if (data.usedBackupCode) {
           message.warning(

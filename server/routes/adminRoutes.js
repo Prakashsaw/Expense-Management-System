@@ -35,6 +35,8 @@ const {
 const {
   verifyAdmin2FA,
   resendAdminLoginOtp,
+  refreshAdminToken,
+  adminLogout,
   getTwoFactorStatus,
   startTotpSetup,
   verifyTotpSetup,
@@ -54,6 +56,8 @@ router.post("/request-access", requestAdminAccess);
 router.post("/login", adminLogin);
 router.post("/login/verify-2fa", verifyAdmin2FA);
 router.post("/login/resend-otp", resendAdminLoginOtp);
+router.post("/refresh-token", refreshAdminToken);
+router.post("/logout", adminLogout);
 
 // Protected admin routes (require valid admin JWT — rejects 2FA challenge tokens)
 router.use(checkAdminAuth);

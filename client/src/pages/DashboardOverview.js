@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Button, Progress, Tag, Spin, Select, Empty, Alert } from "antd";
+import { Button, Progress, Tag, Spin, Select, Empty, Alert, DatePicker } from "antd";
 import {
   PlusOutlined,
   ArrowUpOutlined,
@@ -34,8 +34,19 @@ import {
 } from "../utils/formatters";
 import "./DashboardOverview.css";
 
+const { RangePicker } = DatePicker;
+
+const PERIOD_OPTIONS = [
+  { value: "7", label: "Last 1 Week" },
+  { value: "30", label: "Last 1 Month" },
+  { value: "90", label: "Last 3 Months" },
+  { value: "365", label: "Last 1 Year" },
+  { value: "custom", label: "Custom Range" },
+];
+
 const DashboardOverview = () => {
-  const [frequency, setFrequency] = useState("30");
+  const [frequency, setFrequency] = useState("365");
+  const [selectedDate, setSelectedDate] = useState([]);
   const [transactions, setTransactions] = useState([]);
   const [budgets, setBudgets] = useState([]);
   const [upcomingBills, setUpcomingBills] = useState([]);
@@ -59,15 +70,28 @@ const DashboardOverview = () => {
   const firstName = user?.name ? user.name.trim().split(/\s+/)[0] : "there";
 
   const fetchOverviewData = useCallback(async () => {
+    // Wait until both start and end dates are picked for Custom Range
+    if (frequency === "custom" && (!selectedDate || selectedDate.length < 2)) {
+      return;
+    }
+
     setLoading(true);
     setError(null);
+
+    const formattedDates =
+      frequency === "custom" && selectedDate?.length === 2
+        ? [
+            selectedDate[0].format("YYYY-MM-DD"),
+            selectedDate[1].format("YYYY-MM-DD"),
+          ]
+        : [];
 
     const [txRes, budgetRes, billRes, groupRes, deletionRes] = await Promise.all([
       request(
         {
           url: "/api/v1/transections/get-transection",
           method: "POST",
-          data: { frequency, selectedDate: [], type: "all" },
+          data: { frequency, selectedDate: formattedDates, type: "all" },
           requiresAuth: true,
         },
         { showSuccess: false, showError: false }
@@ -115,7 +139,7 @@ const DashboardOverview = () => {
     setGroups(groupRes.data?.groups || []);
     setPendingDeletion(deletionRes.data?.deletionRequest || null);
     setLoading(false);
-  }, [frequency, request]);
+  }, [frequency, selectedDate, request]);
 
   useEffect(() => {
     fetchOverviewData();
@@ -134,8 +158,13 @@ const DashboardOverview = () => {
         ? Number((((totalIncome - totalExpense) / totalIncome) * 100).toFixed(1))
         : 0;
 
-    // Build chart preview data
-    const useDaily = Number(frequency) <= 30;
+    // Build chart preview data (daily for short ranges, monthly for longer ranges)
+    const isShortCustom =
+      frequency === "custom" &&
+      selectedDate?.length === 2 &&
+      selectedDate[1].diff(selectedDate[0], "days") <= 45;
+    const useDaily =
+      frequency === "custom" ? isShortCustom : Number(frequency) <= 30;
     const buckets = new Map();
     transactions.forEach((tx) => {
       const m = moment(tx.date);
@@ -176,7 +205,7 @@ const DashboardOverview = () => {
       topBudgets,
       alertBudgetCount,
     };
-  }, [transactions, budgets, frequency]);
+  }, [transactions, budgets, frequency, selectedDate]);
 
   const axisColor = isDark ? "#94a3b8" : "#64748b";
   const gridColor = isDark ? "rgba(148,163,184,0.14)" : "rgba(148,163,184,0.22)";
@@ -222,17 +251,32 @@ const DashboardOverview = () => {
               Here is a live snapshot of your finances, budgets, bills, and shared groups.
             </p>
           </div>
-          <div className="overview-hero-actions">
+          <div className="overview-hero-actions" style={{ flexWrap: "wrap" }}>
             <Select
               value={frequency}
-              onChange={setFrequency}
-              style={{ width: 145 }}
+              onChange={(val) => {
+                setFrequency(val);
+                if (val !== "custom") {
+                  setSelectedDate([]);
+                }
+              }}
+              style={{ width: 155 }}
               aria-label="Select overview time period"
             >
-              <Select.Option value="7">Last 7 Days</Select.Option>
-              <Select.Option value="30">Last 30 Days</Select.Option>
-              <Select.Option value="365">Last 1 Year</Select.Option>
+              {PERIOD_OPTIONS.map((opt) => (
+                <Select.Option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </Select.Option>
+              ))}
             </Select>
+            {frequency === "custom" && (
+              <RangePicker
+                value={selectedDate}
+                onChange={(values) => setSelectedDate(values || [])}
+                format="YYYY-MM-DD"
+                allowClear
+              />
+            )}
             <Button
               type="primary"
               icon={<PlusOutlined />}

@@ -14,6 +14,23 @@ const userPhoneNumberSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+    channel: {
+      type: String,
+      enum: ["whatsapp", "sms"],
+      default: "sms",
+    },
+    expiresAt: {
+      type: Date,
+      default: null,
+    },
+    attempts: {
+      type: Number,
+      default: 0,
+    },
+    providerMessageId: {
+      type: String,
+      default: null,
+    },
     isVerified: {
       type: Boolean,
       default: false,

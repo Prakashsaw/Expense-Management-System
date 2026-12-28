@@ -29,7 +29,8 @@ import axios from "axios";
 import { BASE_URL } from "../../utils/baseURL";
 import moment from "moment";
 import OTPInput from "../../components/OTPInput";
-import PhoneNumberInput, { parsePhoneValue } from "../../components/common/PhoneNumberInput";
+import PhoneNumberInput, { parsePhoneValue, validatePhoneValue, formatPhoneDisplay } from "../../components/common/PhoneNumberInput";
+import OtpChannelSelector, { usePhoneOtpConfig } from "../../components/common/OtpChannelSelector";
 import "./UserProfile.css";
 
 const { Option } = Select;
@@ -63,6 +64,10 @@ const UserProfile = () => {
   const [verifyingPhoneOTP, setVerifyingPhoneOTP] = useState(false);
   const [phoneOTP, setPhoneOTP] = useState("");
   const [phoneOTPError, setPhoneOTPError] = useState(null);
+  const otpConfig = usePhoneOtpConfig();
+  const [phoneOTPChannel, setPhoneOTPChannel] = useState("whatsapp");
+  const [phoneOTPSentChannel, setPhoneOTPSentChannel] = useState("whatsapp");
+  const [phoneOTPFallbackUsed, setPhoneOTPFallbackUsed] = useState(false);
   const [tempPhoneNumber, setTempPhoneNumber] = useState("");
   const [phoneOTPCooldown, setPhoneOTPCooldown] = useState(0);
 
@@ -233,11 +238,12 @@ const UserProfile = () => {
     // Special handling for phone number - requires OTP verification
     if (field === "phoneNumber") {
       const fieldValue = editValues[field]?.trim() || "";
-      if (fieldValue === "" || fieldValue === "Not Provided") {
-        message.warning("Please enter a valid phone number");
+      const phoneCheck = validatePhoneValue(fieldValue, userData.phoneCountryCode || "+91", { required: true });
+      if (!phoneCheck.isValid) {
+        message.warning(phoneCheck.error || "Please enter a valid phone number");
         return;
       }
-      setTempPhoneNumber(fieldValue);
+      setTempPhoneNumber(phoneCheck.fullNumber);
       setPhoneOTPModalVisible(true);
       setPhoneOTPSent(false);
       setPhoneOTP("");
@@ -297,12 +303,21 @@ const UserProfile = () => {
       setSendingPhoneOTP(true);
       setPhoneOTPError(null);
 
-      const parsed = parsePhoneValue(tempPhoneNumber, "+91");
+      const parsed = parsePhoneValue(tempPhoneNumber, userData.phoneCountryCode || "+91");
+      const phoneCheck = validatePhoneValue(tempPhoneNumber, userData.phoneCountryCode || "+91", { required: true });
+      if (!phoneCheck.isValid) {
+        setSendingPhoneOTP(false);
+        setPhoneOTPError(phoneCheck.error);
+        return;
+      }
+      const channelToSend =
+        parsed.countryCode && parsed.countryCode !== "+91" ? "whatsapp" : phoneOTPChannel;
       const response = await axios.post(
         `${BASE_URL}/api/v1/users/send-phone-otp-profile`,
         {
           phoneNumber: parsed.fullNumber || tempPhoneNumber,
           phoneCountryCode: parsed.countryCode,
+          channel: channelToSend,
         },
         {
           headers: {
@@ -314,9 +329,15 @@ const UserProfile = () => {
       );
 
       if (response.data.status === "success") {
+        const activeCh = response.data.channel || channelToSend;
         setPhoneOTPSent(true);
+        setPhoneOTPSentChannel(activeCh);
+        setPhoneOTPFallbackUsed(Boolean(response.data.fallbackUsed));
         setPhoneOTPCooldown(response.data.cooldownSeconds || 60);
-        message.success("OTP sent successfully to your phone number!");
+        message.success(
+          response.data.message ||
+            `OTP sent successfully via ${activeCh === "whatsapp" ? "WhatsApp" : "SMS"}!`
+        );
       }
     } catch (error) {
       const retryAfter = error.response?.data?.retryAfterSeconds;
@@ -341,7 +362,13 @@ const UserProfile = () => {
       setVerifyingPhoneOTP(true);
       setPhoneOTPError(null);
 
-      const parsed = parsePhoneValue(tempPhoneNumber, "+91");
+      const parsed = parsePhoneValue(tempPhoneNumber, userData.phoneCountryCode || "+91");
+      const phoneCheck = validatePhoneValue(tempPhoneNumber, userData.phoneCountryCode || "+91", { required: true });
+      if (!phoneCheck.isValid) {
+        setSendingPhoneOTP(false);
+        setPhoneOTPError(phoneCheck.error);
+        return;
+      }
       const response = await axios.post(
         `${BASE_URL}/api/v1/users/verify-phone-otp-profile`,
         {
@@ -359,10 +386,11 @@ const UserProfile = () => {
       );
 
       if (response.data.status === "success") {
-        // Update user data
+        // Update user data with normalized E.164 number and country code
         const updatedData = {
           ...userData,
-          phoneNumber: tempPhoneNumber,
+          phoneNumber: response.data.phoneNumber || parsed.fullNumber || tempPhoneNumber,
+          phoneCountryCode: response.data.phoneCountryCode || parsed.countryCode || "+91",
           isPhoneVerified: true,
         };
         setUserData(updatedData);
@@ -866,7 +894,6 @@ const UserProfile = () => {
                         <PhoneNumberInput
                           value={editValues.phoneNumber !== undefined ? editValues.phoneNumber : (userData.phoneNumber && userData.phoneNumber !== "Not Provided" ? userData.phoneNumber : "")}
                           onChange={(val) => handleInputChange("phoneNumber", val)}
-                          placeholder="Enter mobile number"
                           defaultCountryCode={userData.phoneCountryCode || "+91"}
                           size="large"
                         />
@@ -877,6 +904,17 @@ const UserProfile = () => {
                             icon={<CheckOutlined />}
                             onClick={() => handleSaveField("phoneNumber")}
                             loading={updating}
+                            disabled={
+                              !validatePhoneValue(
+                                editValues.phoneNumber !== undefined
+                                  ? editValues.phoneNumber
+                                  : userData.phoneNumber && userData.phoneNumber !== "Not Provided"
+                                  ? userData.phoneNumber
+                                  : "",
+                                userData.phoneCountryCode || "+91",
+                                { required: true }
+                              ).isValid
+                            }
                             style={{ marginRight: "8px" }}
                           >
                             Save
@@ -893,18 +931,18 @@ const UserProfile = () => {
                       </div>
                     ) : (
                       <div className="field-display-section">
-                        <span className="detail-value">
+                        <span className="detail-value" style={{ display: "inline-flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
                           {userData.phoneNumber && userData.phoneNumber !== "Not Provided" 
                             ? (
                               <>
-                                {userData.phoneNumber}
+                                <span>{formatPhoneDisplay(userData.phoneNumber, userData.phoneCountryCode)}</span>
                                 {userData.isPhoneVerified ? (
-                                  <Tag color="green" style={{ marginLeft: "8px" }}>
+                                  <Tag color="green" style={{ margin: 0 }}>
                                     <CheckCircleOutlined style={{ marginRight: 4 }} />
                                     Verified
                                   </Tag>
                                 ) : (
-                                  <Tag color="orange" style={{ marginLeft: "8px" }}>
+                                  <Tag color="orange" style={{ margin: 0 }}>
                                     <CloseCircleOutlined style={{ marginRight: 4 }} />
                                     Not Verified
                                   </Tag>
@@ -1502,10 +1540,15 @@ const UserProfile = () => {
               <PhoneNumberInput
                 value={tempPhoneNumber}
                 onChange={(val) => setTempPhoneNumber(val)}
-                placeholder="Enter mobile number"
                 defaultCountryCode={userData.phoneCountryCode || "+91"}
                 size="large"
                 style={{ marginBottom: "16px" }}
+              />
+              <OtpChannelSelector
+                value={phoneOTPChannel}
+                onChange={setPhoneOTPChannel}
+                config={otpConfig}
+                isIndian={(parsePhoneValue(tempPhoneNumber, userData.phoneCountryCode || "+91").countryCode || "+91") === "+91"}
               />
               {phoneOTPError && (
                 <Alert
@@ -1521,7 +1564,7 @@ const UserProfile = () => {
                   type="primary"
                   onClick={handleSendPhoneOTP}
                   loading={sendingPhoneOTP}
-                  disabled={!tempPhoneNumber || tempPhoneNumber.trim() === "" || phoneOTPCooldown > 0}
+                  disabled={!validatePhoneValue(tempPhoneNumber, userData.phoneCountryCode || "+91", { required: true }).isValid || phoneOTPCooldown > 0}
                 >
                   {phoneOTPCooldown > 0 ? `Send OTP (${phoneOTPCooldown}s)` : "Send OTP"}
                 </Button>
@@ -1530,8 +1573,18 @@ const UserProfile = () => {
           ) : (
             <>
               <p style={{ marginBottom: "16px", fontSize: "15px" }}>
-                Enter the 6-digit OTP sent to <strong>{tempPhoneNumber}</strong>:
+                Enter the 6-digit OTP sent via{" "}
+                <strong>{phoneOTPSentChannel === "whatsapp" ? "WhatsApp" : "SMS"}</strong> to{" "}
+                <strong>{formatPhoneDisplay(tempPhoneNumber, userData.phoneCountryCode)}</strong>:
               </p>
+              {phoneOTPFallbackUsed && (
+                <Alert
+                  message="WhatsApp was unavailable, so we sent your OTP via SMS."
+                  type="info"
+                  showIcon
+                  style={{ marginBottom: "14px" }}
+                />
+              )}
               <div style={{ display: "flex", justifyContent: "center", marginBottom: "16px" }}>
                 <OTPInput
                   otp={phoneOTP.split("")}

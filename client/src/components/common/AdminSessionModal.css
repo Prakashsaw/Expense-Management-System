@@ -1,0 +1,222 @@
+/* ============================================
+   ADMIN SESSION EXPIRED MODAL (Light + Dark)
+   ============================================ */
+.admin-session-modal .ant-modal-content {
+  padding: 0 !important;
+  border-radius: 18px !important;
+  overflow: hidden;
+  background: var(--bg-primary, #ffffff) !important;
+  border: 1px solid var(--border-subtle, #e2e8f0) !important;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.24) !important;
+}
+
+.dark-mode .admin-session-modal .ant-modal-content {
+  background: #131822 !important;
+  border-color: rgba(96, 165, 250, 0.26) !important;
+  box-shadow: 0 28px 68px rgba(0, 0, 0, 0.62) !important;
+}
+
+.admin-session-card {
+  position: relative;
+}
+
+.admin-session-accent-bar {
+  height: 4px;
+  width: 100%;
+  background: linear-gradient(90deg, #1d4ed8 0%, #2563eb 45%, #10b981 100%);
+}
+
+.admin-session-body {
+  padding: 28px 28px 24px;
+  text-align: center;
+}
+
+.admin-session-icon-wrap {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 16px;
+}
+
+.admin-session-icon-ring {
+  width: 60px;
+  height: 60px;
+  border-radius: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 28px;
+  color: #d97706;
+  background: linear-gradient(
+    135deg,
+    rgba(245, 158, 11, 0.16) 0%,
+    rgba(217, 119, 6, 0.08) 100%
+  );
+  border: 1px solid rgba(245, 158, 11, 0.36);
+  box-shadow: 0 8px 22px rgba(245, 158, 11, 0.18);
+}
+
+.dark-mode .admin-session-icon-ring {
+  color: #fbbf24;
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(251, 191, 36, 0.34);
+}
+
+.admin-session-title {
+  margin: 0 0 8px;
+  font-size: 1.28rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text-primary, #0f172a);
+}
+
+.dark-mode .admin-session-title {
+  color: #f8fafc;
+}
+
+.admin-session-subtitle {
+  margin: 0 auto 18px;
+  max-width: 370px;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: var(--text-secondary, #475569);
+}
+
+.dark-mode .admin-session-subtitle {
+  color: #94a3b8;
+}
+
+.admin-session-account-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  margin-bottom: 16px;
+  border-radius: 12px;
+  background: #f4f7fc;
+  border: 1px solid #e2e8f0;
+  text-align: left;
+}
+
+.dark-mode .admin-session-account-chip {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(148, 163, 184, 0.2);
+}
+
+.admin-session-account-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.admin-session-account-meta strong {
+  font-size: 0.88rem;
+  color: var(--text-primary, #0f172a);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dark-mode .admin-session-account-meta strong {
+  color: #f1f5f9;
+}
+
+.admin-session-account-meta span {
+  font-size: 0.78rem;
+  color: var(--text-secondary, #64748b);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.admin-session-role-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  flex-shrink: 0;
+  letter-spacing: 0.02em;
+}
+
+.admin-session-role-pill.super {
+  background: rgba(245, 158, 11, 0.14);
+  color: #b45309;
+  border: 1px solid rgba(245, 158, 11, 0.35);
+}
+
+.dark-mode .admin-session-role-pill.super {
+  color: #fbbf24;
+  background: rgba(245, 158, 11, 0.18);
+}
+
+.admin-session-role-pill.standard {
+  background: rgba(37, 99, 235, 0.12);
+  color: #1d4ed8;
+  border: 1px solid rgba(37, 99, 235, 0.3);
+}
+
+.dark-mode .admin-session-role-pill.standard {
+  color: #93c5fd;
+  background: rgba(59, 130, 246, 0.2);
+}
+
+.admin-session-countdown {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  margin-bottom: 20px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  color: #64748b;
+  background: rgba(148, 163, 184, 0.12);
+  font-variant-numeric: tabular-nums;
+}
+
+.dark-mode .admin-session-countdown {
+  color: #cbd5e1;
+  background: rgba(148, 163, 184, 0.14);
+}
+
+.admin-session-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.admin-session-stay-btn {
+  height: 44px !important;
+  border-radius: 10px !important;
+  font-weight: 700 !important;
+  background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 60%, #059669 100%) !important;
+  border: none !important;
+  box-shadow: 0 8px 20px rgba(37, 99, 235, 0.28) !important;
+}
+
+.admin-session-stay-btn:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.admin-session-logout-btn {
+  height: 42px !important;
+  border-radius: 10px !important;
+  font-weight: 600 !important;
+  color: var(--text-secondary, #475569) !important;
+  border-color: var(--border-subtle, #cbd5e1) !important;
+  background: transparent !important;
+}
+
+.admin-session-logout-btn:hover {
+  color: #dc2626 !important;
+  border-color: rgba(239, 68, 68, 0.5) !important;
+  background: rgba(239, 68, 68, 0.06) !important;
+}
+
+.dark-mode .admin-session-logout-btn {
+  color: #cbd5e1 !important;
+  border-color: rgba(148, 163, 184, 0.28) !important;
+}

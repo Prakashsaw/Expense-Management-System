@@ -6,15 +6,64 @@
   position: sticky;
   top: 0;
   z-index: 890;
+  height: 72px;
   min-height: 72px;
-  padding: 12px 24px;
-  background: var(--bg-primary);
-  border-bottom: 1px solid var(--gray-200);
-  box-shadow: var(--shadow-sm);
+  padding: 0 24px;
+  box-sizing: border-box;
+  background: linear-gradient(
+    90deg,
+    rgba(215, 229, 251, 0.96) 0%,
+    rgba(224, 235, 252, 0.96) 52%,
+    rgba(212, 239, 231, 0.96) 100%
+  );
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.55);
+  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.08);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+  transition: background 200ms ease, border-color 200ms ease, box-shadow 200ms ease;
+}
+
+/* Crisp 2px horizontal Trust Blue -> Emerald bottom accent bar (aligns seamlessly with Sidebar) */
+.app-topbar::after {
+  content: "";
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    rgba(37, 99, 235, 0.85) 0%,
+    rgba(37, 99, 235, 0.8) 38%,
+    rgba(16, 185, 129, 0.78) 78%,
+    transparent 100%
+  );
+  pointer-events: none;
+}
+
+.dark-mode .app-topbar {
+  background: linear-gradient(
+    90deg,
+    rgba(11, 25, 54, 0.96) 0%,
+    rgba(16, 37, 75, 0.96) 52%,
+    rgba(11, 36, 56, 0.96) 100%
+  );
+  border-bottom: 1px solid rgba(96, 165, 250, 0.24);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04), 0 8px 26px rgba(0, 0, 0, 0.42);
+}
+
+.dark-mode .app-topbar::after {
+  background: linear-gradient(
+    90deg,
+    rgba(59, 130, 246, 0.85) 0%,
+    rgba(59, 130, 246, 0.8) 38%,
+    rgba(52, 211, 153, 0.75) 78%,
+    transparent 100%
+  );
 }
 
 .topbar-left {
@@ -31,17 +80,32 @@
   width: 38px;
   height: 38px;
   border-radius: 10px;
-  border: 1px solid var(--gray-200);
-  background: var(--bg-secondary);
-  color: var(--text-primary);
+  border: 1px solid rgba(148, 163, 184, 0.5);
+  background: rgba(255, 255, 255, 0.82);
+  color: #1e293b;
   cursor: pointer;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
   transition: all 160ms ease;
   flex-shrink: 0;
 }
 
 .topbar-icon-btn:hover {
+  background: #ffffff;
   border-color: var(--primary-color);
   color: var(--primary-color);
+}
+
+.dark-mode .topbar-icon-btn {
+  border-color: rgba(148, 163, 184, 0.24);
+  background: rgba(255, 255, 255, 0.07);
+  color: #e2e8f0;
+  box-shadow: none;
+}
+
+.dark-mode .topbar-icon-btn:hover {
+  background: rgba(59, 130, 246, 0.2);
+  border-color: rgba(96, 165, 250, 0.45);
+  color: #ffffff;
 }
 
 .topbar-icon-btn.mobile-only {
@@ -101,19 +165,60 @@
   height: 38px;
   padding: 0 14px 0 11px;
   border-radius: 999px;
-  border: 1px solid var(--border-subtle, var(--gray-200));
-  background: var(--bg-secondary);
-  color: var(--text-primary);
+  border: 1px solid rgba(148, 163, 184, 0.5);
+  background: rgba(255, 255, 255, 0.85);
+  color: #0f172a;
   font-size: 0.88rem;
   font-weight: 500;
   cursor: pointer;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
   transition: all 160ms ease;
 }
 
 .topbar-user-btn:hover {
   border-color: var(--primary-color);
-  background: var(--bg-elevated, var(--bg-secondary));
-  color: var(--text-primary);
+  background: #ffffff;
+  color: #1d4ed8;
+}
+
+.dark-mode .topbar-user-btn {
+  border-color: rgba(96, 165, 250, 0.28);
+  background: rgba(255, 255, 255, 0.07);
+  color: #f8fafc;
+  box-shadow: none;
+}
+
+.dark-mode .topbar-user-btn:hover {
+  border-color: rgba(96, 165, 250, 0.55);
+  background: rgba(59, 130, 246, 0.2);
+  color: #ffffff;
+}
+
+.topbar-right .theme-toggle-btn {
+  border: 1px solid rgba(148, 163, 184, 0.5);
+  background: rgba(255, 255, 255, 0.85);
+  color: #1e293b;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+
+.topbar-right .theme-toggle-btn:hover {
+  background: #ffffff;
+  border-color: rgba(37, 99, 235, 0.45);
+  color: #1d4ed8;
+  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.14);
+}
+
+.dark-mode .topbar-right .theme-toggle-btn {
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: rgba(255, 255, 255, 0.07);
+  color: #e2e8f0;
+  box-shadow: none;
+}
+
+.dark-mode .topbar-right .theme-toggle-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(96, 165, 250, 0.45);
+  color: #ffffff;
 }
 
 .topbar-user-icon {
@@ -135,7 +240,8 @@
 
 @media screen and (max-width: 991px) {
   .app-topbar {
-    padding: 10px 16px;
+    padding: 0 16px;
+    height: 64px;
     min-height: 64px;
   }
 

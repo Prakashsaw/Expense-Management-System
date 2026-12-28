@@ -11,7 +11,7 @@ import { useNavigate, Link } from "react-router-dom";
 import axios from "axios";
 import Header1 from "../../components/Layout/Header1";
 import Footer from "../../components/Layout/Footer";
-import PhoneNumberInput, { parsePhoneValue } from "../../components/common/PhoneNumberInput";
+import PhoneNumberInput, { parsePhoneValue, validatePhoneValue } from "../../components/common/PhoneNumberInput";
 import { BASE_URL } from "../../utils/baseURL";
 import { getResponseError } from "../../utils/getResponseError";
 import logo from "../../Images/logo.png";
@@ -23,19 +23,18 @@ const RequestForAdminAccess = () => {
   const [responseMessage, setResponseMessage] = useState(null);
   const navigate = useNavigate();
   const [form] = Form.useForm();
+  const watchedPhone = Form.useWatch("phone", form);
+  const isRequestPhoneInvalid =
+    Boolean(watchedPhone) &&
+    !validatePhoneValue(watchedPhone, "+91", { required: false }).isValid;
 
   const submitHandler = async (values) => {
     try {
+      const phoneCheck = validatePhoneValue(values.phone, "+91", { required: false });
       const parsedPhone = parsePhoneValue(values.phone, "+91");
-      if (parsedPhone.number) {
-        if (parsedPhone.countryCode === "+91" && !/^[6-9]\d{9}$/.test(parsedPhone.number)) {
-          setRequestError("Please enter a valid 10-digit Indian mobile number.");
-          return;
-        }
-        if (parsedPhone.countryCode !== "+91" && !/^\d{6,15}$/.test(parsedPhone.number)) {
-          setRequestError("Please enter a valid phone number (6–15 digits).");
-          return;
-        }
+      if (!phoneCheck.isEmpty && !phoneCheck.isValid) {
+        setRequestError(phoneCheck.error);
+        return;
       }
 
       setLoading(true);
@@ -166,11 +165,24 @@ const RequestForAdminAccess = () => {
                 />
               </Form.Item>
 
-              <Form.Item label="Phone Number" name="phone">
+              <Form.Item
+                label="Phone Number"
+                name="phone"
+                rules={[
+                  {
+                    validator: (_, value) => {
+                      const res = validatePhoneValue(value, "+91", { required: false });
+                      return res.isValid
+                        ? Promise.resolve()
+                        : Promise.reject(new Error(res.error));
+                    },
+                  },
+                ]}
+              >
                 <PhoneNumberInput
-                  placeholder="10-digit mobile number"
                   defaultCountryCode="+91"
                   size="large"
+                  showValidation={false}
                 />
               </Form.Item>
 
@@ -178,6 +190,7 @@ const RequestForAdminAccess = () => {
                 type="primary"
                 htmlType="submit"
                 loading={loading}
+                disabled={loading || isRequestPhoneInvalid}
                 icon={<SendOutlined />}
                 className="auth-submit-btn"
               >

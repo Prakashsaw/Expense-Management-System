@@ -1400,21 +1400,42 @@
   border-left: 3px solid var(--primary-color);
 }
 
-/* Modern Slim Admin Utility Footer */
+/* Modern Slim Admin Utility Footer (Adaptive Light & Dark Mode) */
 .admin-slim-footer {
   max-width: 1400px;
   margin: 28px auto 0;
   padding: 14px 20px;
   border-radius: 12px;
-  background: rgba(11, 14, 19, 0.9);
-  border: 1px solid rgba(148, 163, 184, 0.16);
-  color: #94a3b8;
+  background: linear-gradient(180deg, #eef3fa 0%, #e4ecf6 100%);
+  border: 1px solid #cbd5e1;
+  color: #334155;
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 12px;
   font-size: 0.8rem;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.06);
+  transition: background 200ms ease, color 200ms ease, border-color 200ms ease;
+}
+
+.admin-slim-footer::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(37, 99, 235, 0.7) 32%,
+    rgba(16, 185, 129, 0.6) 68%,
+    transparent 100%
+  );
+  pointer-events: none;
 }
 
 .admin-slim-footer-left,
@@ -1426,14 +1447,14 @@
 }
 
 .admin-footer-sep {
-  color: #475569;
+  color: #cbd5e1;
 }
 
 .admin-status-indicator {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: #6ee7b7;
+  color: #047857;
   font-weight: 500;
 }
 
@@ -1446,21 +1467,21 @@
 }
 
 .admin-slim-footer-right a {
-  color: #cbd5e1;
+  color: #475569;
   text-decoration: none;
   transition: color 140ms ease;
 }
 
 .admin-slim-footer-right a:hover {
-  color: #ffffff;
+  color: #2563eb;
 }
 
 .admin-version-pill {
   padding: 2px 8px;
   border-radius: 999px;
-  background: rgba(59, 130, 246, 0.16);
-  border: 1px solid rgba(96, 165, 250, 0.3);
-  color: #93c5fd;
+  background: rgba(37, 99, 235, 0.1);
+  border: 1px solid rgba(37, 99, 235, 0.22);
+  color: #1d4ed8;
   font-size: 0.7rem;
   font-weight: 700;
 }
@@ -1472,14 +1493,56 @@
   width: 28px;
   height: 28px;
   border-radius: 7px;
-  border: 1px solid rgba(148, 163, 184, 0.24);
-  background: rgba(255, 255, 255, 0.06);
-  color: #e2e8f0;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #334155;
   cursor: pointer;
   transition: all 140ms ease;
 }
 
 .admin-footer-top-btn:hover {
+  background: rgba(37, 99, 235, 0.1);
+  border-color: rgba(37, 99, 235, 0.4);
+  color: #2563eb;
+}
+
+/* Dark Mode Admin Slim Footer */
+.dark-mode .admin-slim-footer {
+  background: rgba(11, 14, 19, 0.9);
+  border-color: rgba(148, 163, 184, 0.16);
+  color: #94a3b8;
+  box-shadow: none;
+}
+
+.dark-mode .admin-footer-sep {
+  color: #475569;
+}
+
+.dark-mode .admin-status-indicator {
+  color: #6ee7b7;
+}
+
+.dark-mode .admin-slim-footer-right a {
+  color: #cbd5e1;
+}
+
+.dark-mode .admin-slim-footer-right a:hover {
+  color: #ffffff;
+}
+
+.dark-mode .admin-version-pill {
+  background: rgba(59, 130, 246, 0.16);
+  border-color: rgba(96, 165, 250, 0.3);
+  color: #93c5fd;
+}
+
+.dark-mode .admin-footer-top-btn {
+  border-color: rgba(148, 163, 184, 0.24);
+  background: rgba(255, 255, 255, 0.06);
+  color: #e2e8f0;
+}
+
+.dark-mode .admin-footer-top-btn:hover {
   background: rgba(59, 130, 246, 0.25);
   border-color: rgba(96, 165, 250, 0.5);
   color: #ffffff;

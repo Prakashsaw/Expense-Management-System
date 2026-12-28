@@ -19,6 +19,15 @@ const sendMailThroughBrevo = require("../services/brevoEmailService");
 const axios = require("axios");
 const jwt = require("jsonwebtoken");
 const { parsePhoneInput } = require("../utils/phoneUtils");
+const { revokeAllAdminRefreshTokens } = require("../utils/adminTokenUtils");
+const {
+  OTP_RESEND_COOLDOWN_SECONDS,
+  OTP_MAX_VERIFY_ATTEMPTS,
+  generatePhoneOtp,
+  hashPhoneOtp,
+  verifyHashedPhoneOtp,
+  sendPhoneOtp,
+} = require("../utils/otpDeliveryService");
 const {
   timingSafeStringEqual,
   recordFailedAttemptAndMaybeLock,
@@ -30,6 +39,12 @@ const requestAdminAccess = async (req, res) => {
   try {
     const { name, email, phone, phoneCountryCode } = req.body;
     const parsedAdminPhone = parsePhoneInput(phone, phoneCountryCode || "+91");
+    if (!parsedAdminPhone.isEmpty && !parsedAdminPhone.isValid) {
+      return res.status(400).json({
+        status: "failed",
+        message: parsedAdminPhone.errorMessage || "Please enter a valid mobile number.",
+      });
+    }
     const savedAdminPhone = parsedAdminPhone.isEmpty ? "Not Provided" : parsedAdminPhone.fullNumber;
 
     // Validate required fields
@@ -533,7 +548,7 @@ const updateAdminName = async (req, res) => {
 const updateAdminPhone = async (req, res) => {
   try {
     const adminId = req.admin?.adminId;
-    const { phone } = req.body;
+    const { phone, phoneCountryCode } = req.body;
 
     if (!adminId) {
       return res.status(401).json({
@@ -542,16 +557,13 @@ const updateAdminPhone = async (req, res) => {
       });
     }
 
-    // Validate phone number (optional, but if provided should be valid format)
-    if (phone && phone.trim() !== "" && phone !== "Not Provided") {
-      // Basic phone validation - you can enhance this
-      const phoneRegex = /^[+]?[(]?[0-9]{1,4}[)]?[-\s.]?[(]?[0-9]{1,4}[)]?[-\s.]?[0-9]{1,9}$/;
-      if (!phoneRegex.test(phone.trim())) {
-        return res.status(400).json({
-          status: "failed",
-          message: "Please provide a valid phone number format!",
-        });
-      }
+    // Validate phone number with per-country digit rules (optional)
+    const parsedPhone = parsePhoneInput(phone, phoneCountryCode || "+91");
+    if (!parsedPhone.isEmpty && !parsedPhone.isValid) {
+      return res.status(400).json({
+        status: "failed",
+        message: parsedPhone.errorMessage || "Please provide a valid phone number.",
+      });
     }
 
     // Find admin by ID
@@ -567,8 +579,9 @@ const updateAdminPhone = async (req, res) => {
       });
     }
 
-    // Update phone number
-    admin.phone = phone && phone.trim() !== "" ? phone.trim() : "Not Provided";
+    // Update phone number and country code
+    admin.phone = parsedPhone.isEmpty ? "Not Provided" : parsedPhone.fullNumber;
+    admin.phoneCountryCode = parsedPhone.countryCode || "+91";
     await admin.save();
 
     // Return updated admin data
@@ -580,6 +593,7 @@ const updateAdminPhone = async (req, res) => {
         email: admin.email,
         name: admin.name,
         phone: admin.phone,
+        phoneCountryCode: admin.phoneCountryCode,
         isRequestApproved: admin.isRequestApproved,
         isActive: admin.isActive,
         totpEnabled: Boolean(admin.totpEnabled),
@@ -601,13 +615,11 @@ const updateAdminPhone = async (req, res) => {
   }
 };
 
-// Send OTP for Admin Phone Verification (with country code + 60s cooldown + real error reporting)
-const OTP_RESEND_COOLDOWN_SECONDS = 60;
-
+// Send OTP for Admin Phone Verification (Dual-provider: WhatsApp Cloud API + Fast2SMS preserved)
 const sendOTPForAdminPhoneVerification = async (req, res) => {
   try {
     const adminId = req.admin?.adminId;
-    const { phoneNumber, phoneCountryCode } = req.body;
+    const { phoneNumber, phoneCountryCode, channel } = req.body;
 
     if (!adminId) {
       return res.status(401).json({
@@ -624,28 +636,16 @@ const sendOTPForAdminPhoneVerification = async (req, res) => {
     }
 
     const parsedPhone = parsePhoneInput(phoneNumber, phoneCountryCode || "+91");
-    if (!parsedPhone.isIndian) {
-      return res.status(400).json({
-        status: "failed",
-        message: "Fast2SMS currently supports India (+91) numbers only.",
-      });
-    }
     if (!parsedPhone.isValid) {
       return res.status(400).json({
         status: "failed",
-        message: "Please enter a valid 10-digit Indian mobile number.",
-      });
-    }
-
-    if (!process.env.FAST2SMS_API_KEY) {
-      return res.status(500).json({
-        status: "failed",
-        message: "SMS service is not configured on the server (missing FAST2SMS_API_KEY).",
+        message: parsedPhone.errorMessage || "Please enter a valid mobile number.",
       });
     }
 
     const cleanPhone = parsedPhone.nationalNumber;
     const fullPhone = parsedPhone.fullNumber;
+    const scopeKey = `admin-profile:${adminId}:${fullPhone}`;
 
     // Verify admin exists and is active
     const admin = await adminModel.findOne({
@@ -661,11 +661,16 @@ const sendOTPForAdminPhoneVerification = async (req, res) => {
     }
 
     // Enforce 60-second cooldown per phone number
-    const existingPhone = await AdminPhoneNumberModel.findOne({
-      phoneNumber: cleanPhone,
-    });
+    const existingPhone =
+      (await AdminPhoneNumberModel.findOne({
+        phoneNumber: cleanPhone,
+        countryCode: parsedPhone.countryCode,
+      })) || (await AdminPhoneNumberModel.findOne({ phoneNumber: cleanPhone }));
+
     if (existingPhone && existingPhone.otp && existingPhone.otp !== "null") {
-      const elapsedSec = Math.floor((Date.now() - new Date(existingPhone.updatedAt).getTime()) / 1000);
+      const elapsedSec = Math.floor(
+        (Date.now() - new Date(existingPhone.updatedAt).getTime()) / 1000
+      );
       if (elapsedSec < OTP_RESEND_COOLDOWN_SECONDS) {
         const retryAfterSeconds = OTP_RESEND_COOLDOWN_SECONDS - elapsedSec;
         return res.status(429).json({
@@ -676,39 +681,24 @@ const sendOTPForAdminPhoneVerification = async (req, res) => {
       }
     }
 
-    // Generate OTP: 6 digit random number
-    const OTP = Math.floor(100000 + Math.random() * 900000);
+    const OTP = generatePhoneOtp();
+    const delivery = await sendPhoneOtp({
+      parsedPhone,
+      otp: OTP,
+      requestedChannel: channel,
+      contextLabel: "Admin",
+    });
 
-    // Send OTP via Fast2SMS Quick SMS route (no legacy sender_id/language)
-    const response = await axios.post(
-      "https://www.fast2sms.com/dev/bulkV2",
-      {
-        route: "q",
-        message: `Your OTP for phone number verification is ${OTP} - Expense Management System (Admin).`,
-        numbers: cleanPhone,
-      },
-      {
-        headers: {
-          Authorization: process.env.FAST2SMS_API_KEY,
-          "Content-Type": "application/json",
-        },
-        timeout: 10000,
-      }
-    );
-
-    if (response.data?.return === false) {
-      const providerMsg = Array.isArray(response.data?.message)
-        ? response.data.message.join(" ")
-        : response.data?.message || "SMS provider rejected the request.";
-      return res.status(400).json({
-        status: "failed",
-        message: providerMsg,
-      });
-    }
+    const hashedOtp = hashPhoneOtp(OTP, scopeKey);
+    const expiresAt = new Date(Date.now() + delivery.expiryMinutes * 60 * 1000);
 
     if (existingPhone) {
-      existingPhone.otp = String(OTP);
+      existingPhone.otp = hashedOtp;
       existingPhone.countryCode = parsedPhone.countryCode;
+      existingPhone.channel = delivery.channel;
+      existingPhone.expiresAt = expiresAt;
+      existingPhone.attempts = 0;
+      existingPhone.providerMessageId = delivery.providerMessageId;
       existingPhone.isVerified = false;
       existingPhone.adminId = adminId;
       await existingPhone.save();
@@ -716,35 +706,42 @@ const sendOTPForAdminPhoneVerification = async (req, res) => {
       const newAdminPhoneNumber = new AdminPhoneNumberModel({
         phoneNumber: cleanPhone,
         countryCode: parsedPhone.countryCode,
-        otp: String(OTP),
+        otp: hashedOtp,
+        channel: delivery.channel,
+        expiresAt,
+        attempts: 0,
+        providerMessageId: delivery.providerMessageId,
         adminId: adminId,
         isVerified: false,
       });
       await newAdminPhoneNumber.save();
     }
 
+    const channelLabel = delivery.channel === "whatsapp" ? "WhatsApp" : "SMS";
     return res.status(200).json({
       status: "success",
-      message: "OTP sent successfully. Check your phone and verify with your OTP!",
+      message: delivery.fallbackUsed
+        ? "WhatsApp was unavailable, so OTP was sent via SMS. Check your phone!"
+        : `OTP sent successfully via ${channelLabel}. Check your ${delivery.channel === "whatsapp" ? "WhatsApp" : "phone"} and verify your OTP!`,
       phoneNumber: fullPhone,
       phoneCountryCode: parsedPhone.countryCode,
-      cooldownSeconds: OTP_RESEND_COOLDOWN_SECONDS,
+      channel: delivery.channel,
+      provider: delivery.provider,
+      fallbackUsed: delivery.fallbackUsed,
+      cooldownSeconds: delivery.cooldownSeconds,
+      expiryMinutes: delivery.expiryMinutes,
     });
   } catch (error) {
-    const providerData = error.response?.data;
-    const providerMsg = Array.isArray(providerData?.message)
-      ? providerData.message.join(" ")
-      : providerData?.message;
     console.error("Send admin phone OTP error:", {
-      status: error.response?.status,
-      data: providerData,
+      status: error.statusCode || error.response?.status,
+      metaCode: error.metaCode,
       message: error.message,
     });
-    return res.status(error.response?.status === 401 ? 502 : 400).json({
+    return res.status(error.statusCode || 400).json({
       status: "failed",
       message:
-        providerMsg ||
-        "Failed to send SMS OTP. Please verify your Fast2SMS API key and Quick API Access settings.",
+        error.message ||
+        "Failed to send OTP. Please verify your phone number and try again.",
     });
   }
 };
@@ -772,6 +769,7 @@ const verifyAdminPhoneOTP = async (req, res) => {
     const parsedPhone = parsePhoneInput(phoneNumber, phoneCountryCode || "+91");
     const cleanPhone = parsedPhone.nationalNumber;
     const fullPhone = parsedPhone.fullNumber || cleanPhone;
+    const scopeKey = `admin-profile:${adminId}:${fullPhone}`;
 
     const admin = await adminModel.findOne({
       adminId: adminId,
@@ -785,15 +783,59 @@ const verifyAdminPhoneOTP = async (req, res) => {
       });
     }
 
-    const phoneRecord = await AdminPhoneNumberModel.findOne({
-      phoneNumber: cleanPhone,
-      adminId: adminId,
-    });
+    const phoneRecord =
+      (await AdminPhoneNumberModel.findOne({
+        phoneNumber: cleanPhone,
+        countryCode: parsedPhone.countryCode,
+        adminId: adminId,
+      })) ||
+      (await AdminPhoneNumberModel.findOne({
+        phoneNumber: cleanPhone,
+        adminId: adminId,
+      }));
 
-    if (!phoneRecord || phoneRecord.otp !== String(otp)) {
+    if (!phoneRecord || !phoneRecord.otp || phoneRecord.otp === "null") {
       return res.status(400).json({
         status: "failed",
-        message: "Invalid or expired OTP.",
+        message: "Invalid or expired OTP. Please request a new OTP.",
+      });
+    }
+
+    if (
+      phoneRecord.expiresAt &&
+      new Date(phoneRecord.expiresAt).getTime() < Date.now()
+    ) {
+      phoneRecord.otp = "null";
+      phoneRecord.expiresAt = null;
+      await phoneRecord.save();
+      return res.status(400).json({
+        status: "failed",
+        message: "OTP has expired. Please request a new OTP.",
+      });
+    }
+
+    if ((phoneRecord.attempts || 0) >= OTP_MAX_VERIFY_ATTEMPTS) {
+      return res.status(429).json({
+        status: "failed",
+        message: "Too many incorrect attempts. Please request a new OTP.",
+      });
+    }
+
+    const isMatch = verifyHashedPhoneOtp(phoneRecord.otp, otp, scopeKey);
+    if (!isMatch) {
+      phoneRecord.attempts = (phoneRecord.attempts || 0) + 1;
+      const remaining = Math.max(0, OTP_MAX_VERIFY_ATTEMPTS - phoneRecord.attempts);
+      if (remaining === 0) {
+        phoneRecord.otp = "null";
+        phoneRecord.expiresAt = null;
+      }
+      await phoneRecord.save();
+      return res.status(400).json({
+        status: "failed",
+        message:
+          remaining > 0
+            ? `Invalid OTP. ${remaining} attempt${remaining === 1 ? "" : "s"} remaining.`
+            : "Too many incorrect attempts. Please request a new OTP.",
       });
     }
 
@@ -804,6 +846,8 @@ const verifyAdminPhoneOTP = async (req, res) => {
 
     phoneRecord.isVerified = true;
     phoneRecord.otp = "null";
+    phoneRecord.expiresAt = null;
+    phoneRecord.attempts = 0;
     await phoneRecord.save();
 
     return res.status(200).json({
@@ -865,6 +909,7 @@ const deactivateAdminAccount = async (req, res) => {
     // Deactivate the account
     admin.isActive = false;
     await admin.save();
+    await revokeAllAdminRefreshTokens(admin.adminId);
 
     return res.status(200).json({
       status: "success",
@@ -1282,6 +1327,7 @@ const superAdminDeactivateAdmin = async (req, res) => {
       reviewedBy: req.admin.email,
     };
     await target.save();
+    await revokeAllAdminRefreshTokens(target.adminId);
 
     let emailSent = true;
     try {
@@ -1331,6 +1377,7 @@ const superAdminReactivateAdmin = async (req, res) => {
       reviewedBy: req.admin.email,
     };
     await target.save();
+    await revokeAllAdminRefreshTokens(target.adminId);
 
     let emailSent = true;
     try {
@@ -1372,6 +1419,7 @@ const approveDeactivationRequest = async (req, res) => {
     target.deactivationRequest.reviewedAt = new Date();
     target.deactivationRequest.reviewedBy = req.admin.email;
     await target.save();
+    await revokeAllAdminRefreshTokens(target.adminId);
 
     let emailSent = true;
     try {

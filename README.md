@@ -24,13 +24,14 @@ https://github.com/Prakashsaw/Expense-Management-System
 ### **1. Authentication, Security & Verification**
 - **Email & Password Auth:** Secure registration & login with **Bcrypt** hashing and email OTP verification.
 - **Google OAuth 2.0:** One-click sign-in and sign-up via Passport.js.
-- **JWT + Refresh Tokens:** Silent token refresh interceptor with automatic retry and session-expiry handling.
+- **JWT + Refresh Tokens:** Silent user token refresh interceptor with automatic retry and session-expiry handling, plus a dedicated isolated **Admin / Super Admin** refresh-token flow with proactive expiry prompt.
 - **Password Recovery:** Forgot password & email-based reset flow.
 - **Terms & Privacy Consent:** Mandatory acceptance enforced on signup and persisted in MongoDB (updated for **DPDP Act 2023**).
-- **Phone Verification & Country Codes:** Reusable country-code selector (default `IN +91`) with Fast2SMS OTP verification and **60-second resend cooldown** (`HTTP 429`).
+- **Dual-Provider Phone OTP (WhatsApp + SMS):** Configurable **`both` | `whatsapp` | `sms`** delivery via **Meta WhatsApp Cloud API (`v25.0`)** authentication templates and **Fast2SMS** (default `IN +91`, non-`+91` auto-routed to WhatsApp). Hardened with **CSPRNG + HMAC-SHA256 hashed OTPs**, 10-minute expiry, max 5 attempts, **60-second resend cooldown** (`HTTP 429`), and optional SMS fallback toggle (`PHONE_OTP_FALLBACK_TO_SMS=false`).
+- **Per-Country Phone Validation & Mandatory Signup OTP:** Synced **42-country** digit-length/pattern rules enforced on both frontend inline validation and backend APIs, universal `"Mobile number"` placeholder, disabled Save/Send/Submit buttons until valid, full `+countryCode` display across profile/admin/exports, and mandatory OTP verification on signup whenever a phone number is provided.
 
 ### **2. Personal Finance & Analytics**
-- **Unified Overview Dashboard:** Live KPI cards (Net Balance, Income, Expense, Savings Rate), cashflow chart, upcoming bills, budget watch, recent transactions, and group snapshot.
+- **Unified Overview Dashboard:** Live KPI cards (Net Balance, Income, Expense, Savings Rate) defaulting to **Last 1 Year (`365`)** with full period selector matching Transactions (`7`, `30`, `90`, `365`, and `Custom` date range picker), cashflow chart, upcoming bills, budget watch, recent transactions, and group snapshot.
 - **Transaction Ledger:** Add, edit, delete (non-destructive confirmation modal), categorize, filter by period/type/date range, and run **Advanced Multi-Filter Search**.
 - **Bulk Import & Exports:** Import transactions from **CSV/Excel**, export filtered records to **Excel (`.xlsx`)**, and generate printable **PDF Reports**.
 - **Interactive Analytics:** Responsive **Recharts** visualizations (Income vs. Expense bar charts, category breakdown donut charts, and spending insights).
@@ -38,9 +39,10 @@ https://github.com/Prakashsaw/Expense-Management-System
 - **Savings Goals Tracker:** Create milestones, allocate funds, and track progress toward targets.
 - **Automated Bill Reminders:** Hourly scheduled job emailing reminders **7 days, 1 day, and on due date** (supports both Email & Google OAuth users).
 - **Custom Categories:** Create, customize (icons & colors), and manage personal income/expense categories.
+- **Unified Modern Forms:** Add/Edit modals across **Transactions**, **Budgets**, **Bill Reminders**, **Categories**, **Savings Goals**, and **Group Expenses** share one cohesive Trust Blue → Emerald Light/Dark design.
 
 ### **3. Shared Group Expenses**
-- Create groups (`Family`, `Roommates`, `Travel`, `Friends`, `Other`), invite members via email, split expenses (`Equal`, `Custom`, `Percentage`, `Exact`), and track settlements.
+- Rebuilt end-to-end **Group Expenses** experience with unified Light & Dark Mode UI/UX: create groups (`Family`, `Roommates`, `Travel`, `Friends`, `Other`), invite members via email, split expenses (`Equal`, `Custom`, `Percentage`, `Exact`), and track balances & settlements with full backend validation.
 - Safe account deletion behavior: **solo groups are deleted**, while **shared groups retain history** with departed members anonymized as `"Deleted User"` (oldest remaining active member promoted to `Owner`).
 
 ### **4. Profile, Security & 7-Day Account Deletion**
@@ -69,13 +71,16 @@ https://github.com/Prakashsaw/Expense-Management-System
   - Super Admins can **approve**, **reject** (with email + optional reason), **deactivate**, **reactivate** (emails a brand-new 16-character security key), and review admin self-deactivation requests.
   - Regular active admins can request deactivation of their own account (routed to Super Admin).
   - **Super Admin-only Read-Only Deletion Requests Tab:** Track scheduled, cancelled, and completed user account deletions.
-  - Inline **Edit Name** & **Edit Phone + OTP** inside the enhanced **Admin Profile** modal (with hero identity banner) and integrated **Logout** dropdown menu.
-  - Responsive mobile hamburger drawer and slim obsidian utility footer (`System Operational`, `v2.0`, scroll-to-top).
+  - **Redesigned Collapsible Admin Console:** Smooth desktop collapsible sidebar (`256px` ↔ `76px`) with ultra-thin hover-only scrollbar, aligned `72px` adaptive TopBar (`64px` mobile), compact `SUPER ADMIN` / `ADMIN` badge in the sidebar user tile, upgraded KPI tiles with semantic icon chips & `tabular-nums`, deep-sapphire hero card for Total Users, and centered fullscreen loader.
+  - **Dedicated Full-Page Admin Profile:** Replaced the profile modal with a full-page **Admin Profile** view (accessible from sidebar `ACCOUNT → Admin Profile`, clickable user tile, and top-right dropdown) featuring a hero identity banner, full-width `Full Name`, `Email Address`, and `Phone Number` cards with `Edit` pill buttons, OTP phone verification, 2FA management, and lifecycle controls.
+  - **Isolated Admin Refresh Tokens & Session Prompt:** Separate MongoDB `admin_refresh_tokens` store (**SHA-256 hashed only** with TTL cleanup), rotation on every refresh, **revoked-token reuse detection** (invalidates all sessions on replay), live `isActive`/`isRequestApproved` re-check, configurable `ADMIN_ACCESS_TOKEN_EXPIRY` (default `30m`, supports `30s`/`1m` for local testing) & `ADMIN_REFRESH_TOKEN_EXPIRY` (`7d`), proactive JWT `exp` timer + tab-wake detection + reactive `401` handling, and a modern **"Your Session Has Expired"** modal with a 5-min auto-logout countdown and server-side revocation on logout, deactivation, or 2FA reset.
+  - Responsive mobile hamburger drawer and adaptive slim utility footer (`System Operational`, `v2.0`, scroll-to-top).
 
 ### **6. Modern UI/UX & Public Experience**
-- **Nordic Trust Design System:** Clean slate neutrals, Trust Blue accents, Emerald/Crimson/Amber financial states, **`Inter`** font, and **`tabular-nums`** currency alignment.
-- **Seamless Light & Dark Mode:** Layered obsidian dark surfaces (`#0B0E13` → `#11151C` → `#171C24`) with unified rounded-square theme toggle (`34×34`), consistent `( 👤 Name ⌄ )` profile pills, and accessible contrast across buttons, alerts, modals, dropdowns, and empty states.
-- **Responsive Shell:** Sticky collapsible **Sidebar** with floating `< / >` edge toggle, mobile drawer, frosted glass adaptive **Header**, and full-width 5-column **Footer** (including **Socials** & Back-to-Top).
+- **Nordic Trust Design System:** Clean slate neutrals, Trust Blue → Emerald accents, Crimson/Amber financial states, **`Inter`** font, and **`tabular-nums`** currency alignment.
+- **Seamless Adaptive Light & Dark Mode:** Layered obsidian dark surfaces (`#0B0E13` → `#11151C` → `#171C24`) and rich tonal light/dark gradients across the **Public Header**, **Logged-in TopBar**, **Sidebar** (seamless aligned `72px` accent line across expanded & collapsed states), and full-width **Footer** (edge-to-edge copyright strip, **Socials** & Back-to-Top). Unified rounded-square theme toggle (`34×34`), consistent `( 👤 Name ⌄ )` profile pills, and accessible contrast across buttons, alerts, modals, dropdowns, and empty states.
+- **Global Popup & DatePicker Polish:** App-wide `ConfigProvider getPopupContainer` keeps all Ant Design dropdowns and pickers anchored to their fields during scroll, with crisp Dark Mode readability for `DatePicker`, `RangePicker`, `TimePicker`, and native `<input type="date">` inputs.
+- **Responsive Shell:** Sticky collapsible **Sidebar** with floating `< / >` edge toggle, mobile drawer, full-width adaptive **Header**, and full-width 5-column **Footer**.
 - **Unified Landing Page & FAQ:** Single-scroll Home (`/`) featuring embedded **About**, **6-item FAQ teaser**, and **Contact Us** sections, a floating **Continue with Google** prompt, plus a dedicated searchable **`/faq`** page (18 questions with category chips & JSON-LD SEO).
 - **Auth-Aware Public Pages:** Modern **Home**, **About**, **Contact**, **FAQ**, **Terms & Conditions**, and **Privacy Policy** pages keep the Sidebar when logged in and stay publicly accessible when logged out.
 
@@ -92,7 +97,7 @@ https://github.com/Prakashsaw/Expense-Management-System
 ### **Services & Database**
 - **Database:** MongoDB Atlas
 - **Email:** Brevo API (primary transactional emails) / Nodemailer
-- **SMS OTP:** Fast2SMS
+- **WhatsApp & SMS OTP:** Meta WhatsApp Cloud API (`v25.0`) + Fast2SMS
 - **Hosting:** Netlify (Frontend) & Render (Backend)
 
 ---
@@ -150,6 +155,23 @@ EMAIL_PORT=
 EMAIL_USER=
 EMAIL_PASS=
 
+# Admin / Super Admin Session Token Expiry (use e.g. 30s or 1m locally to test, 30m in production)
+ADMIN_ACCESS_TOKEN_EXPIRY=30m
+ADMIN_REFRESH_TOKEN_EXPIRY=7d
+
+# Phone OTP Delivery (both | whatsapp | sms)
+PHONE_OTP_PROVIDER=both
+PHONE_OTP_FALLBACK_TO_SMS=false
+PHONE_OTP_EXPIRY_MINUTES=10
+
+# WhatsApp Cloud API (Meta Business Platform)
+WHATSAPP_GRAPH_API_VERSION=v25.0
+WHATSAPP_PHONE_NUMBER_ID=
+WHATSAPP_BUSINESS_ACCOUNT_ID=
+WHATSAPP_ACCESS_TOKEN=
+WHATSAPP_OTP_TEMPLATE_NAME=expensepro_otp_verify
+WHATSAPP_OTP_TEMPLATE_LANG=en
+
 # SMS OTP (India +91 via Fast2SMS)
 FAST2SMS_API_KEY=
 ```
@@ -159,7 +181,7 @@ Create **`client/.env`**:
 REACT_APP_SERVER_URL=http://localhost:8000
 ```
 
-> **Note:** On **Netlify**, set `REACT_APP_SERVER_URL` to your deployed Render backend URL (and `CI=false` if desired). On **Render**, set `SUPER_ADMIN_EMAILS` and `TOTP_ENCRYPTION_KEY` (keep a backup in your password manager — losing it invalidates encrypted TOTP secrets), and use **`npm install`** as the Build Command. The legacy `ALLOWED_ADMIN_EMAILS` variable is no longer used. Node `>=20.19.0` is pinned via `server/.node-version` and `server/package.json`.
+> **Note:** On **Netlify**, set `REACT_APP_SERVER_URL` to your deployed Render backend URL (and `CI=false` if desired). On **Render**, set `SUPER_ADMIN_EMAILS`, `TOTP_ENCRYPTION_KEY` (keep a backup in your password manager — losing it invalidates encrypted TOTP secrets), `ADMIN_ACCESS_TOKEN_EXPIRY=30m`, `ADMIN_REFRESH_TOKEN_EXPIRY=7d`, and your `PHONE_OTP_*` / `WHATSAPP_*` variables, and use **`npm install`** as the Build Command. The legacy `ALLOWED_ADMIN_EMAILS` variable is no longer used. Node `>=20.19.0` is pinned via `server/.node-version` and `server/package.json`.
 
 ### **Step 4: Start both servers**
 ```bash
@@ -183,21 +205,21 @@ npm start
 ├── client/                  # React frontend (Netlify)
 │   ├── public/
 │   └── src/
-│       ├── components/      # Layout (Sidebar, Header, Header1, Footer), Analytics, common (ThemeToggle, ProfileCircleIcon)
+│       ├── components/      # Layout (Sidebar, Header, Header1, Footer), Analytics, common (ThemeToggle, ProfileCircleIcon, OtpChannelSelector, PhoneNumberInput, AdminSessionModal)
 │       ├── contexts/        # ThemeContext (Light / Dark Mode)
 │       ├── data/            # faqData.js (18 curated FAQs)
 │       ├── hooks/           # useApi, useAuth, useCategories
-│       ├── pages/           # Dashboard, Transactions, Budgets, Goals, Bills, Groups, Profile, FAQ, Unsubscribe, Admin (2FA, Announcements, Selected Email), Auth, Legal
+│       ├── pages/           # Dashboard, Transactions, Budgets, Goals, Bills, Groups, Profile, FAQ, Unsubscribe, Admin (Collapsible Shell, Full-Page Profile, 2FA, Announcements, Selected Email), Auth, Legal
 │       ├── styles/          # AuthPages, HomeHeader, legacy page styles
 │       └── utils/           # baseURL, axiosInterceptor, formatters (USD compact), exportPdfReport, categoryIcons
 └── server/                  # Express + MongoDB backend (Render, Node >=20.19.0)
     ├── config/              # DB connection, partial index & SUPER_ADMIN bootstrap
     ├── controllers/         # Users, Admin, AdminTwoFactor, Announcements, Transactions, Budgets, Goals, Bills, Categories, Groups, Deletion
     ├── middleware/          # userAuth, adminAuth (+ checkSuperAdmin, rejects ADMIN_2FA challenge JWTs)
-    ├── models/              # Mongoose schemas & TTL indexes (incl. adminloginotps & productannouncement*)
+    ├── models/              # Mongoose schemas & TTL indexes (incl. adminloginotps, admin_refresh_tokens & productannouncement*)
     ├── routes/              # REST API routes (/api/v1/*)
     ├── services/            # Brevo email, billReminderScheduler, accountDeletionScheduler
-    └── utils/               # Email templates, totpUtils (AES-256-GCM), unsubscribeToken (HMAC), phoneUtils
+    └── utils/               # Email templates, otpDeliveryService (WhatsApp + SMS), adminTokenUtils, totpUtils (AES-256-GCM), unsubscribeToken (HMAC), phoneUtils (42-country rules)
 ```
 
 ---
@@ -279,6 +301,8 @@ npm start
 ---
 
 ### **Admin Console, Two-Factor Auth (2FA) & Super Admin Governance**
+> *Note: Admin dashboard screenshots below show the previous layout; updated screenshots of the redesigned collapsible sidebar, full-page Admin Profile, and session-expiry modal will be added shortly.*
+
 | Admin Sign In — Step 1 (1/2) | Admin 2FA — Step 2 TOTP Verification (2/2) |
 | :---: | :---: |
 | ![Admin Login Step 1](docs/screenshots/14-admin-login-2fa-01.png) | ![Admin Login Step 2 TOTP](docs/screenshots/14-admin-login-2fa-02.png) |
