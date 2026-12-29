@@ -15,6 +15,8 @@ import {
   LeftOutlined,
   RightOutlined,
   CloseOutlined,
+  SyncOutlined,
+  SafetyCertificateOutlined,
 } from "@ant-design/icons";
 import logo from "../../Images/logo.png";
 import "./Sidebar.css";
@@ -33,6 +35,8 @@ const NAV_SECTIONS = [
     items: [
       { path: "/user/budgets", label: "Budgets", icon: WalletOutlined },
       { path: "/user/goals", label: "Savings Goals", icon: TrophyOutlined },
+      { path: "/user/recurring", label: "Recurring", icon: SyncOutlined },
+      { path: "/user/insights", label: "Smart Audit", icon: SafetyCertificateOutlined },
       { path: "/user/bills", label: "Bill Reminders", icon: BellOutlined },
       { path: "/user/categories", label: "Categories", icon: FolderOutlined },
       { path: "/user/groups", label: "Group Expenses", icon: TeamOutlined },
@@ -160,9 +164,26 @@ const Sidebar = ({
 
         {/* Bottom User & Collapse Controls */}
         <div className="sidebar-footer">
-          <div className="sidebar-user">
-            <div className="sidebar-user-avatar">{getInitials(user?.name)}</div>
-            {(!collapsed || mobileOpen) && (
+          {collapsed && !mobileOpen ? (
+            <Tooltip title={`${user?.name || "User"} — My Profile`} placement="right">
+              <NavLink
+                to="/user/user-profile"
+                onClick={onCloseMobile}
+                className="sidebar-user sidebar-user-link"
+                aria-label="Open My Profile"
+              >
+                <div className="sidebar-user-avatar">{getInitials(user?.name)}</div>
+              </NavLink>
+            </Tooltip>
+          ) : (
+            <NavLink
+              to="/user/user-profile"
+              onClick={onCloseMobile}
+              className="sidebar-user sidebar-user-link"
+              aria-label="Open My Profile"
+              title="Open My Profile"
+            >
+              <div className="sidebar-user-avatar">{getInitials(user?.name)}</div>
               <div className="sidebar-user-info">
                 <span className="sidebar-user-name" title={user?.name}>
                   {user?.name || "User"}
@@ -171,8 +192,8 @@ const Sidebar = ({
                   {user?.email || "Signed in"}
                 </span>
               </div>
-            )}
-          </div>
+            </NavLink>
+          )}
 
           <div className="sidebar-footer-actions">
             {collapsed && !mobileOpen ? (

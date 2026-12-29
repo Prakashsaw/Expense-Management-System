@@ -4,6 +4,7 @@ const billReminderModel = require("../models/billReminderModel");
 const userModel = require("../models/userModel");
 const GoogleAuthUserModel = require("../models/model.user.googleAuth");
 const sendMailThroughBrevo = require("./brevoEmailService");
+const { sendPushToUser } = require("./webPushService");
 const billReminderEmail = require("../utils/emailTemplates/billReminderEmail");
 const moment = require("moment");
 
@@ -77,6 +78,14 @@ const checkAndSendReminders = async () => {
         }
 
         if (shouldSend && reminderType) {
+          const dueLabel =
+            daysUntilDue === 0
+              ? "due today"
+              : daysUntilDue === 1
+              ? "due tomorrow"
+              : `due in ${daysUntilDue} days`;
+          let deliveredAny = false;
+
           try {
             // Send email reminder
             await sendMailThroughBrevo({
@@ -84,18 +93,42 @@ const checkAndSendReminders = async () => {
               subject: `Bill Reminder: ${bill.billName} - Due ${dueDate.format("MMM DD, YYYY")}`,
               html: billReminderEmail(user, bill, daysUntilDue.toString(), process.env.EMAIL_FROM),
             });
+            deliveredAny = true;
+          } catch (emailError) {
+            console.error(
+              `Failed to send reminder email for bill ${bill.reminderId}:`,
+              emailError
+            );
+          }
 
+          try {
+            // Send Web Push reminder (non-blocking independent channel)
+            const pushRes = await sendPushToUser(
+              bill.expenseAppUserId,
+              {
+                title: `Bill ${dueLabel}: ${bill.billName}`,
+                body: `₹${Math.round(Number(bill.amount) || 0).toLocaleString("en-IN")} is ${dueLabel} (${dueDate.format("DD MMM")}).`,
+                url: "/user/bills",
+                tag: `bill-${bill.reminderId}-${reminderType}`,
+                requireInteraction: daysUntilDue <= 1,
+              },
+              { category: "billReminders" }
+            );
+            if (pushRes.sent > 0) deliveredAny = true;
+          } catch (pushError) {
+            console.error(
+              `Failed to send push reminder for bill ${bill.reminderId}:`,
+              pushError.message
+            );
+          }
+
+          if (deliveredAny) {
             // Update reminder sent flag
             bill.reminderSent[reminderType] = true;
             await bill.save();
 
             console.log(
               `Reminder sent for bill ${bill.billName} (${bill.reminderId}) - ${reminderType} reminder`
-            );
-          } catch (emailError) {
-            console.error(
-              `Failed to send reminder email for bill ${bill.reminderId}:`,
-              emailError
             );
           }
         }

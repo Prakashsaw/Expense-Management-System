@@ -12,6 +12,8 @@ const {
   sendOTPForMobileVerification,
   verifyMobileNumberThroughOTP,
   updateUserProfile,
+  updateUpiId,
+  updateCurrencyPreferences,
   loginControllerThroughEmail,
   sendPhoneOTPForProfileUpdate,
   verifyPhoneOTPAndUpdateProfile,
@@ -69,6 +71,10 @@ router.post("/verify-phone-otp", verifyMobileNumberThroughOTP);
 // Like: Access to dashboard, update user profile, change password etc
 // POST : CHANGE USER PROFILE
 router.post("/update-user-profile", checkUserAuth, updateUserProfile);
+// PUT : SAVE OR CLEAR OPTIONAL UPI ID (for Group Expense UPI QR settlements)
+router.put("/upi-id", checkUserAuth, updateUpiId);
+// PUT : SAVE DISPLAY CURRENCY & INDIAN/INTERNATIONAL NUMBERING PREFERENCES
+router.put("/currency-preferences", checkUserAuth, updateCurrencyPreferences);
 // POST : CHANGE PASSWORD
 router.post("/change-password", checkUserAuth, changePassword);
 // GET : LOGGED USER / USER PROFILE

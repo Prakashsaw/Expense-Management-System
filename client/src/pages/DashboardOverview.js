@@ -12,6 +12,8 @@ import {
   WarningOutlined,
   SwapOutlined,
   AreaChartOutlined,
+  SyncOutlined,
+  SafetyCertificateOutlined,
 } from "@ant-design/icons";
 import {
   ResponsiveContainer,
@@ -27,8 +29,10 @@ import Layout from "../components/Layout/Layout";
 import ErrorAlert from "../components/common/ErrorAlert";
 import { useApiWithMessage } from "../hooks/useApi";
 import { useTheme } from "../contexts/ThemeContext";
+import { useCurrency } from "../contexts/CurrencyContext";
 import {
   formatCurrency,
+  formatCompactCurrency,
   safePercent,
   getRelativeDueLabel,
 } from "../utils/formatters";
@@ -57,6 +61,7 @@ const DashboardOverview = () => {
 
   const { request } = useApiWithMessage();
   const { isDark } = useTheme();
+  const { preferredCurrency } = useCurrency(); // Re-render live whenever user updates display currency or numbering
   const navigate = useNavigate();
 
   const user = useMemo(() => {
@@ -317,6 +322,20 @@ const DashboardOverview = () => {
           <button
             type="button"
             className="quick-action-chip"
+            onClick={() => navigate("/user/recurring")}
+          >
+            <SyncOutlined /> Recurring
+          </button>
+          <button
+            type="button"
+            className="quick-action-chip"
+            onClick={() => navigate("/user/insights")}
+          >
+            <SafetyCertificateOutlined /> Smart Audit
+          </button>
+          <button
+            type="button"
+            className="quick-action-chip"
             onClick={() => navigate("/user/bills")}
           >
             <BellOutlined /> Bill Reminders
@@ -433,7 +452,7 @@ const DashboardOverview = () => {
                       <XAxis dataKey="label" tick={{ fill: axisColor, fontSize: 11 }} />
                       <YAxis
                         tick={{ fill: axisColor, fontSize: 11 }}
-                        tickFormatter={(v) => `₹${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}`}
+                        tickFormatter={(v) => formatCompactCurrency(v)}
                       />
                       <Tooltip
                         formatter={(val) => formatCurrency(val)}
@@ -616,7 +635,11 @@ const DashboardOverview = () => {
                               {g.groupType} • {g.members?.length || 0} members
                             </span>
                           </div>
-                          <Tag color="purple">{g.currency || "INR"}</Tag>
+                          <Tag color="purple">
+                            {(g.currency || "INR") === "INR"
+                              ? preferredCurrency
+                              : g.currency}
+                          </Tag>
                         </div>
                       ))}
                     </div>

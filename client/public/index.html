@@ -3,12 +3,21 @@
   <head>
     <meta charset="utf-8" />
     <link rel="icon" href="%PUBLIC_URL%/favicon.ico" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#0F172A" />
+    <link rel="icon" type="image/png" sizes="32x32" href="%PUBLIC_URL%/favicon-32x32.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="%PUBLIC_URL%/apple-touch-icon.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0F2557" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="ExpensePro" />
     <meta
       name="description"
-      content="ExpensePro — Modern personal & group expense management system"
+      content="ExpensePro — Smart personal & group expense management system with budgets, savings goals, bill reminders, and analytics."
     />
+    <meta property="og:title" content="ExpensePro — Expense Management System" />
+    <meta property="og:description" content="Track expenses, split group bills, manage budgets, savings goals, and bill reminders." />
+    <meta property="og:image" content="%PUBLIC_URL%/logo512.png" />
     <link rel="manifest" href="%PUBLIC_URL%/manifest.json" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -29,7 +38,7 @@
       crossorigin="anonymous"
     ></script>
 
-    <title>Expense Management System</title>
+    <title>ExpensePro — Expense Management System</title>
     <script>
       // Suppress benign Chromium ResizeObserver loop notifications (e.g., Ant Design Popconfirm/Table)
       // Must run in <head> BEFORE webpack-dev-server's overlay error listener attaches.

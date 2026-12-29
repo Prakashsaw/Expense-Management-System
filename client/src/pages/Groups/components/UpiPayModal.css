@@ -1,0 +1,210 @@
+/* ============================================
+   UPI DEEP-LINK PAYMENT & QR MODAL (Light + Dark)
+   ============================================ */
+
+.upi-pay-body {
+  display: flex;
+  flex-direction: column;
+}
+
+.upi-pay-summary {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #0f2557 0%, #1d4ed8 60%, #059669 100%);
+  color: #ffffff;
+  text-align: center;
+  margin-bottom: 16px;
+  box-shadow: 0 10px 24px rgba(15, 37, 87, 0.25);
+}
+
+.upi-pay-flow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 0.88rem;
+  opacity: 0.94;
+  flex-wrap: wrap;
+}
+
+.upi-flow-arrow {
+  font-size: 11px;
+  opacity: 0.85;
+}
+
+.upi-pay-amount {
+  font-size: 1.9rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  margin: 4px 0 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.upi-pay-group-label {
+  font-size: 0.74rem;
+  opacity: 0.82;
+}
+
+.upi-pay-loading {
+  padding: 36px 0;
+  text-align: center;
+}
+
+/* Always keep QR frame crisp white even in Dark Mode for instant phone scanning! */
+.upi-qr-frame {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 16px;
+  margin-bottom: 14px;
+  border-radius: 14px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+}
+
+.upi-qr-image {
+  width: 210px;
+  height: 210px;
+  display: block;
+  border-radius: 8px;
+}
+
+.upi-qr-hint {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #475569;
+  text-align: center;
+}
+
+.upi-id-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  border-radius: 11px;
+  background: var(--bg-secondary, #f8fafc);
+  border: 1px solid var(--border-subtle, #e2e8f0);
+}
+
+.dark-mode .upi-id-pill {
+  background: #11151c;
+  border-color: rgba(148, 163, 184, 0.24);
+}
+
+.upi-id-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.upi-id-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-secondary, #64748b);
+}
+
+.upi-id-meta strong {
+  font-size: 0.88rem;
+  color: var(--text-primary, #0f172a);
+  overflow-wrap: anywhere;
+}
+
+.dark-mode .upi-id-meta strong {
+  color: #f8fafc;
+}
+
+.upi-pay-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.upi-deep-link-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 42px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #059669 0%, #047857 100%);
+  color: #ffffff !important;
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: 0 6px 16px rgba(5, 150, 105, 0.28);
+  transition: filter 150ms ease, transform 150ms ease;
+}
+
+.upi-deep-link-btn:hover {
+  filter: brightness(1.07);
+  transform: translateY(-1px);
+  color: #ffffff !important;
+}
+
+.upi-mark-paid-btn {
+  height: 42px !important;
+  border-radius: 10px !important;
+  font-weight: 700 !important;
+}
+
+.upi-switch-link {
+  text-align: center;
+  margin-top: 6px;
+}
+
+.upi-missing-box {
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--bg-secondary, #f8fafc);
+  border: 1px solid var(--border-subtle, #e2e8f0);
+}
+
+.dark-mode .upi-missing-box {
+  background: #11151c;
+  border-color: rgba(148, 163, 184, 0.24);
+}
+
+.upi-missing-box p {
+  margin: 0 0 12px;
+  font-size: 0.86rem;
+  line-height: 1.5;
+  color: var(--text-secondary, #475569);
+}
+
+.dark-mode .upi-missing-box p {
+  color: #cbd5e1;
+}
+
+.upi-profile-tip {
+  display: block;
+  margin-top: 12px;
+  font-size: 0.74rem;
+  color: var(--text-secondary, #64748b);
+  text-align: center;
+}
+
+/* Debt simplification badge in GroupWorkspace */
+.grp-simplified-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #047857;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.34);
+  white-space: nowrap;
+}
+
+.dark-mode .grp-simplified-pill {
+  color: #34d399;
+  background: rgba(16, 185, 129, 0.16);
+}

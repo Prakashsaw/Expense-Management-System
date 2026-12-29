@@ -9,6 +9,8 @@ const budgetModel = require("../models/budgetModel");
 const billReminderModel = require("../models/billReminderModel");
 const userCategoryModel = require("../models/userCategoryModel");
 const financialGoalModel = require("../models/financialGoalModel");
+const RecurringRuleModel = require("../models/recurringRuleModel");
+const PushSubscriptionModel = require("../models/pushSubscriptionModel");
 const refreshTokenModel = require("../models/refreshTokenModel");
 const UserOTPModel = require("../models/userOTPModel");
 const UserPhoneNumberModel = require("../models/userPhoneNumberModel");
@@ -160,6 +162,8 @@ const executePermanentUserDeletion = async (expenseAppUserId) => {
     billReminderModel.deleteMany({ expenseAppUserId }),
     userCategoryModel.deleteMany({ expenseAppUserId }),
     financialGoalModel.deleteMany({ expenseAppUserId }),
+    RecurringRuleModel.deleteMany({ expenseAppUserId }),
+    PushSubscriptionModel.deleteMany({ expenseAppUserId }),
     refreshTokenModel.deleteMany({ expenseAppUserId }),
     UserOTPModel.deleteMany({ expenseAppUserId }),
     UserPhoneNumberModel.deleteMany({ expenseAppUserId }),

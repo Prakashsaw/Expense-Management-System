@@ -39,14 +39,20 @@ https://github.com/Prakashsaw/Expense-Management-System
 - **Savings Goals Tracker:** Create milestones, allocate funds, and track progress toward targets.
 - **Automated Bill Reminders:** Hourly scheduled job emailing reminders **7 days, 1 day, and on due date** (supports both Email & Google OAuth users).
 - **Custom Categories:** Create, customize (icons & colors), and manage personal income/expense categories.
-- **Unified Modern Forms:** Add/Edit modals across **Transactions**, **Budgets**, **Bill Reminders**, **Categories**, **Savings Goals**, and **Group Expenses** share one cohesive Trust Blue → Emerald Light/Dark design.
+- **Unified Modern Forms:** Add/Edit modals across **Transactions**, **Budgets**, **Bill Reminders**, **Categories**, **Savings Goals**, **Recurring**, and **Group Expenses** share one cohesive Trust Blue → Emerald Light/Dark design.
+- **Recurring Transactions & Auto-Subscriptions:** Automate rent, salary, SIPs, EMIs, and subscriptions with an hourly `:15` cron scheduler, lazy catch-up, deterministic SHA-256 idempotency keys (zero duplicates), **Skip Next Cycle**, **Pause / Resume**, **Run Now**, and month-end date clamping.
+- **Smart Audit (Rule-Based Duplicate & Subscription Detector):** Scans your existing ledger in pure backend JS (zero AI/API cost) to flag possible double-entries within 48 hours and auto-detect repeating monthly/yearly subscriptions with normalized monthly & annual cost totals.
+- **Multi-Currency Display & Indian/International Numbering:** Live daily FX rates from **Frankfurter (ECB API)** cached 24 hours in MongoDB (derived `AED` peg + 4-tier fallback) supporting 10 currencies (`INR`, `USD`, `EUR`, `GBP`, `AED`, `SGD`, `CAD`, `AUD`, `JPY`, `CHF`) and **Indian (`K / L / Cr`)** vs **International (`K / M / B / T`)** compact numbering. Applied consistently across **Dashboard, Transactions, Analytics, Budgets, Bill Reminders, Savings Goals, Recurring, Smart Audit, Group Expenses, chart Y-axes, table/Excel/PDF exports, and all Add/Edit/Search forms** while keeping the underlying ledger safely anchored in `INR`.
 
-### **3. Shared Group Expenses**
+### **3. Shared Group Expenses & UPI Settlements**
 - Rebuilt end-to-end **Group Expenses** experience with unified Light & Dark Mode UI/UX: create groups (`Family`, `Roommates`, `Travel`, `Friends`, `Other`), invite members via email, split expenses (`Equal`, `Custom`, `Percentage`, `Exact`), and track balances & settlements with full backend validation.
+- **UPI Deep-Link Settlement QR & Debt Simplification:** Greedy **min-cash-flow debt simplification** showing transfers saved, saved `upiId` on user profiles (`PUT /api/v1/users/upi-id`, exposed only as a `hasUpiId` boolean until paying), local `qrcode` PNG generation for `upi://pay?...` deep links (**always in `INR`** per NPCI rules with preferred-currency equivalent caption), and 1-tap GPay / PhonePe / Paytm launch.
 - Safe account deletion behavior: **solo groups are deleted**, while **shared groups retain history** with departed members anonymized as `"Deleted User"` (oldest remaining active member promoted to `Owner`).
 
 ### **4. Profile, Security & 7-Day Account Deletion**
-- **Consolidated My Profile:** Inline editing with completion meter, secondary email OTP verification, and integrated **Security & Password** tab.
+- **Consolidated My Profile:** Inline editing with completion meter, secondary email OTP verification, **UPI ID** setup, **Display Currency & Numbering** preferences + live FX converter, **Push Notifications (VAPID)** preferences, and integrated **Security & Password** tab.
+- **Web Push Notifications (W3C VAPID — Zero Firebase Cost):** Free browser & lock-screen push alerts via `web-push` + Service Worker (`expensepro-shell-v5`) with HTTPS/SSRF validation, SHA-256 endpoint indexing, auto-pruning of expired subscriptions, same-origin click redirects, and instant **Send Test Alert**. Supports granular toggles for **Budget 80% & Over-Budget (≥100%) alerts** (fires on both transaction add/edit and budget create/update with cycle deduplication), **Bill Reminders** (`7d`, tomorrow, today), and **Group Expenses & Settlements**.
+- **Installable Progressive Web App (PWA):** Custom Navy ExpensePro app icons (`192`, `512`, `apple-touch-icon`, `favicon`), rich `manifest.json` shortcuts, install prompt banner coordinated with Google Sign-In prompt on mobile, and a security-first Service Worker (**never caches `/api/*` or auth responses**) with an instant branded inline offline fallback page.
 - **Email Preferences:** Toggle product update announcement emails on/off anytime (synced with 1-click signed `/unsubscribe` links).
 - **Scheduled Account Deletion (7-Day Grace Period):**
   - Requires current password (**Email** users) or typing **`DELETE`** (**Google** users).
@@ -92,12 +98,14 @@ https://github.com/Prakashsaw/Expense-Management-System
 - React 18, React Router v6, Ant Design v4, Bootstrap 5, Recharts v3, Axios, SheetJS (`xlsx`), FileSaver.js, Moment.js, Custom CSS Design Tokens
 
 ### **Backend**
-- Node.js (`>=20.19.0`, pinned to `22.18.0`), Express.js, Mongoose, Passport (`passport-google-oauth20`), JWT (`jsonwebtoken`), Bcrypt, `otpauth` (RFC 6238 TOTP), `qrcode` (local PNG data URLs), `node-cron`, Nanoid, Validator, CORS
+- Node.js (`>=20.19.0`, pinned to `22.18.0`), Express.js, Mongoose, Passport (`passport-google-oauth20`), JWT (`jsonwebtoken`), Bcrypt, `otpauth` (RFC 6238 TOTP), `qrcode` (local PNG data URLs), **`web-push`** (W3C VAPID Push), `node-cron`, Nanoid, Validator, CORS
 
 ### **Services & Database**
 - **Database:** MongoDB Atlas
 - **Email:** Brevo API (primary transactional emails) / Nodemailer
 - **WhatsApp & SMS OTP:** Meta WhatsApp Cloud API (`v25.0`) + Fast2SMS
+- **FX Rates:** Frankfurter API (free daily ECB exchange rates, cached 24h in MongoDB)
+- **Web Push:** Native W3C Push Protocol via VAPID (free, zero Firebase dependency)
 - **Hosting:** Netlify (Frontend) & Render (Backend)
 
 ---
@@ -174,6 +182,13 @@ WHATSAPP_OTP_TEMPLATE_LANG=en
 
 # SMS OTP (India +91 via Fast2SMS)
 FAST2SMS_API_KEY=
+
+# Web Push Notifications (W3C VAPID — free, zero Firebase cost)
+# Generate locally in server/: npx web-push generate-vapid-keys
+# VAPID_SUBJECT accepts mailto:you@gmail.com OR your https:// frontend URL
+VAPID_PUBLIC_KEY=
+VAPID_PRIVATE_KEY=
+VAPID_SUBJECT=https://expense-management-system-prakash.netlify.app
 ```
 
 Create **`client/.env`**:
@@ -181,7 +196,7 @@ Create **`client/.env`**:
 REACT_APP_SERVER_URL=http://localhost:8000
 ```
 
-> **Note:** On **Netlify**, set `REACT_APP_SERVER_URL` to your deployed Render backend URL (and `CI=false` if desired). On **Render**, set `SUPER_ADMIN_EMAILS`, `TOTP_ENCRYPTION_KEY` (keep a backup in your password manager — losing it invalidates encrypted TOTP secrets), `ADMIN_ACCESS_TOKEN_EXPIRY=30m`, `ADMIN_REFRESH_TOKEN_EXPIRY=7d`, and your `PHONE_OTP_*` / `WHATSAPP_*` variables, and use **`npm install`** as the Build Command. The legacy `ALLOWED_ADMIN_EMAILS` variable is no longer used. Node `>=20.19.0` is pinned via `server/.node-version` and `server/package.json`.
+> **Note:** On **Netlify**, set `REACT_APP_SERVER_URL` to your deployed Render backend URL (and `CI=false` if desired). On **Render**, set `SUPER_ADMIN_EMAILS`, `TOTP_ENCRYPTION_KEY` (keep a backup in your password manager — losing it invalidates encrypted TOTP secrets), `ADMIN_ACCESS_TOKEN_EXPIRY=30m`, `ADMIN_REFRESH_TOKEN_EXPIRY=7d`, `PHONE_OTP_*` / `WHATSAPP_*`, and **`VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT`** (no Netlify VAPID env var needed — frontend fetches only the public key from `/api/v1/push/public-key`; if omitted locally, a persistent keypair auto-generates in MongoDB `app_configs`). Use **`npm install`** as the Render Build Command. The legacy `ALLOWED_ADMIN_EMAILS` variable is no longer used. Node `>=20.19.0` is pinned via `server/.node-version` and `server/package.json`.
 
 ### **Step 4: Start both servers**
 ```bash
@@ -203,23 +218,23 @@ npm start
 ## 🏗 Project Structure
 ```text
 ├── client/                  # React frontend (Netlify)
-│   ├── public/
+│   ├── public/              # manifest.json, sw.js (PWA shell v5 + Web Push + inline offline), custom icons
 │   └── src/
-│       ├── components/      # Layout (Sidebar, Header, Header1, Footer), Analytics, common (ThemeToggle, ProfileCircleIcon, OtpChannelSelector, PhoneNumberInput, AdminSessionModal)
-│       ├── contexts/        # ThemeContext (Light / Dark Mode)
+│       ├── components/      # Layout (Sidebar, Header, Header1, Footer), Analytics, common (ThemeToggle, ProfileCircleIcon, OtpChannelSelector, PhoneNumberInput, OTPInput, AdminSessionModal, CurrencyPreferencesCard, PushNotificationsCard, PwaInstallBanner)
+│       ├── contexts/        # ThemeContext (Light / Dark Mode), CurrencyContext (FX + numbering)
 │       ├── data/            # faqData.js (18 curated FAQs)
 │       ├── hooks/           # useApi, useAuth, useCategories
-│       ├── pages/           # Dashboard, Transactions, Budgets, Goals, Bills, Groups, Profile, FAQ, Unsubscribe, Admin (Collapsible Shell, Full-Page Profile, 2FA, Announcements, Selected Email), Auth, Legal
+│       ├── pages/           # Dashboard, Transactions, Budgets, Goals, Recurring, SmartAudit, Bills, Groups (+ UpiPayModal), Profile, FAQ, Unsubscribe, Admin (Collapsible Shell, Full-Page Profile, 2FA, Announcements, Selected Email), Auth, Legal
 │       ├── styles/          # AuthPages, HomeHeader, legacy page styles
-│       └── utils/           # baseURL, axiosInterceptor, formatters (USD compact), exportPdfReport, categoryIcons
+│       └── utils/           # baseURL, axiosInterceptor, formatters (multi-currency + Indian/Intl compact + USD admin), exportPdfReport, categoryIcons, registerSW
 └── server/                  # Express + MongoDB backend (Render, Node >=20.19.0)
     ├── config/              # DB connection, partial index & SUPER_ADMIN bootstrap
-    ├── controllers/         # Users, Admin, AdminTwoFactor, Announcements, Transactions, Budgets, Goals, Bills, Categories, Groups, Deletion
+    ├── controllers/         # Users, Admin, AdminTwoFactor, Announcements, Transactions, Budgets, Goals, Recurring, Insights, Currency, Push, Bills, Categories, Groups, Deletion
     ├── middleware/          # userAuth, adminAuth (+ checkSuperAdmin, rejects ADMIN_2FA challenge JWTs)
-    ├── models/              # Mongoose schemas & TTL indexes (incl. adminloginotps, admin_refresh_tokens & productannouncement*)
+    ├── models/              # Mongoose schemas & TTL indexes (incl. recurringrules, fxratecaches, push_subscriptions, app_configs, adminloginotps, admin_refresh_tokens & productannouncement*)
     ├── routes/              # REST API routes (/api/v1/*)
-    ├── services/            # Brevo email, billReminderScheduler, accountDeletionScheduler
-    └── utils/               # Email templates, otpDeliveryService (WhatsApp + SMS), adminTokenUtils, totpUtils (AES-256-GCM), unsubscribeToken (HMAC), phoneUtils (42-country rules)
+    ├── services/            # Brevo email, fxRateService, webPushService, budgetAlertService, recurringTransactionScheduler, billReminderScheduler, accountDeletionScheduler
+    └── utils/               # Email templates, otpDeliveryService (WhatsApp + SMS), upiUtils, transactionInsightsEngine, adminTokenUtils, totpUtils (AES-256-GCM), unsubscribeToken (HMAC), phoneUtils (42-country rules)
 ```
 
 ---

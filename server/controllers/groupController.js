@@ -5,6 +5,7 @@ const userModel = require("../models/userModel");
 const GoogleAuthUserModel = require("../models/model.user.googleAuth");
 const { customAlphabet } = require("nanoid");
 const sendMailThroughBrevo = require("../services/brevoEmailService");
+const { sendPushToUser, sendPushToUsers } = require("../services/webPushService");
 const CLIENT_URL = require("../utils/baseURL");
 const groupInviteEmail = require("../utils/emailTemplates/groupInviteEmail");
 const {
@@ -309,6 +310,37 @@ const getGroupById = async (req, res) => {
       balance: 0,
     };
 
+    // Enrich suggestedSettlements recipients with hasUpiId boolean (without leaking UPI IDs outside QR endpoint)
+    const recipientIds = [
+      ...new Set(
+        (computed.suggestedSettlements || []).map((s) => s.toUser?.expenseAppUserId).filter(Boolean)
+      ),
+    ];
+    const upiPresenceMap = new Map();
+    if (recipientIds.length > 0) {
+      const [regRecipients, googleRecipients] = await Promise.all([
+        userModel
+          .find({ expenseAppUserId: { $in: recipientIds } })
+          .select("expenseAppUserId upiId")
+          .lean(),
+        GoogleAuthUserModel.find({ expenseAppUserId: { $in: recipientIds } })
+          .select("expenseAppUserId upiId")
+          .lean(),
+      ]);
+      for (const u of [...regRecipients, ...googleRecipients]) {
+        if (u?.upiId && String(u.upiId).trim()) {
+          upiPresenceMap.set(u.expenseAppUserId, true);
+        }
+      }
+    }
+    const enrichedSuggestions = (computed.suggestedSettlements || []).map((s) => ({
+      ...s,
+      toUser: {
+        ...s.toUser,
+        hasUpiId: upiPresenceMap.has(s.toUser?.expenseAppUserId),
+      },
+    }));
+
     return res.status(200).json({
       status: "success",
       message: "Group fetched successfully",
@@ -318,7 +350,7 @@ const getGroupById = async (req, res) => {
         expenses,
         settlements,
         balances: computed.balances,
-        suggestedSettlements: computed.suggestedSettlements,
+        suggestedSettlements: enrichedSuggestions,
         categoryTotals: computed.categoryTotals,
         stats: computed.stats,
         userBalance,
@@ -815,6 +847,24 @@ const addExpense = async (req, res) => {
 
     await newExpense.save();
 
+    // Non-blocking Web Push alert to all other active group members
+    const notifyUserIds = (group.members || [])
+      .filter((m) => m.isActive !== false && m.expenseAppUserId !== userId)
+      .map((m) => m.expenseAppUserId);
+    if (notifyUserIds.length > 0) {
+      const sym = group.currency === "USD" ? "$" : group.currency === "EUR" ? "€" : group.currency === "GBP" ? "£" : "₹";
+      void sendPushToUsers(
+        notifyUserIds,
+        {
+          title: `New expense in ${group.groupName}`,
+          body: `${payerMember.name} paid ${sym}${round2(amount).toLocaleString("en-IN")} for ${String(expenseName).trim()}${requiresApproval ? " (pending approval)" : ""}.`,
+          url: `/user/groups/${groupId}`,
+          tag: `group-${groupId}-expense-${expenseId}`,
+        },
+        { category: "groupExpenses" }
+      );
+    }
+
     return res.status(201).json({
       status: "success",
       message: requiresApproval
@@ -1188,6 +1238,22 @@ const createSettlement = async (req, res) => {
       );
     }
 
+    // Non-blocking Web Push alert to the settlement recipient (and payer if triggered by someone else)
+    const targetRecipient = toUser.expenseAppUserId !== userId ? toUser.expenseAppUserId : null;
+    if (targetRecipient) {
+      const sym = group.currency === "USD" ? "$" : group.currency === "EUR" ? "€" : group.currency === "GBP" ? "£" : "₹";
+      void sendPushToUser(
+        targetRecipient,
+        {
+          title: `Settlement in ${group.groupName}`,
+          body: `${fromUser.name} recorded a ${isCompletedNow ? "completed" : "pending"} payment of ${sym}${numAmount.toLocaleString("en-IN")} to you.`,
+          url: `/user/groups/${groupId}`,
+          tag: `group-${groupId}-settlement-${settlementId}`,
+        },
+        { category: "groupExpenses" }
+      );
+    }
+
     return res.status(201).json({
       status: "success",
       message: isCompletedNow
@@ -1408,6 +1474,89 @@ const getGroupDashboard = async (req, res) => {
   }
 };
 
+// POST /api/v1/groups/:groupId/settlements/upi-qr
+// Generates a local PNG QR code + standards-compliant upi://pay?... deep link (zero external QR APIs!)
+const generateSettlementUpiQr = async (req, res) => {
+  try {
+    const { isValidUpiId, normalizeUpiId, generateUpiQrDataUrl } = require("../utils/upiUtils");
+    const { groupId } = req.params;
+    const { toUserId, amount, note, customUpiId } = req.body || {};
+    const userId = req.user.expenseAppUserId;
+
+    const group = await expenseGroupModel.findOne({ groupId, isActive: true }).lean();
+    if (!group) {
+      return res.status(404).json({ status: "failed", message: "Group not found." });
+    }
+    if (!isGroupMember(group, userId)) {
+      return res.status(403).json({
+        status: "failed",
+        message: "You don't have access to this group.",
+      });
+    }
+
+    const recipientMember = (group.members || []).find(
+      (m) => m.expenseAppUserId === toUserId && m.isActive !== false
+    );
+    if (!recipientMember) {
+      return res.status(404).json({
+        status: "failed",
+        message: "Recipient member not found in this group.",
+      });
+    }
+
+    const numAmount = round2(amount);
+    if (!Number.isFinite(numAmount) || numAmount <= 0) {
+      return res.status(400).json({
+        status: "failed",
+        message: "Settlement amount must be greater than zero.",
+      });
+    }
+
+    let resolvedUpiId = "";
+    let source = "profile";
+    if (customUpiId && String(customUpiId).trim()) {
+      resolvedUpiId = normalizeUpiId(customUpiId);
+      if (!isValidUpiId(resolvedUpiId)) {
+        return res.status(400).json({
+          status: "failed",
+          message: "Please enter a valid UPI ID (e.g. name@okaxis or 9876543210@ybl).",
+        });
+      }
+      source = "custom";
+    } else {
+      const recipientUser = await findRegisteredUserById(toUserId);
+      resolvedUpiId = normalizeUpiId(recipientUser?.upiId || "");
+      if (!resolvedUpiId || !isValidUpiId(resolvedUpiId)) {
+        return res.status(200).json({
+          status: "missing_upi",
+          message: `${recipientMember.name} hasn't saved a UPI ID yet. Enter one below to generate the QR code.`,
+          recipientName: recipientMember.name,
+          amount: numAmount,
+        });
+      }
+    }
+
+    const qrResult = await generateUpiQrDataUrl({
+      upiId: resolvedUpiId,
+      payeeName: recipientMember.name,
+      amount: numAmount,
+      note: note || `ExpensePro ${group.groupName}`,
+    });
+
+    return res.status(200).json({
+      status: "success",
+      source,
+      ...qrResult,
+    });
+  } catch (error) {
+    console.error("generateSettlementUpiQr error:", error);
+    return res.status(500).json({
+      status: "failed",
+      message: error.message || "Failed to generate UPI QR code.",
+    });
+  }
+};
+
 module.exports = {
   createGroup,
   getAllGroups,
@@ -1424,6 +1573,7 @@ module.exports = {
   deleteExpense,
   approveExpense,
   calculateSettlements,
+  generateSettlementUpiQr,
   createSettlement,
   getSettlements,
   updateSettlementStatus,

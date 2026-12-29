@@ -35,7 +35,15 @@ import { useCategories } from "../hooks/useCategories";
 import ErrorAlert from "../components/common/ErrorAlert";
 import AdvancedSearchModal from "../components/common/AdvancedSearchModal";
 import { getIconComponent } from "../utils/categoryIcons";
-import { formatCurrency } from "../utils/formatters";
+import { useCurrency } from "../contexts/CurrencyContext";
+import {
+  formatCurrency,
+  getActiveCurrencySymbol,
+  getFxRateFromInr,
+  convertFromInr,
+  toInputAmount,
+  fromInputAmount,
+} from "../utils/formatters";
 import { exportTransactionsToPdf } from "../utils/exportPdfReport";
 import * as XLSX from "xlsx";
 import { saveAs } from "file-saver";
@@ -174,6 +182,8 @@ const HomePage = () => {
 
   const { request, loading } = useApiWithMessage();
   const { allCategories, categoryMap } = useCategories();
+  const { preferredCurrency, fxRates } = useCurrency();
+  const currencySymbol = getActiveCurrencySymbol(preferredCurrency);
 
   // Auto-open Add Transaction modal when navigated with ?new=1
   useEffect(() => {
@@ -324,7 +334,7 @@ const HomePage = () => {
         ),
       },
       {
-        title: "Amount (₹)",
+        title: `Amount (${currencySymbol})`,
         dataIndex: "amount",
         key: "amount",
         sorter: (a, b) => (Number(a.amount) || 0) - (Number(b.amount) || 0),
@@ -376,6 +386,7 @@ const HomePage = () => {
         title: "Reference",
         dataIndex: "refrence",
         key: "refrence",
+        width: 180,
         ellipsis: true,
       },
       {
@@ -404,20 +415,21 @@ const HomePage = () => {
         ),
       },
     ],
-    [categoryMap, handleDelete]
+    [categoryMap, handleDelete, currencySymbol]
   );
 
   useEffect(() => {
     if (showModal && editable) {
       form.setFieldsValue({
         ...editable,
+        amount: toInputAmount(editable.amount, preferredCurrency, fxRates),
         date: editable.date ? moment(editable.date) : null,
       });
     } else if (showModal && !editable) {
       form.resetFields();
       form.setFieldsValue({ date: moment() });
     }
-  }, [editable, showModal, form]);
+  }, [editable, showModal, form, preferredCurrency, fxRates]);
 
   const handleSubmit = useCallback(
     async (values) => {
@@ -426,8 +438,13 @@ const HomePage = () => {
         ? `/api/v1/transections/edit-transection/${editable.transactionId}`
         : "/api/v1/transections/add-transection";
 
+      const enteredAmount = Number(values.amount);
       const formattedValues = {
         ...values,
+        amount: fromInputAmount(enteredAmount, preferredCurrency, fxRates),
+        currency: preferredCurrency,
+        originalAmount: enteredAmount,
+        fxRateAtTx: getFxRateFromInr(preferredCurrency, fxRates),
         date: values.date ? moment(values.date).format("YYYY-MM-DD") : values.date,
       };
 
@@ -451,7 +468,7 @@ const HomePage = () => {
         getAllTransactions();
       }
     },
-    [editable, request, form, getAllTransactions]
+    [editable, request, form, getAllTransactions, preferredCurrency, fxRates]
   );
 
   const handleAdvancedSearch = useCallback(
@@ -503,10 +520,11 @@ const HomePage = () => {
     }
 
     try {
+      const amountCol = `Amount (${preferredCurrency})`;
       const exportData = displayedTransactions.map((transaction, index) => ({
         "S.No": index + 1,
         "Date (yyyy-mm-dd)": moment(transaction.date).format("YYYY-MM-DD"),
-        "Amount (₹)": transaction.amount,
+        [amountCol]: Number(convertFromInr(transaction.amount, preferredCurrency, fxRates).toFixed(preferredCurrency === "JPY" ? 0 : 2)),
         Type: transaction.type,
         Category: transaction.category,
         Reference: transaction.refrence,
@@ -532,7 +550,7 @@ const HomePage = () => {
       setTransactionError("Failed to export data");
       message.error("Failed to export data");
     }
-  }, [displayedTransactions]);
+  }, [displayedTransactions, preferredCurrency, fxRates]);
 
   const handleExportPdf = useCallback(() => {
     if (displayedTransactions.length === 0) {
@@ -789,6 +807,7 @@ const HomePage = () => {
               columns={columns}
               dataSource={displayedTransactions}
               loading={loading}
+              scroll={{ x: "max-content" }}
               locale={{
                 emptyText: (
                   <Empty description="No matching transactions found">
@@ -807,6 +826,7 @@ const HomePage = () => {
               }}
               pagination={{
                 pageSize: 10,
+                responsive: true,
                 showSizeChanger: true,
                 showTotal: (total) => `Total ${total} transactions`,
               }}
@@ -867,8 +887,13 @@ const HomePage = () => {
           <Form form={form} layout="vertical" onFinish={handleSubmit}>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12 }}>
               <Form.Item
-                label="Amount (₹)"
+                label={`Amount (${currencySymbol})`}
                 name="amount"
+                extra={
+                  preferredCurrency !== "INR"
+                    ? `Entered in ${preferredCurrency} • saved safely to INR ledger`
+                    : undefined
+                }
                 rules={[{ required: true, message: "Please enter amount!" }]}
               >
                 <Input
@@ -876,7 +901,7 @@ const HomePage = () => {
                   min={0.01}
                   step="any"
                   size="large"
-                  prefix="₹"
+                  prefix={currencySymbol}
                   placeholder="Enter amount"
                 />
               </Form.Item>

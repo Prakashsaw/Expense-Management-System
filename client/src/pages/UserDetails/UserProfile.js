@@ -24,6 +24,7 @@ import {
   SafetyCertificateOutlined,
   WarningOutlined,
   UndoOutlined,
+  QrcodeOutlined,
 } from "@ant-design/icons";
 import axios from "axios";
 import { BASE_URL } from "../../utils/baseURL";
@@ -31,6 +32,8 @@ import moment from "moment";
 import OTPInput from "../../components/OTPInput";
 import PhoneNumberInput, { parsePhoneValue, validatePhoneValue, formatPhoneDisplay } from "../../components/common/PhoneNumberInput";
 import OtpChannelSelector, { usePhoneOtpConfig } from "../../components/common/OtpChannelSelector";
+import CurrencyPreferencesCard from "../../components/common/CurrencyPreferencesCard";
+import PushNotificationsCard from "../../components/common/PushNotificationsCard";
 import "./UserProfile.css";
 
 const { Option } = Select;
@@ -41,6 +44,7 @@ const UserProfile = () => {
     email: "",
     phoneNumber: "",
     isPhoneVerified: false,
+    upiId: "",
     address: "",
     birthDate: "",
     favouriteSport: "",
@@ -53,6 +57,36 @@ const UserProfile = () => {
 
   const [loading, setLoading] = useState(false);
   const [updating, setUpdating] = useState(false);
+  const [editingUpi, setEditingUpi] = useState(false);
+  const [upiInput, setUpiInput] = useState("");
+  const [savingUpi, setSavingUpi] = useState(false);
+
+  const handleSaveUpiId = async () => {
+    const clean = upiInput.trim().toLowerCase();
+    const upiRegex = /^[a-zA-Z0-9._-]{2,256}@[a-zA-Z]{2,64}$/;
+    if (clean && !upiRegex.test(clean)) {
+      message.error("Enter a valid UPI ID (e.g. yourname@okaxis or 9876543210@ybl).");
+      return;
+    }
+    try {
+      setSavingUpi(true);
+      const token = JSON.parse(localStorage.getItem("user") || "{}").token;
+      const { data } = await axios.put(
+        `${BASE_URL}/api/v1/users/upi-id`,
+        { upiId: clean },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      if (data?.status === "success") {
+        setUserData((prev) => ({ ...prev, upiId: data.upiId || "" }));
+        setEditingUpi(false);
+        message.success(data.message);
+      }
+    } catch (err) {
+      message.error(getResponseError(err) || "Failed to save UPI ID.");
+    } finally {
+      setSavingUpi(false);
+    }
+  };
   const [userUpdateError, setUserUpdateError] = useState(null);
   const [editingField, setEditingField] = useState(null);
   const [editValues, setEditValues] = useState({});
@@ -1196,6 +1230,73 @@ const UserProfile = () => {
                   </div>
                 </div>
 
+                <div className="detail-row">
+                  <div className="detail-item-horizontal full-width">
+                    <span className="detail-label">
+                      <QrcodeOutlined style={{ marginRight: 8, color: "#10b981" }} />
+                      UPI ID (Group Settlements)
+                    </span>
+                    {editingUpi ? (
+                      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", width: "100%", marginTop: 6 }}>
+                        <Input
+                          value={upiInput}
+                          onChange={(e) => setUpiInput(e.target.value)}
+                          placeholder="e.g. name@okaxis or 9876543210@ybl"
+                          style={{ maxWidth: 280 }}
+                          onPressEnter={handleSaveUpiId}
+                          disabled={savingUpi}
+                        />
+                        <Button
+                          type="primary"
+                          size="small"
+                          icon={<CheckOutlined />}
+                          loading={savingUpi}
+                          disabled={
+                            upiInput.trim().length > 0 &&
+                            !/^[a-zA-Z0-9._-]{2,256}@[a-zA-Z]{2,64}$/.test(upiInput.trim())
+                          }
+                          onClick={handleSaveUpiId}
+                        >
+                          Save
+                        </Button>
+                        <Button
+                          size="small"
+                          icon={<CloseOutlined />}
+                          disabled={savingUpi}
+                          onClick={() => {
+                            setEditingUpi(false);
+                            setUpiInput(userData.upiId || "");
+                          }}
+                        >
+                          Cancel
+                        </Button>
+                      </div>
+                    ) : (
+                      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                        {userData.upiId ? (
+                          <span className="detail-value" style={{ fontWeight: 600 }}>
+                            {userData.upiId}
+                          </span>
+                        ) : (
+                          <Tag color="default" style={{ margin: 0 }}>Not added (Optional)</Tag>
+                        )}
+                        <Button
+                          type="link"
+                          size="small"
+                          icon={<EditOutlined />}
+                          onClick={() => {
+                            setUpiInput(userData.upiId || "");
+                            setEditingUpi(true);
+                          }}
+                          style={{ padding: 0 }}
+                        >
+                          {userData.upiId ? "Edit" : "Add"}
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
                 {userData.createdAt && (
                   <div className="detail-row">
                     <div className="detail-item-horizontal full-width">
@@ -1211,6 +1312,8 @@ const UserProfile = () => {
                 )}
 
               </div>
+              <CurrencyPreferencesCard />
+              <PushNotificationsCard />
             </div>
 
             {/* Security & Password Tab */}

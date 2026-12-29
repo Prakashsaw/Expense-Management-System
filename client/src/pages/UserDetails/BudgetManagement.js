@@ -24,7 +24,6 @@ import {
   PlusOutlined,
   EditOutlined,
   DeleteOutlined,
-  DollarOutlined,
   WarningOutlined,
   CheckCircleOutlined,
   CloseCircleOutlined,
@@ -33,6 +32,14 @@ import {
 } from "@ant-design/icons";
 import Layout from "../../components/Layout/Layout";
 import { useApiWithMessage } from "../../hooks/useApi";
+import { useCurrency } from "../../contexts/CurrencyContext";
+import {
+  formatCurrency,
+  getActiveCurrencySymbol,
+  toInputAmount,
+  fromInputAmount,
+  parseCurrencyInput,
+} from "../../utils/formatters";
 import { getIconComponent } from "../../utils/categoryIcons";
 import moment from "moment";
 import "./BudgetManagement.css";
@@ -86,6 +93,8 @@ const BudgetManagement = () => {
   const [categoryMap, setCategoryMap] = useState({});
   const [form] = Form.useForm();
   const { request } = useApiWithMessage();
+  const { preferredCurrency, fxRates } = useCurrency();
+  const currencySymbol = getActiveCurrencySymbol(preferredCurrency);
 
   // Fetch all budgets
   const fetchBudgets = async () => {
@@ -212,6 +221,7 @@ const BudgetManagement = () => {
 
       const budgetData = {
         ...values,
+        amount: fromInputAmount(values.amount, preferredCurrency, fxRates),
         categoryId: categoryId, // Include categoryId for custom categories
         startDate: values.dateRange[0].format("YYYY-MM-DD"),
         endDate: values.dateRange[1].format("YYYY-MM-DD"),
@@ -313,7 +323,7 @@ const BudgetManagement = () => {
     setEditingBudget(budget);
     form.setFieldsValue({
       category: budget.category,
-      amount: budget.amount,
+      amount: toInputAmount(budget.amount, preferredCurrency, fxRates),
       period: budget.period,
       dateRange: [moment(budget.startDate), moment(budget.endDate)],
       rollover: budget.rollover,
@@ -453,35 +463,33 @@ const BudgetManagement = () => {
                   <Option value="Yearly">Yearly</Option>
                 </Select>
               </div>
-              <Row gutter={16} style={{ marginTop: "1.5rem" }}>
-                <Col xs={24} sm={12} md={6}>
+              <Row gutter={[12, 12]} style={{ marginTop: "1.25rem" }}>
+                <Col xs={12} sm={12} md={6}>
                   <Statistic
                     title="Total Budget"
-                    value={budgetSummary.totalBudget}
-                    prefix={<DollarOutlined />}
-                    valueStyle={{ color: "#2563eb" }}
+                    value={formatCurrency(budgetSummary.totalBudget)}
+                    valueStyle={{ color: "#2563eb", fontVariantNumeric: "tabular-nums" }}
                   />
                 </Col>
-                <Col xs={24} sm={12} md={6}>
+                <Col xs={12} sm={12} md={6}>
                   <Statistic
                     title="Total Spent"
-                    value={budgetSummary.totalSpent}
-                    prefix={<DollarOutlined />}
-                    valueStyle={{ color: "#ff4d4f" }}
+                    value={formatCurrency(budgetSummary.totalSpent)}
+                    valueStyle={{ color: "#ff4d4f", fontVariantNumeric: "tabular-nums" }}
                   />
                 </Col>
-                <Col xs={24} sm={12} md={6}>
+                <Col xs={12} sm={12} md={6}>
                   <Statistic
                     title="Remaining"
-                    value={budgetSummary.totalRemaining}
-                    prefix={<DollarOutlined />}
+                    value={formatCurrency(budgetSummary.totalRemaining)}
                     valueStyle={{
                       color:
                         budgetSummary.totalRemaining >= 0 ? "#52c41a" : "#ff4d4f",
+                      fontVariantNumeric: "tabular-nums",
                     }}
                   />
                 </Col>
-                <Col xs={24} sm={12} md={6}>
+                <Col xs={12} sm={12} md={6}>
                   <Statistic
                     title="Usage"
                     value={budgetSummary.overallPercentageUsed}
@@ -491,6 +499,7 @@ const BudgetManagement = () => {
                         budgetSummary.overallPercentageUsed,
                         budgetSummary.totalSpent > budgetSummary.totalBudget
                       ),
+                      fontVariantNumeric: "tabular-nums",
                     }}
                   />
                 </Col>
@@ -501,8 +510,13 @@ const BudgetManagement = () => {
                   budgetSummary.overallPercentageUsed,
                   budgetSummary.totalSpent > budgetSummary.totalBudget
                 )}
-                style={{ marginTop: "1.5rem" }}
+                style={{ marginTop: "1.25rem" }}
               />
+              {Number(budgetSummary.totalBudget) === 0 && budgets.length > 0 && (
+                <p className="budget-summary-hint">
+                  No active {selectedPeriod.toLowerCase()} budgets overlap the current period.
+                </p>
+              )}
             </Card>
           )}
 
@@ -549,6 +563,7 @@ const BudgetManagement = () => {
                           </div>
                         </div>
                         <Alert
+                          className="budget-status-pill"
                           message={
                             budget.isOverBudget
                               ? "Over Budget"
@@ -567,7 +582,6 @@ const BudgetManagement = () => {
                             )
                           }
                           showIcon
-                          style={{ fontSize: "0.75rem", padding: "4px 8px" }}
                         />
                       </div>
 
@@ -575,7 +589,7 @@ const BudgetManagement = () => {
                         <div className="amount-row">
                           <span className="amount-label">Budget:</span>
                           <span className="amount-value">
-                            ₹{parseFloat(budget.amount).toLocaleString()}
+                            {formatCurrency(budget.amount)}
                           </span>
                         </div>
                         <div className="amount-row">
@@ -586,7 +600,7 @@ const BudgetManagement = () => {
                               color: budget.isOverBudget ? "#ff4d4f" : "#52c41a",
                             }}
                           >
-                            ₹{parseFloat(budget.spent || 0).toLocaleString()}
+                            {formatCurrency(budget.spent || 0)}
                           </span>
                         </div>
                         <div className="amount-row">
@@ -598,7 +612,7 @@ const BudgetManagement = () => {
                                 budget.remaining >= 0 ? "#52c41a" : "#ff4d4f",
                             }}
                           >
-                            ₹{parseFloat(budget.remaining || 0).toLocaleString()}
+                            {formatCurrency(budget.remaining || 0)}
                           </span>
                         </div>
                       </div>
@@ -768,8 +782,13 @@ const BudgetManagement = () => {
 
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12 }}>
               <Form.Item
-                label="Budget Amount (₹)"
+                label={`Budget Amount (${currencySymbol})`}
                 name="amount"
+                extra={
+                  preferredCurrency !== "INR"
+                    ? `Entered in ${preferredCurrency} • saved safely to INR ledger`
+                    : undefined
+                }
                 rules={[
                   { required: true, message: "Please enter budget amount!" },
                   { type: "number", min: 0, message: "Amount must be positive!" },
@@ -777,14 +796,14 @@ const BudgetManagement = () => {
               >
                 <InputNumber
                   placeholder="Enter budget amount"
-                  prefix="₹"
+                  prefix={currencySymbol}
                   size="large"
                   style={{ width: "100%" }}
                   min={0}
                   formatter={(value) =>
                     `${value}`.replace(/\B(?=(\d{3})+(?!\d))/g, ",")
                   }
-                  parser={(value) => value.replace(/\$\s?|(,*)/g, "")}
+                  parser={parseCurrencyInput}
                 />
               </Form.Item>
 

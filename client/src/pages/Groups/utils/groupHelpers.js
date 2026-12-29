@@ -1,6 +1,11 @@
 import * as XLSX from "xlsx";
 import { saveAs } from "file-saver";
 import moment from "moment";
+import {
+  formatCurrency,
+  getActiveCurrencyCode,
+  getActiveCurrencySymbol,
+} from "../../../utils/formatters";
 
 export const CURRENCY_SYMBOLS = {
   INR: "₹",
@@ -57,14 +62,41 @@ export const DEFAULT_EXPENSE_CATEGORIES = [
   "Other",
 ];
 
-export const getCurrencySymbol = (currency = "INR") =>
-  CURRENCY_SYMBOLS[String(currency || "INR").toUpperCase()] || `${currency} `;
+export const getCurrencySymbol = (currency = "INR") => {
+  const code = String(currency || "INR").toUpperCase();
+  if (code === "INR") {
+    return getActiveCurrencySymbol(getActiveCurrencyCode());
+  }
+  return CURRENCY_SYMBOLS[code] || `${code} `;
+};
 
-export const formatMoney = (amount, currency = "INR") => {
-  const sym = getCurrencySymbol(currency);
+export const getRawCurrencySymbol = (currency = "INR") => {
+  const code = String(currency || "INR").toUpperCase();
+  return CURRENCY_SYMBOLS[code] || `${code} `;
+};
+
+export const formatMoney = (amount, currency = "INR", options = {}) => {
+  const code = String(currency || "INR").toUpperCase();
+  const { raw = false, decimals } = options;
+
+  if (code === "INR" && !raw) {
+    return formatCurrency(amount, {
+      decimals: decimals !== undefined ? decimals : getActiveCurrencyCode() !== "INR",
+    });
+  }
+
+  if (raw && code === "INR") {
+    return formatCurrency(amount, {
+      currency: "INR",
+      raw: true,
+      decimals: decimals !== undefined ? decimals : (Number(amount) || 0) % 1 !== 0,
+    });
+  }
+
+  const sym = getRawCurrencySymbol(code);
   const val = Number(amount) || 0;
   const abs = Math.abs(val);
-  const formatted = abs.toLocaleString(currency === "INR" ? "en-IN" : "en-US", {
+  const formatted = abs.toLocaleString(code === "INR" ? "en-IN" : "en-US", {
     minimumFractionDigits: abs % 1 === 0 ? 0 : 2,
     maximumFractionDigits: 2,
   });

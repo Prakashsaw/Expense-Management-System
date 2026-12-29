@@ -47,6 +47,18 @@ const GoogleSignInPrompt = () => {
     return () => clearTimeout(timer);
   }, []);
 
+  // Let floating banners (e.g., PWA install prompt) avoid overlapping on mobile
+  useEffect(() => {
+    if (!visible) {
+      document.body.classList.remove("has-google-prompt");
+      return undefined;
+    }
+    document.body.classList.add("has-google-prompt");
+    return () => {
+      document.body.classList.remove("has-google-prompt");
+    };
+  }, [visible]);
+
   const handleDismiss = () => {
     setVisible(false);
     try {

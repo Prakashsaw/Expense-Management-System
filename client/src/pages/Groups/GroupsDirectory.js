@@ -38,9 +38,11 @@ import {
   getAvatarColor,
   getCurrentUser,
 } from "./utils/groupHelpers";
+import { useCurrency } from "../../contexts/CurrencyContext";
 import "./GroupExpenses.css";
 
 const GroupsDirectory = () => {
+  const { preferredCurrency } = useCurrency();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [groups, setGroups] = useState([]);
@@ -262,7 +264,18 @@ const GroupsDirectory = () => {
                       >
                         <TeamOutlined /> {meta.label}
                       </span>
-                      <span className="grp-currency-pill">{group.currency || "INR"}</span>
+                      <span
+                        className="grp-currency-pill"
+                        title={
+                          (group.currency || "INR") === "INR" && preferredCurrency !== "INR"
+                            ? `INR group displayed in ${preferredCurrency}`
+                            : undefined
+                        }
+                      >
+                        {(group.currency || "INR") === "INR"
+                          ? preferredCurrency
+                          : group.currency}
+                      </span>
                     </div>
 
                     <div>

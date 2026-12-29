@@ -18,6 +18,7 @@ const {
   approveExpense,
   // Settlement management
   calculateSettlements,
+  generateSettlementUpiQr,
   createSettlement,
   getSettlements,
   updateSettlementStatus,
@@ -85,6 +86,9 @@ router.post("/expenses/:expenseId/approve", approveExpense);
 
 // Calculate settlements (who owes whom)
 router.get("/:groupId/settlements/calculate", calculateSettlements);
+
+// Generate local UPI deep-link QR code for instant settlement
+router.post("/:groupId/settlements/upi-qr", generateSettlementUpiQr);
 
 // Get all settlements for a group
 router.get("/:groupId/settlements", getSettlements);

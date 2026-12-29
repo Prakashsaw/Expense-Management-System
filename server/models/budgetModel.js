@@ -66,6 +66,15 @@ const budgetSchema = new mongoose.Schema(
       type: String,
       maxlength: [500, "Notes cannot exceed 500 characters"],
     },
+    lastAlertLevel: {
+      type: String,
+      enum: ["none", "threshold", "exceeded"],
+      default: "none",
+    },
+    lastAlertPeriodKey: {
+      type: String,
+      default: null,
+    },
   },
   { timestamps: true }
 );

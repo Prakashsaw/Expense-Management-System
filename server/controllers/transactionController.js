@@ -1,4 +1,5 @@
 const transectionModel = require("../models/transectionModel");
+const { checkAndNotifyBudgetAlerts } = require("../services/budgetAlertService");
 const moment = require("moment");
 const { customAlphabet } = require("nanoid");
 const alphabet =
@@ -75,13 +76,29 @@ const getOneTransaction = async (req, res) => {
   }
 };
 const addTransaction = async (req, res) => {
-  const { amount, type, category, refrence, description, date } = req.body;
+  const {
+    amount,
+    type,
+    category,
+    refrence,
+    description,
+    date,
+    currency,
+    originalAmount,
+    fxRateAtTx,
+  } = req.body;
   try {
     // Generate a Nano ID for user
     const nanoid = customAlphabet(alphabet, 10); // 10 is the length of the Nano ID
     const nanoId = nanoid();
 
-    // const newTransection = new transectionModel(req.body);
+    const safeCurrency =
+      typeof currency === "string" && /^[A-Za-z]{3,5}$/.test(currency.trim())
+        ? currency.trim().toUpperCase()
+        : "INR";
+    const parsedOriginal = Number(originalAmount);
+    const parsedRate = Number(fxRateAtTx);
+
     const newTransection = new transectionModel({
       expenseAppUserId: req.user.expenseAppUserId,
       transactionId: nanoId,
@@ -91,8 +108,18 @@ const addTransaction = async (req, res) => {
       refrence: refrence,
       description: description,
       date: date,
+      currency: safeCurrency,
+      originalAmount: Number.isFinite(parsedOriginal) && parsedOriginal > 0 ? parsedOriginal : null,
+      fxRateAtTx: Number.isFinite(parsedRate) && parsedRate > 0 ? parsedRate : 1,
     });
     await newTransection.save();
+    if (String(type).toLowerCase() === "expense") {
+      void checkAndNotifyBudgetAlerts({
+        expenseAppUserId: req.user.expenseAppUserId,
+        category,
+        txDate: date,
+      });
+    }
     res.status(201).send({
       status: "success",
       message: "Transaction created successfully.",
@@ -108,7 +135,17 @@ const addTransaction = async (req, res) => {
 };
 
 const editTransaction = async (req, res) => {
-  const { amount, type, category, refrence, description, date } = req.body;
+  const {
+    amount,
+    type,
+    category,
+    refrence,
+    description,
+    date,
+    currency,
+    originalAmount,
+    fxRateAtTx,
+  } = req.body;
   const { transactionId } = req.params;
   try {
     // Verify transaction belongs to the user before updating
@@ -123,6 +160,27 @@ const editTransaction = async (req, res) => {
         message: "Transaction not found or you don't have access to this transaction.",
       });
     }
+
+    const updateFields = {
+      amount: amount,
+      type: type,
+      category: category,
+      refrence: refrence,
+      description: description,
+      date: date,
+    };
+
+    if (typeof currency === "string" && /^[A-Za-z]{3,5}$/.test(currency.trim())) {
+      updateFields.currency = currency.trim().toUpperCase();
+    }
+    const parsedOriginal = Number(originalAmount);
+    if (Number.isFinite(parsedOriginal) && parsedOriginal > 0) {
+      updateFields.originalAmount = parsedOriginal;
+    }
+    const parsedRate = Number(fxRateAtTx);
+    if (Number.isFinite(parsedRate) && parsedRate > 0) {
+      updateFields.fxRateAtTx = parsedRate;
+    }
     
     await transectionModel.findOneAndUpdate(
       { 
@@ -130,16 +188,16 @@ const editTransaction = async (req, res) => {
         expenseAppUserId: req.user.expenseAppUserId, // Ensure user can only update their own transactions
       },
       {
-        $set: {
-          amount: amount,
-          type: type,
-          category: category,
-          refrence: refrence,
-          description: description,
-          date: date,
-        },
+        $set: updateFields,
       }
     );
+    if (String(type).toLowerCase() === "expense") {
+      void checkAndNotifyBudgetAlerts({
+        expenseAppUserId: req.user.expenseAppUserId,
+        category,
+        txDate: date,
+      });
+    }
     return res.status(200).send({
       status: "success",
       message: "Transaction updated successfully.",

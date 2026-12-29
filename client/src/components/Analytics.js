@@ -23,7 +23,12 @@ import {
   SwapOutlined,
 } from "@ant-design/icons";
 import { useTheme } from "../contexts/ThemeContext";
-import { formatCurrency, safePercent } from "../utils/formatters";
+import { useCurrency } from "../contexts/CurrencyContext";
+import {
+  formatCurrency,
+  formatCompactCurrency,
+  safePercent,
+} from "../utils/formatters";
 import "./Analytics.css";
 
 const PIE_COLORS = [
@@ -68,6 +73,7 @@ const CustomTooltip = ({ active, payload, label, isDark }) => {
 
 const Analytics = ({ allTransection = [] }) => {
   const { isDark } = useTheme();
+  useCurrency();
 
   const metrics = useMemo(() => {
     const totalTransaction = allTransection.length;
@@ -278,7 +284,7 @@ const Analytics = ({ allTransection = [] }) => {
               <XAxis dataKey="label" tick={{ fill: axisColor, fontSize: 12 }} />
               <YAxis
                 tick={{ fill: axisColor, fontSize: 12 }}
-                tickFormatter={(v) => `₹${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}`}
+                tickFormatter={(v) => formatCompactCurrency(v)}
               />
               <Tooltip content={<CustomTooltip isDark={isDark} />} />
               <Legend wrapperStyle={{ fontSize: 12 }} />

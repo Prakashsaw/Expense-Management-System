@@ -25,7 +25,14 @@ import {
 import moment from "moment";
 import Layout from "../../components/Layout/Layout";
 import { useApiWithMessage } from "../../hooks/useApi";
-import { formatCurrency, safePercent } from "../../utils/formatters";
+import { useCurrency } from "../../contexts/CurrencyContext";
+import {
+  formatCurrency,
+  getActiveCurrencySymbol,
+  toInputAmount,
+  fromInputAmount,
+  safePercent,
+} from "../../utils/formatters";
 import "./SavingsGoals.css";
 
 const GOAL_CATEGORIES = [
@@ -49,6 +56,8 @@ const SavingsGoals = () => {
   const [form] = Form.useForm();
   const [contributeForm] = Form.useForm();
   const { request } = useApiWithMessage();
+  const { preferredCurrency, fxRates } = useCurrency();
+  const currencySymbol = getActiveCurrencySymbol(preferredCurrency);
 
   const fetchGoals = useCallback(async () => {
     setLoading(true);
@@ -89,8 +98,8 @@ const SavingsGoals = () => {
     setEditingGoal(goal);
     form.setFieldsValue({
       goalName: goal.goalName,
-      targetAmount: goal.targetAmount,
-      currentAmount: goal.currentAmount,
+      targetAmount: toInputAmount(goal.targetAmount, preferredCurrency, fxRates),
+      currentAmount: toInputAmount(goal.currentAmount, preferredCurrency, fxRates),
       category: goal.category,
       deadline: goal.deadline ? moment(goal.deadline) : null,
       notes: goal.notes,
@@ -101,6 +110,8 @@ const SavingsGoals = () => {
   const handleSaveGoal = async (values) => {
     const payload = {
       ...values,
+      targetAmount: fromInputAmount(values.targetAmount, preferredCurrency, fxRates),
+      currentAmount: fromInputAmount(values.currentAmount || 0, preferredCurrency, fxRates),
       deadline: values.deadline ? values.deadline.format("YYYY-MM-DD") : null,
     };
     const isEdit = Boolean(editingGoal);
@@ -130,7 +141,7 @@ const SavingsGoals = () => {
       {
         url: `/api/v1/goals/${contributeGoal.goalId}/contribute`,
         method: "POST",
-        data: { amount: values.amount },
+        data: { amount: fromInputAmount(values.amount, preferredCurrency, fxRates) },
         requiresAuth: true,
       },
       {
@@ -321,14 +332,29 @@ const SavingsGoals = () => {
             </Form.Item>
             <div className="goals-form-row">
               <Form.Item
-                label="Target Amount (₹)"
+                label={`Target Amount (${currencySymbol})`}
                 name="targetAmount"
+                extra={
+                  preferredCurrency !== "INR"
+                    ? `Entered in ${preferredCurrency} • saved to INR ledger`
+                    : undefined
+                }
                 rules={[{ required: true, message: "Enter target amount." }]}
               >
-                <InputNumber min={1} style={{ width: "100%" }} placeholder="50000" />
+                <InputNumber
+                  min={0.01}
+                  style={{ width: "100%" }}
+                  prefix={currencySymbol}
+                  placeholder={preferredCurrency === "INR" ? "50000" : "500"}
+                />
               </Form.Item>
-              <Form.Item label="Already Saved (₹)" name="currentAmount">
-                <InputNumber min={0} style={{ width: "100%" }} placeholder="0" />
+              <Form.Item label={`Already Saved (${currencySymbol})`} name="currentAmount">
+                <InputNumber
+                  min={0}
+                  style={{ width: "100%" }}
+                  prefix={currencySymbol}
+                  placeholder="0"
+                />
               </Form.Item>
             </div>
             <div className="goals-form-row">
@@ -371,11 +397,22 @@ const SavingsGoals = () => {
         >
           <Form form={contributeForm} layout="vertical" onFinish={handleContribute}>
             <Form.Item
-              label="Contribution Amount (₹)"
+              label={`Contribution Amount (${currencySymbol})`}
               name="amount"
+              extra={
+                preferredCurrency !== "INR"
+                  ? `Entered in ${preferredCurrency} • saved safely to INR ledger`
+                  : undefined
+              }
               rules={[{ required: true, message: "Enter an amount to add." }]}
             >
-              <InputNumber min={1} style={{ width: "100%" }} size="large" placeholder="e.g., 2500" />
+              <InputNumber
+                min={0.01}
+                style={{ width: "100%" }}
+                size="large"
+                prefix={currencySymbol}
+                placeholder={preferredCurrency === "INR" ? "e.g., 2500" : "e.g., 25"}
+              />
             </Form.Item>
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
               <Button onClick={() => setContributeGoal(null)}>Cancel</Button>

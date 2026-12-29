@@ -1,5 +1,6 @@
 const budgetModel = require("../models/budgetModel");
 const transectionModel = require("../models/transectionModel");
+const { checkAndNotifyBudgetById } = require("../services/budgetAlertService");
 const moment = require("moment");
 const { customAlphabet } = require("nanoid");
 const alphabet =
@@ -85,6 +86,11 @@ const createBudget = async (req, res) => {
     });
 
     await newBudget.save();
+
+    // Immediately alert if existing spending already crosses threshold/100% for this new budget
+    void checkAndNotifyBudgetById(newBudget.budgetId, req.user.expenseAppUserId, {
+      forceReset: true,
+    });
 
     res.status(201).json({
       status: "success",
@@ -291,6 +297,11 @@ const updateBudget = async (req, res) => {
       { $set: updateData },
       { new: true, runValidators: true }
     );
+
+    // Re-evaluate alert immediately when amount, threshold, category, or dates are changed
+    void checkAndNotifyBudgetById(updatedBudget.budgetId, req.user.expenseAppUserId, {
+      forceReset: true,
+    });
 
     res.status(200).json({
       status: "success",

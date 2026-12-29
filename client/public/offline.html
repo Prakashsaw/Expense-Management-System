@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0F2557" />
+    <title>Offline — ExpensePro</title>
+    <style>
+      :root {
+        color-scheme: dark light;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        background: linear-gradient(135deg, #0b1936 0%, #0f2557 55%, #0c354c 100%);
+        color: #f8fafc;
+      }
+      .card {
+        max-width: 420px;
+        width: 100%;
+        padding: 32px 26px;
+        border-radius: 18px;
+        background: rgba(17, 21, 28, 0.88);
+        border: 1px solid rgba(96, 165, 250, 0.28);
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+        text-align: center;
+      }
+      img {
+        width: 68px;
+        height: 68px;
+        border-radius: 16px;
+        margin-bottom: 16px;
+        box-shadow: 0 8px 20px rgba(15, 37, 87, 0.5);
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 1.4rem;
+        font-weight: 800;
+      }
+      p {
+        margin: 0 0 22px;
+        font-size: 0.92rem;
+        line-height: 1.55;
+        color: #cbd5e1;
+      }
+      button {
+        height: 44px;
+        padding: 0 26px;
+        border-radius: 10px;
+        border: none;
+        background: linear-gradient(135deg, #2563eb 0%, #059669 100%);
+        color: #ffffff;
+        font-size: 0.92rem;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      button:hover {
+        filter: brightness(1.08);
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <img src="/logo192.png" alt="ExpensePro logo" />
+      <h1>You&rsquo;re Offline</h1>
+      <p>
+        ExpensePro needs an internet connection to sync your latest transactions,
+        budgets, and group balances securely. Please reconnect and try again.
+      </p>
+      <button type="button" onclick="window.location.reload()">Try Again</button>
+    </main>
+  </body>
+</html>

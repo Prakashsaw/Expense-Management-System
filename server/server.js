@@ -74,6 +74,18 @@ app.use("/api/v1/groups", require("./routes/groupRoutes"));
 // financial savings goals routes
 app.use("/api/v1/goals", require("./routes/goalRoutes"));
 
+// recurring transactions & auto-subscriptions routes
+app.use("/api/v1/recurring", require("./routes/recurringRoutes"));
+
+// rule-based duplicate & subscription smart insights routes
+app.use("/api/v1/insights", require("./routes/insightsRoutes"));
+
+// free daily FX rates & multi-currency converter routes (Frankfurter ECB)
+app.use("/api/v1/currency", require("./routes/currencyRoutes"));
+
+// Web Push Notifications (VAPID — zero Firebase cost)
+app.use("/api/v1/push", require("./routes/pushRoutes"));
+
 // admin routes
 app.use("/api/v1/admin", require("./routes/adminRoutes"));
 
@@ -108,6 +120,10 @@ initializeBillReminderScheduler();
 // Initialize 7-day account deletion & daily reminder scheduler (09:00 AM IST)
 const { initializeAccountDeletionScheduler } = require("./services/accountDeletionScheduler");
 initializeAccountDeletionScheduler();
+
+// Initialize hourly recurring transactions & auto-subscriptions scheduler (:15 past each hour)
+const { initializeRecurringScheduler } = require("./services/recurringTransactionScheduler");
+initializeRecurringScheduler();
 
 //listen server
 app.listen(PORT, () => {

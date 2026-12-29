@@ -229,17 +229,16 @@ html {
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-md);
   padding: var(--spacing-lg);
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
+  overflow: hidden;
 }
 
 .transaction-page .content .ant-table-wrapper {
-  overflow-x: auto;
-  min-width: 100%;
+  width: 100%;
+  min-width: 0;
 }
 
 .transaction-page .content .ant-table {
-  min-width: 800px;
+  min-width: 0;
 }
 
 @media screen and (max-width: 1200px) {
@@ -372,20 +371,10 @@ html {
     font-size: 0.8rem;
   }
 
-  .modern-table .ant-table-thead > tr > th {
-    padding: 8px 4px;
-    font-size: 0.75rem;
-  }
-
+  .modern-table .ant-table-thead > tr > th,
   .modern-table .ant-table-tbody > tr > td {
-    padding: 8px 4px;
-    font-size: 0.75rem;
-  }
-
-  /* Hide Reference column (6th column) on mobile */
-  .modern-table .ant-table-thead > tr > th:nth-child(6),
-  .modern-table .ant-table-tbody > tr > td:nth-child(6) {
-    display: none;
+    padding: 10px 10px;
+    font-size: 0.8rem;
   }
 }
 
@@ -396,12 +385,6 @@ html {
 
   .transaction-page .filters h6 {
     font-size: 0.7rem;
-  }
-
-  /* Hide Category column (5th column) on very small screens, but keep Type visible */
-  .modern-table .ant-table-thead > tr > th:nth-child(5),
-  .modern-table .ant-table-tbody > tr > td:nth-child(5) {
-    display: none;
   }
 }
 
@@ -1397,6 +1380,47 @@ html {
   gap: 8px;
 }
 
+.modern-table .ant-table-content {
+  overflow-x: auto !important;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(100, 116, 139, 0.34) transparent;
+}
+
+.modern-table .ant-table-content::-webkit-scrollbar {
+  height: 5px;
+}
+
+.modern-table .ant-table-content::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.modern-table .ant-table-content::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.34);
+  border-radius: 999px;
+}
+
+@media screen and (max-width: 640px) {
+  .transaction-page .filters > .tx-filter-actions {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px !important;
+    width: 100%;
+  }
+
+  .transaction-page .filters > .tx-filter-actions .btn {
+    width: 100%;
+    white-space: nowrap !important;
+    justify-content: center;
+    padding: 8px 10px;
+    font-size: 0.85rem;
+  }
+
+  .transaction-page .content {
+    overflow: hidden;
+  }
+}
+
 .tx-advanced-banner {
   margin-bottom: 16px;
   padding: 12px 16px;
@@ -2018,15 +2042,47 @@ html {
 }
 
 .dark-mode .ant-dropdown-menu {
-  background-color: var(--bg-primary) !important;
-  border: 1px solid var(--gray-200) !important;
+  background-color: var(--bg-elevated, #171c24) !important;
+  border: 1px solid rgba(148, 163, 184, 0.22) !important;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55) !important;
+  border-radius: 10px !important;
+  padding: 5px !important;
 }
 
 .dark-mode .ant-dropdown-menu-item,
 .dark-mode .ant-dropdown-menu-item a {
-  color: var(--text-primary) !important;
+  color: var(--text-primary, #e6e8eb) !important;
+  border-radius: 7px !important;
 }
 
-.dark-mode .ant-dropdown-menu-item:hover {
-  background-color: var(--gray-100) !important;
+.dark-mode .ant-dropdown-menu-item:hover,
+.dark-mode .ant-dropdown-menu-item:focus,
+.dark-mode .ant-dropdown-menu-item:active,
+.dark-mode .ant-dropdown-menu-item-active,
+.dark-mode .ant-dropdown-menu-item-selected {
+  background-color: rgba(59, 130, 246, 0.18) !important;
+  color: #f8fafc !important;
+}
+
+.dark-mode .ant-dropdown-menu-item:hover a,
+.dark-mode .ant-dropdown-menu-item-active a,
+.dark-mode .ant-dropdown-menu-item-selected a {
+  color: #f8fafc !important;
+}
+
+.dark-mode .ant-dropdown-menu-item-danger,
+.dark-mode .ant-dropdown-menu-item-danger a {
+  color: #f87171 !important;
+}
+
+.dark-mode .ant-dropdown-menu-item-danger:hover,
+.dark-mode .ant-dropdown-menu-item-danger:focus,
+.dark-mode .ant-dropdown-menu-item-danger.ant-dropdown-menu-item-active {
+  background-color: rgba(239, 68, 68, 0.18) !important;
+  color: #fca5a5 !important;
+}
+
+.dark-mode .ant-dropdown-menu-item-divider {
+  background-color: rgba(148, 163, 184, 0.2) !important;
+  margin: 4px 0 !important;
 }

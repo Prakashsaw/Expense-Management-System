@@ -37,6 +37,7 @@
     "passport-google-oauth20": "^2.0.0",
     "qrcode": "^1.5.4",
     "resend": "^6.7.0",
-    "validator": "^13.11.0"
+    "validator": "^13.11.0",
+    "web-push": "^4.0.0"
   }
 }

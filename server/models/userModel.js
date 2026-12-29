@@ -81,6 +81,24 @@ const userSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    upiId: {
+      type: String,
+      default: "",
+      trim: true,
+      maxlength: 100,
+    },
+    preferredCurrency: {
+      type: String,
+      default: "INR",
+      uppercase: true,
+      trim: true,
+      maxlength: 5,
+    },
+    numberFormat: {
+      type: String,
+      enum: ["indian", "international"],
+      default: "indian",
+    },
   },
   { timestamps: true }
 );

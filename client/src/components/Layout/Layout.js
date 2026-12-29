@@ -34,6 +34,16 @@ const Layout = ({ children, className = "" }) => {
     }
   }, []);
 
+  // Lock background page scroll while mobile sidebar drawer is open
+  useEffect(() => {
+    if (!mobileOpen) return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [mobileOpen]);
+
   const toggleCollapse = () => {
     setCollapsed((prev) => {
       const next = !prev;
@@ -76,6 +86,7 @@ const Layout = ({ children, className = "" }) => {
             collapsed={collapsed}
             onToggleCollapse={toggleCollapse}
             onOpenMobile={() => setMobileOpen(true)}
+            onLogoutClick={() => setIsLogoutModalVisible(true)}
           />
           <main className="layout-content">{children}</main>
         </div>

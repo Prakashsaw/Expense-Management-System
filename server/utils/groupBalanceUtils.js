@@ -252,6 +252,24 @@ const computeGroupBalances = ({
     balances.push(entry);
   }
 
+  // Track pairwise direct IOUs before greedy simplification (shows users how many transfers were saved!)
+  const rawPairNet = new Map();
+  for (const exp of expenses) {
+    if (!exp || exp.isActive === false || exp.isSettled) continue;
+    const payerId = exp.paidBy?.expenseAppUserId;
+    if (!payerId) continue;
+    for (const s of exp.splits || []) {
+      const debtorId = s?.expenseAppUserId;
+      const owedAmt = Number(s?.amount) || 0;
+      if (!debtorId || debtorId === payerId || owedAmt <= 0.01) continue;
+      const [a, b] = debtorId < payerId ? [debtorId, payerId] : [payerId, debtorId];
+      const key = `${a}::${b}`;
+      const delta = debtorId === a ? owedAmt : -owedAmt;
+      rawPairNet.set(key, round2((rawPairNet.get(key) || 0) + delta));
+    }
+  }
+  const rawDebtsCount = Array.from(rawPairNet.values()).filter((v) => Math.abs(v) > 0.01).length;
+
   // Greedy min-cash-flow debt simplification
   const debtors = balances
     .filter((b) => b.balance > 0.01)
@@ -308,6 +326,9 @@ const computeGroupBalances = ({
       totalSettled: totalSettledAmount,
       pendingSettlements: pendingSettlementsCount,
       completedSettlements: completedSettlementsCount,
+      rawDebtsCount,
+      simplifiedCount: suggestedSettlements.length,
+      transfersSaved: Math.max(0, rawDebtsCount - suggestedSettlements.length),
     },
   };
 };

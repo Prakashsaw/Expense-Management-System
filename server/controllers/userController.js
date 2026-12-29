@@ -566,6 +566,9 @@ const loggedUser = async (req, res) => {
       phoneNumber: user.phoneNumber ?? "Not Provided",
       phoneCountryCode: user.phoneCountryCode || "+91",
       isPhoneVerified: user.isPhoneVerified ?? false,
+      upiId: user.upiId || "",
+      preferredCurrency: user.preferredCurrency || "INR",
+      numberFormat: user.numberFormat || "indian",
       address: user.address ?? "Not Provided",
       favouriteSport: user.favouriteSport ?? "Not Provided",
       birthDate: user.birthDate ?? "",
@@ -1704,11 +1707,108 @@ const refreshTokenController = async (req, res) => {
   }
 };
 
+// PUT /api/v1/users/upi-id — Save or clear optional UPI ID for instant group settlements
+const updateUpiId = async (req, res) => {
+  try {
+    const { isValidUpiId, normalizeUpiId } = require("../utils/upiUtils");
+    const rawUpiId = String(req.body?.upiId ?? "").trim();
+
+    let cleanUpiId = "";
+    if (rawUpiId) {
+      cleanUpiId = normalizeUpiId(rawUpiId);
+      if (!isValidUpiId(cleanUpiId)) {
+        return res.status(400).json({
+          status: "failed",
+          message: "Please enter a valid UPI ID (e.g. yourname@okaxis or 9876543210@ybl).",
+        });
+      }
+    }
+
+    const filter = { expenseAppUserId: req.user.expenseAppUserId };
+    const [regularRes, googleRes] = await Promise.all([
+      userModel.updateOne(filter, { $set: { upiId: cleanUpiId } }),
+      GoogleAuthUserModel.updateOne(filter, { $set: { upiId: cleanUpiId } }),
+    ]);
+
+    if (!regularRes.matchedCount && !googleRes.matchedCount) {
+      return res.status(404).json({
+        status: "failed",
+        message: "User account not found.",
+      });
+    }
+
+    return res.status(200).json({
+      status: "success",
+      message: cleanUpiId
+        ? "UPI ID saved! Group members can now pay you via UPI QR."
+        : "UPI ID removed from your profile.",
+      upiId: cleanUpiId,
+    });
+  } catch (error) {
+    console.error("updateUpiId error:", error);
+    return res.status(500).json({
+      status: "failed",
+      message: "Failed to update UPI ID.",
+    });
+  }
+};
+
+// PUT /api/v1/users/currency-preferences — Save display currency & Indian/International numbering
+const updateCurrencyPreferences = async (req, res) => {
+  try {
+    const { isSupportedCurrency } = require("../services/fxRateService");
+    const rawCurrency = String(req.body?.preferredCurrency || "INR").trim().toUpperCase();
+    const rawFormat = String(req.body?.numberFormat || "indian").trim().toLowerCase();
+
+    if (!isSupportedCurrency(rawCurrency)) {
+      return res.status(400).json({
+        status: "failed",
+        message: "Unsupported display currency.",
+      });
+    }
+    if (rawFormat !== "indian" && rawFormat !== "international") {
+      return res.status(400).json({
+        status: "failed",
+        message: "Number format must be 'indian' or 'international'.",
+      });
+    }
+
+    const filter = { expenseAppUserId: req.user.expenseAppUserId };
+    const [regRes, googleRes] = await Promise.all([
+      userModel.updateOne(filter, {
+        $set: { preferredCurrency: rawCurrency, numberFormat: rawFormat },
+      }),
+      GoogleAuthUserModel.updateOne(filter, {
+        $set: { preferredCurrency: rawCurrency, numberFormat: rawFormat },
+      }),
+    ]);
+
+    if (!regRes.matchedCount && !googleRes.matchedCount) {
+      return res.status(404).json({ status: "failed", message: "User account not found." });
+    }
+
+    return res.status(200).json({
+      status: "success",
+      message: "Currency & numbering preferences saved!",
+      preferredCurrency: rawCurrency,
+      numberFormat: rawFormat,
+    });
+  } catch (error) {
+    console.error("updateCurrencyPreferences error:", error);
+    return res.status(500).json({
+      status: "failed",
+      message: "Failed to save currency preferences.",
+    });
+  }
+};
+
 module.exports = {
   registerController,
   verifyEmail,
   loginControllerThroughEmail,
   updateUserProfile,
+  updateUpiId,
+  updateCurrencyPreferences,
   changePassword,
   sendUserPasswordResetEmail,
   loggedUser,

@@ -28,6 +28,14 @@ import {
 } from "@ant-design/icons";
 import Layout from "../../components/Layout/Layout";
 import { useApiWithMessage } from "../../hooks/useApi";
+import { useCurrency } from "../../contexts/CurrencyContext";
+import {
+  formatCurrency,
+  getActiveCurrencySymbol,
+  toInputAmount,
+  fromInputAmount,
+  parseCurrencyInput,
+} from "../../utils/formatters";
 import moment from "moment";
 import "./BillManagement.css";
 import "../TransactionFormModal.css";
@@ -66,6 +74,8 @@ const BillManagement = () => {
   const [filter, setFilter] = useState("all"); // all, paid, unpaid, upcoming
   const [form] = Form.useForm();
   const { request } = useApiWithMessage();
+  const { preferredCurrency, fxRates } = useCurrency();
+  const currencySymbol = getActiveCurrencySymbol(preferredCurrency);
 
   // Fetch all bills
   const fetchBills = async () => {
@@ -141,6 +151,7 @@ const BillManagement = () => {
     try {
       const billData = {
         ...values,
+        amount: fromInputAmount(values.amount, preferredCurrency, fxRates),
         dueDate: values.dueDate.format("YYYY-MM-DD"),
       };
 
@@ -282,7 +293,7 @@ const BillManagement = () => {
     setEditingBill(bill);
     form.setFieldsValue({
       billName: bill.billName,
-      amount: bill.amount,
+      amount: toInputAmount(bill.amount, preferredCurrency, fxRates),
       dueDate: moment(bill.dueDate),
       frequency: bill.frequency,
       category: bill.category,
@@ -538,7 +549,7 @@ const BillManagement = () => {
                         <div className="amount-row">
                           <span className="amount-label">Amount:</span>
                           <span className="amount-value">
-                            ₹{parseFloat(bill.amount).toLocaleString()}
+                            {formatCurrency(bill.amount)}
                           </span>
                         </div>
                         <div className="amount-row">
@@ -697,8 +708,13 @@ const BillManagement = () => {
 
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12 }}>
               <Form.Item
-                label="Amount (₹)"
+                label={`Amount (${currencySymbol})`}
                 name="amount"
+                extra={
+                  preferredCurrency !== "INR"
+                    ? `Entered in ${preferredCurrency} • saved safely to INR ledger`
+                    : undefined
+                }
                 rules={[
                   { required: true, message: "Please enter bill amount!" },
                   { type: "number", min: 0, message: "Amount must be positive!" },
@@ -706,14 +722,14 @@ const BillManagement = () => {
               >
                 <InputNumber
                   placeholder="Enter amount"
-                  prefix="₹"
+                  prefix={currencySymbol}
                   size="large"
                   style={{ width: "100%" }}
                   min={0}
                   formatter={(value) =>
                     `${value}`.replace(/\B(?=(\d{3})+(?!\d))/g, ",")
                   }
-                  parser={(value) => value.replace(/\$\s?|(,*)/g, "")}
+                  parser={parseCurrencyInput}
                 />
               </Form.Item>
 

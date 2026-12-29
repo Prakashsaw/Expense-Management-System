@@ -34,6 +34,21 @@ const transectionSchema = new mongoose.Schema(
       type: Date,
       required: [true, "date is required"],
     },
+    currency: {
+      type: String,
+      default: "INR",
+      uppercase: true,
+      trim: true,
+      maxlength: 5,
+    },
+    originalAmount: {
+      type: Number,
+      default: null,
+    },
+    fxRateAtTx: {
+      type: Number,
+      default: 1,
+    },
   },
   { timestamps: true }
 );

@@ -36,6 +36,8 @@ import {
   LogoutOutlined,
   ArrowRightOutlined,
   ExclamationCircleOutlined,
+  QrcodeOutlined,
+  ThunderboltOutlined,
 } from "@ant-design/icons";
 import {
   ResponsiveContainer,
@@ -49,10 +51,12 @@ import axios from "axios";
 import moment from "moment";
 import Layout from "../../components/Layout/Layout";
 import { useTheme } from "../../contexts/ThemeContext";
+import { useCurrency } from "../../contexts/CurrencyContext";
 import { BASE_URL } from "../../utils/baseURL";
 import { getResponseError } from "../../utils/getResponseError";
 import AddEditExpenseModal from "./components/AddEditExpenseModal";
 import SettleUpModal from "./components/SettleUpModal";
+import UpiPayModal from "./components/UpiPayModal";
 import InviteMembersModal from "./components/InviteMembersModal";
 import {
   GROUP_TYPES,
@@ -73,6 +77,7 @@ const GroupWorkspace = () => {
   const { groupId } = useParams();
   const navigate = useNavigate();
   const { isDark } = useTheme();
+  useCurrency();
   const [settingsForm] = Form.useForm();
 
   const [loading, setLoading] = useState(true);
@@ -84,6 +89,7 @@ const GroupWorkspace = () => {
   const [editingExpense, setEditingExpense] = useState(null);
   const [settleModalOpen, setSettleModalOpen] = useState(false);
   const [settlePrefill, setSettlePrefill] = useState(null);
+  const [upiModalDebt, setUpiModalDebt] = useState(null);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [deleteTypedName, setDeleteTypedName] = useState("");
@@ -744,10 +750,22 @@ const GroupWorkspace = () => {
             <div className="grp-two-col">
               {/* Simplified Debt Action Cards */}
               <div className="grp-surface-card">
-                <h3 className="grp-section-title">
-                  <SwapOutlined style={{ color: "var(--primary-color)" }} />
-                  Who Owes Whom
-                </h3>
+                <div className="grp-toolbar" style={{ marginBottom: 12, flexWrap: "wrap", gap: 8 }}>
+                  <h3 className="grp-section-title" style={{ margin: 0 }}>
+                    <SwapOutlined style={{ color: "var(--primary-color)" }} />
+                    Who Owes Whom
+                  </h3>
+                  {group.stats?.transfersSaved > 0 && (
+                    <span
+                      className="grp-simplified-pill"
+                      title={`Simplified from ${group.stats.rawDebtsCount} direct IOUs down to ${group.stats.simplifiedCount} transfers`}
+                    >
+                      <ThunderboltOutlined />
+                      {group.stats.transfersSaved} transfer
+                      {group.stats.transfersSaved > 1 ? "s" : ""} saved
+                    </span>
+                  )}
+                </div>
                 {(group.suggestedSettlements || []).length === 0 ? (
                   <Empty
                     image={Empty.PRESENTED_IMAGE_SIMPLE}
@@ -762,10 +780,20 @@ const GroupWorkspace = () => {
                           <ArrowRightOutlined style={{ fontSize: 12, color: "var(--text-secondary)" }} />
                           <strong>{debt.toUser.name}</strong>
                         </div>
-                        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                           <span className="grp-debt-amount">
                             {formatMoney(debt.amount, currency)}
                           </span>
+                          {currency === "INR" && (
+                            <Button
+                              size="small"
+                              icon={<QrcodeOutlined />}
+                              onClick={() => setUpiModalDebt(debt)}
+                              style={{ borderColor: "#10b981", color: "#059669" }}
+                            >
+                              UPI QR
+                            </Button>
+                          )}
                           <Button
                             size="small"
                             type="primary"
@@ -999,10 +1027,21 @@ const GroupWorkspace = () => {
 
               {/* Simplified Payment Suggestions */}
               <div className="grp-surface-card">
-                <div className="grp-toolbar" style={{ marginBottom: 14 }}>
-                  <h3 className="grp-section-title" style={{ margin: 0 }}>
-                    Suggested Payments
-                  </h3>
+                <div className="grp-toolbar" style={{ marginBottom: 14, flexWrap: "wrap", gap: 8 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                    <h3 className="grp-section-title" style={{ margin: 0 }}>
+                      Suggested Payments
+                    </h3>
+                    {group.stats?.transfersSaved > 0 && (
+                      <span
+                        className="grp-simplified-pill"
+                        title={`Simplified from ${group.stats.rawDebtsCount} direct IOUs down to ${group.stats.simplifiedCount} transfers`}
+                      >
+                        <ThunderboltOutlined />
+                        {group.stats.simplifiedCount} instead of {group.stats.rawDebtsCount}
+                      </span>
+                    )}
+                  </div>
                   <Button size="small" type="primary" onClick={() => openQuickSettle(null)}>
                     Custom Payment
                   </Button>
@@ -1021,10 +1060,20 @@ const GroupWorkspace = () => {
                           <ArrowRightOutlined style={{ fontSize: 12, color: "var(--text-secondary)" }} />
                           <strong>{debt.toUser.name}</strong>
                         </div>
-                        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                           <span className="grp-debt-amount">
                             {formatMoney(debt.amount, currency)}
                           </span>
+                          {currency === "INR" && (
+                            <Button
+                              size="small"
+                              icon={<QrcodeOutlined />}
+                              onClick={() => setUpiModalDebt(debt)}
+                              style={{ borderColor: "#10b981", color: "#059669" }}
+                            >
+                              UPI QR
+                            </Button>
+                          )}
                           <Button
                             size="small"
                             type="primary"
@@ -1307,6 +1356,14 @@ const GroupWorkspace = () => {
           setSettlePrefill(null);
         }}
         onSaved={fetchGroup}
+      />
+
+      <UpiPayModal
+        open={Boolean(upiModalDebt)}
+        group={group}
+        debt={upiModalDebt}
+        onClose={() => setUpiModalDebt(null)}
+        onSettled={fetchGroup}
       />
 
       <InviteMembersModal

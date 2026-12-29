@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useCallback } from "react";
 import {
   Modal,
   Form,
@@ -24,9 +24,14 @@ import { getResponseError } from "../../../utils/getResponseError";
 import {
   DEFAULT_EXPENSE_CATEGORIES,
   getCurrencySymbol,
-  formatMoney,
   getCurrentUser,
 } from "../utils/groupHelpers";
+import { useCurrency } from "../../../contexts/CurrencyContext";
+import {
+  formatCurrency,
+  toInputAmount,
+  fromInputAmount,
+} from "../../../utils/formatters";
 
 const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 
@@ -40,13 +45,32 @@ const AddEditExpenseModal = ({
   const [form] = Form.useForm();
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState(null);
+  const { preferredCurrency, fxRates } = useCurrency();
 
   const members = useMemo(
     () => (group?.members || []).filter((m) => m.isActive !== false),
     [group]
   );
   const currency = group?.currency || "INR";
+  const convertForUser = currency === "INR" && preferredCurrency !== "INR";
   const sym = getCurrencySymbol(currency);
+  const formatDisplayVal = useCallback(
+    (val) => {
+      if (currency === "INR") {
+        return formatCurrency(val, {
+          raw: true,
+          currency: convertForUser ? preferredCurrency : "INR",
+          decimals: convertForUser,
+        });
+      }
+      return formatCurrency(val, {
+        raw: true,
+        currency,
+        decimals: (Number(val) || 0) % 1 !== 0,
+      });
+    },
+    [currency, convertForUser, preferredCurrency]
+  );
 
   const [amount, setAmount] = useState(0);
   const [splitMethod, setSplitMethod] = useState("Equal");
@@ -65,15 +89,23 @@ const AddEditExpenseModal = ({
       const method = editingExpense.splitMethod || "Equal";
       const map = {};
       for (const s of editingExpense.splits || []) {
-        map[s.expenseAppUserId] = method === "Percentage" ? s.percentage : s.amount;
+        map[s.expenseAppUserId] =
+          method === "Percentage"
+            ? s.percentage
+            : convertForUser
+            ? toInputAmount(s.amount, preferredCurrency, fxRates)
+            : s.amount;
       }
-      setAmount(Number(editingExpense.amount) || 0);
+      const displayAmt = convertForUser
+        ? toInputAmount(editingExpense.amount, preferredCurrency, fxRates)
+        : Number(editingExpense.amount) || 0;
+      setAmount(displayAmt);
       setSplitMethod(method);
       setSelectedIds(existingIds.length > 0 ? existingIds : allIds);
       setCustomValues(map);
       form.setFieldsValue({
         expenseName: editingExpense.expenseName,
-        amount: editingExpense.amount,
+        amount: displayAmt,
         category: editingExpense.category,
         date: editingExpense.date ? moment(editingExpense.date) : moment(),
         paidBy: editingExpense.paidBy?.expenseAppUserId || allIds[0],
@@ -100,7 +132,7 @@ const AddEditExpenseModal = ({
         description: "",
       });
     }
-  }, [open, group, editingExpense, members, form]);
+  }, [open, group, editingExpense, members, form, convertForUser, preferredCurrency, fxRates]);
 
   // Compute live split preview & balance status
   const preview = useMemo(() => {
@@ -193,10 +225,10 @@ const AddEditExpenseModal = ({
         Math.abs(diff) <= 0.01 && total > 0
           ? "Balanced exactly"
           : diff > 0
-          ? `${formatMoney(diff, currency)} remaining to assign`
-          : `${formatMoney(Math.abs(diff), currency)} over total`,
+          ? `${formatDisplayVal(diff)} remaining to assign`
+          : `${formatDisplayVal(Math.abs(diff))} over total`,
     };
-  }, [amount, splitMethod, selectedIds, customValues, members, currency]);
+  }, [amount, splitMethod, selectedIds, customValues, members, formatDisplayVal]);
 
   const toggleMember = (userId) => {
     setSelectedIds((prev) =>
@@ -243,10 +275,32 @@ const AddEditExpenseModal = ({
       return;
     }
 
+    const storedTotal = convertForUser
+      ? fromInputAmount(values.amount, preferredCurrency, fxRates)
+      : round2(values.amount);
+
+    const mappedSplits = preview.rows.map((r) => ({
+      expenseAppUserId: r.expenseAppUserId,
+      name: r.name,
+      email: r.email,
+      amount: convertForUser
+        ? fromInputAmount(r.amount, preferredCurrency, fxRates)
+        : r.amount,
+      percentage: r.percentage,
+    }));
+
+    // Reconcile any 0.01 FX rounding residue onto the last split so backend sum invariant passes
+    if (convertForUser && mappedSplits.length > 0) {
+      const sumOthers = mappedSplits
+        .slice(0, -1)
+        .reduce((acc, s) => acc + Number(s.amount || 0), 0);
+      mappedSplits[mappedSplits.length - 1].amount = round2(storedTotal - sumOthers);
+    }
+
     const payload = {
       expenseName: values.expenseName.trim(),
       description: (values.description || "").trim(),
-      amount: round2(values.amount),
+      amount: storedTotal,
       category: values.category,
       date: values.date ? values.date.toISOString() : new Date().toISOString(),
       splitMethod,
@@ -255,13 +309,7 @@ const AddEditExpenseModal = ({
         name: payer.name,
         email: payer.email,
       },
-      splits: preview.rows.map((r) => ({
-        expenseAppUserId: r.expenseAppUserId,
-        name: r.name,
-        email: r.email,
-        amount: r.amount,
-        percentage: r.percentage,
-      })),
+      splits: mappedSplits,
     };
 
     try {
@@ -335,12 +383,18 @@ const AddEditExpenseModal = ({
           <Form.Item
             name="amount"
             label={`Amount (${sym.trim()})`}
+            extra={
+              convertForUser
+                ? `Entered in ${preferredCurrency} • saved to INR group ledger`
+                : undefined
+            }
             rules={[{ required: true, message: "Enter amount." }]}
           >
             <InputNumber
               min={0.01}
-              step={10}
+              step={convertForUser ? 1 : 10}
               precision={2}
+              prefix={sym.trim()}
               style={{ width: "100%" }}
               size="large"
               placeholder="0.00"
@@ -430,7 +484,7 @@ const AddEditExpenseModal = ({
 
                   {checked && splitMethod === "Equal" && (
                     <strong style={{ fontVariantNumeric: "tabular-nums", color: "var(--text-primary)" }}>
-                      {formatMoney(rowPreview?.amount || 0, currency)}
+                      {formatDisplayVal(rowPreview?.amount || 0)}
                     </strong>
                   )}
 
@@ -452,7 +506,7 @@ const AddEditExpenseModal = ({
                         addonAfter="%"
                       />
                       <span style={{ fontSize: 12, color: "var(--text-secondary)", minWidth: 64, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
-                        {formatMoney(rowPreview?.amount || 0, currency)}
+                        {formatDisplayVal(rowPreview?.amount || 0)}
                       </span>
                     </div>
                   )}

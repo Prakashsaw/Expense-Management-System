@@ -29,12 +29,16 @@ import BillManagement from "./pages/UserDetails/BillManagement";
 import GroupsDirectory from "./pages/Groups/GroupsDirectory";
 import GroupWorkspace from "./pages/Groups/GroupWorkspace";
 import SavingsGoals from "./pages/UserDetails/SavingsGoals";
+import RecurringTransactions from "./pages/UserDetails/RecurringTransactions";
+import SmartInsights from "./pages/UserDetails/SmartInsights";
 import AdminDashboard from "./pages/AdminDashboard/AdminDashboard";
 import AdminLogin from "./pages/AdminDashboard/AdminLogin";
 import RequestForAdminAccess from "./pages/AdminDashboard/RequestForAdminAccess";
 import GoogleAuthSuccess from "./pages/GoogleAuthSuccess";
 import { ThemeProvider } from "./contexts/ThemeContext";
+import { CurrencyProvider } from "./contexts/CurrencyContext";
 import TokenManager from "./components/common/TokenManager";
+import PwaInstallBanner from "./components/common/PwaInstallBanner";
 
 const getPopupContainer = (triggerNode) => {
   if (!triggerNode || typeof triggerNode.closest !== "function") {
@@ -59,7 +63,8 @@ const getPopupContainer = (triggerNode) => {
 function App() {
   return (
     <ThemeProvider>
-      <ConfigProvider getPopupContainer={getPopupContainer}>
+      <CurrencyProvider>
+        <ConfigProvider getPopupContainer={getPopupContainer}>
         <TokenManager>
           <Routes>
         <Route
@@ -146,6 +151,22 @@ function App() {
             </ProtectedRoutes>
           }
         />
+        <Route
+          path="/user/recurring"
+          element={
+            <ProtectedRoutes>
+              <RecurringTransactions />
+            </ProtectedRoutes>
+          }
+        />
+        <Route
+          path="/user/insights"
+          element={
+            <ProtectedRoutes>
+              <SmartInsights />
+            </ProtectedRoutes>
+          }
+        />
         <Route path="/" element={<Home />} />
         <Route path="/register" element={<Register />} />
         <Route path="/signup-success" element={<SignUpSuccess />} />
@@ -188,8 +209,10 @@ function App() {
         {/* if path is not correct then navigate to page not found page */}
         <Route path="*" element={<PageNotFound />} />
           </Routes>
+          <PwaInstallBanner />
         </TokenManager>
       </ConfigProvider>
+      </CurrencyProvider>
     </ThemeProvider>
   );
 }

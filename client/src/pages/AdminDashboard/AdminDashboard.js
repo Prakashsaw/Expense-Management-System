@@ -164,6 +164,16 @@ const AdminDashboard = () => {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const adminContentRef = useRef(null);
 
+  // Lock background page scroll while mobile admin sidebar drawer is open
+  useEffect(() => {
+    if (!mobileMenuOpen) return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [mobileMenuOpen]);
+
   const activeSectionMeta = useMemo(() => {
     switch (activeTab) {
       case "requests":
@@ -1219,8 +1229,15 @@ const AdminDashboard = () => {
       title: "Phone",
       dataIndex: "phone",
       key: "phone",
-      width: 140,
-      render: (p) => (p && p !== "Not Provided" ? p : <Tag>Not Provided</Tag>),
+      width: 165,
+      render: (p, r) =>
+        p && p !== "Not Provided" ? (
+          <span style={{ whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
+            {formatPhoneDisplay(p, r.phoneCountryCode)}
+          </span>
+        ) : (
+          <Tag>Not Provided</Tag>
+        ),
     },
     {
       title: "Status & 2FA",
@@ -2249,12 +2266,41 @@ const AdminDashboard = () => {
                         tickFormatter={(v) => formatCompactUSD(v, 1)}
                       />
                       <Tooltip
-                        formatter={(v) => `${formatCompactUSD(v)} (${formatUSD(v)})`}
-                        contentStyle={{
-                          background: isDark ? "#11151c" : "#fff",
-                          borderColor: isDark ? "#242c3a" : "#e2e8f0",
-                          borderRadius: 10,
-                          color: isDark ? "#e6e8eb" : "#0f172a",
+                        cursor={{
+                          fill: isDark
+                            ? "rgba(148, 163, 184, 0.08)"
+                            : "rgba(37, 99, 235, 0.06)",
+                        }}
+                        wrapperStyle={{
+                          zIndex: 20,
+                          maxWidth: "calc(100vw - 72px)",
+                          pointerEvents: "none",
+                        }}
+                        content={({ active, payload, label }) => {
+                          if (!active || !payload?.length) return null;
+                          return (
+                            <div className="admin-chart-tooltip">
+                              <div className="admin-chart-tooltip-title">{label}</div>
+                              {payload.map((entry) => (
+                                <div
+                                  key={entry.dataKey}
+                                  className="admin-chart-tooltip-row"
+                                >
+                                  <span
+                                    className="admin-chart-tooltip-dot"
+                                    style={{ background: entry.color }}
+                                  />
+                                  <span className="admin-chart-tooltip-name">
+                                    {entry.name}:
+                                  </span>
+                                  <span className="admin-chart-tooltip-val">
+                                    <strong>{formatCompactUSD(entry.value)}</strong>
+                                    <small>{formatUSD(entry.value)}</small>
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          );
                         }}
                       />
                       <Legend />
@@ -2280,12 +2326,12 @@ const AdminDashboard = () => {
                       value={searchText}
                       onChange={(e) => setSearchText(e.target.value)}
                       prefix={<SearchOutlined />}
-                      style={{ width: 250 }}
+                      className="admin-toolbar-search"
                     />
                     <Select
                       value={providerFilter}
                       onChange={setProviderFilter}
-                      style={{ width: 130 }}
+                      className="admin-toolbar-select"
                     >
                       <Select.Option value="ALL">All Providers</Select.Option>
                       <Select.Option value="EMAIL">Email</Select.Option>
@@ -2294,13 +2340,17 @@ const AdminDashboard = () => {
                     <Select
                       value={verifiedFilter}
                       onChange={setVerifiedFilter}
-                      style={{ width: 130 }}
+                      className="admin-toolbar-select"
                     >
                       <Select.Option value="ALL">All Status</Select.Option>
                       <Select.Option value="VERIFIED">Verified</Select.Option>
                       <Select.Option value="UNVERIFIED">Unverified</Select.Option>
                     </Select>
-                    <Button icon={<ExportOutlined />} onClick={exportUsersExcel}>
+                    <Button
+                      icon={<ExportOutlined />}
+                      onClick={exportUsersExcel}
+                      className="admin-toolbar-export"
+                    >
                       Export
                     </Button>
                   </div>
@@ -2312,6 +2362,7 @@ const AdminDashboard = () => {
                   scroll={{ x: 900 }}
                   pagination={{
                     pageSize: 10,
+                    responsive: true,
                     showSizeChanger: true,
                     showTotal: (total) => `${total} users`,
                   }}

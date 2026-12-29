@@ -27,6 +27,13 @@ import {
   ThunderboltOutlined,
 } from "@ant-design/icons";
 import moment from "moment";
+import { useCurrency } from "../../contexts/CurrencyContext";
+import {
+  formatCurrency,
+  getActiveCurrencySymbol,
+  toInputAmount,
+  fromInputAmount,
+} from "../../utils/formatters";
 import "./AdvancedSearchModal.css";
 
 const { RangePicker } = DatePicker;
@@ -52,6 +59,7 @@ const QUICK_FILTERS = [
   },
   {
     name: "High Value Transactions (>₹10,000)",
+    dynamicHighValue: true,
     filters: {
       minAmount: 10000,
       type: "all",
@@ -91,6 +99,8 @@ const AdvancedSearchModal = ({
   loading = false,
 }) => {
   const [form] = Form.useForm();
+  const { preferredCurrency, fxRates } = useCurrency();
+  const currencySymbol = getActiveCurrencySymbol(preferredCurrency);
   const [savedSearches, setSavedSearches] = useState([]);
   const [searchHistory, setSearchHistory] = useState([]);
   const [showSavedSearches, setShowSavedSearches] = useState(false);
@@ -127,6 +137,14 @@ const AdvancedSearchModal = ({
   const handleSearch = async (values) => {
     const searchParams = {
       ...values,
+      minAmount:
+        values.minAmount !== undefined && values.minAmount !== null && values.minAmount !== ""
+          ? fromInputAmount(values.minAmount, preferredCurrency, fxRates)
+          : undefined,
+      maxAmount:
+        values.maxAmount !== undefined && values.maxAmount !== null && values.maxAmount !== ""
+          ? fromInputAmount(values.maxAmount, preferredCurrency, fxRates)
+          : undefined,
       startDate: values.dateRange?.[0]?.format("YYYY-MM-DD"),
       endDate: values.dateRange?.[1]?.format("YYYY-MM-DD"),
     };
@@ -250,6 +268,9 @@ const AdvancedSearchModal = ({
     // Select the new filter
     setSelectedQuickFilter(index);
     const filters = { ...quickFilter.filters };
+    if (quickFilter.dynamicHighValue && filters.minAmount !== undefined) {
+      filters.minAmount = toInputAmount(filters.minAmount, preferredCurrency, fxRates);
+    }
     
     // Convert date strings to moment objects
     if (filters.startDate || filters.endDate) {
@@ -262,7 +283,10 @@ const AdvancedSearchModal = ({
     }
     
     form.setFieldsValue(filters);
-    message.success(`Applied: ${quickFilter.name}`);
+    const displayName = quickFilter.dynamicHighValue
+      ? `High Value Transactions (>${formatCurrency(quickFilter.filters.minAmount)})`
+      : quickFilter.name;
+    message.success(`Applied: ${displayName}`);
   };
 
   // Reset selected quick filter when form is cleared
@@ -342,7 +366,11 @@ const AdvancedSearchModal = ({
                     </span>
                   )}
                 </span>
-                <span>{filter.name}</span>
+                <span>
+                  {filter.dynamicHighValue
+                    ? `High Value Transactions (>${formatCurrency(filter.filters.minAmount)})`
+                    : filter.name}
+                </span>
               </Tag>
             ))}
           </div>
@@ -433,7 +461,7 @@ const AdvancedSearchModal = ({
               label={
                 <span className="form-label">
                   <DollarOutlined style={{ marginRight: '8px', color: '#2563eb' }} />
-                  Min Amount (₹)
+                  Min Amount ({currencySymbol})
                 </span>
               }
               name="minAmount"
@@ -441,7 +469,7 @@ const AdvancedSearchModal = ({
             >
               <InputNumber
                 placeholder="Minimum amount"
-                prefix="₹"
+                prefix={currencySymbol}
                 style={{ width: '100%' }}
                 min={0}
                 className="modern-input"
@@ -452,7 +480,7 @@ const AdvancedSearchModal = ({
               label={
                 <span className="form-label">
                   <DollarOutlined style={{ marginRight: '8px', color: '#2563eb' }} />
-                  Max Amount (₹)
+                  Max Amount ({currencySymbol})
                 </span>
               }
               name="maxAmount"
@@ -460,7 +488,7 @@ const AdvancedSearchModal = ({
             >
               <InputNumber
                 placeholder="Maximum amount"
-                prefix="₹"
+                prefix={currencySymbol}
                 style={{ width: '100%' }}
                 min={0}
                 className="modern-input"

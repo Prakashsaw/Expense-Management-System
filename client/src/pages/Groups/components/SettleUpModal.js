@@ -9,17 +9,22 @@ import {
   getCurrencySymbol,
   getCurrentUser,
 } from "../utils/groupHelpers";
+import { useCurrency } from "../../../contexts/CurrencyContext";
+import { toInputAmount, fromInputAmount } from "../../../utils/formatters";
 
 const SettleUpModal = ({ open, group, prefill = null, onClose, onSaved }) => {
   const [form] = Form.useForm();
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState(null);
+  const { preferredCurrency, fxRates } = useCurrency();
 
   const members = useMemo(
     () => (group?.members || []).filter((m) => m.isActive !== false),
     [group]
   );
-  const sym = getCurrencySymbol(group?.currency || "INR");
+  const groupCurrency = group?.currency || "INR";
+  const convertForUser = groupCurrency === "INR" && preferredCurrency !== "INR";
+  const sym = getCurrencySymbol(groupCurrency);
 
   useEffect(() => {
     if (!open || !group) return;
@@ -28,7 +33,9 @@ const SettleUpModal = ({ open, group, prefill = null, onClose, onSaved }) => {
       form.setFieldsValue({
         fromUserId: prefill.fromUserId,
         toUserId: prefill.toUserId,
-        amount: prefill.amount,
+        amount: convertForUser
+          ? toInputAmount(prefill.amount, preferredCurrency, fxRates)
+          : prefill.amount,
         paymentMethod: "UPI",
         notes: "",
         markCompleted: true,
@@ -43,7 +50,7 @@ const SettleUpModal = ({ open, group, prefill = null, onClose, onSaved }) => {
         markCompleted: true,
       });
     }
-  }, [open, group, prefill, members, form]);
+  }, [open, group, prefill, members, form, convertForUser, preferredCurrency, fxRates]);
 
   const handleSubmit = async (values) => {
     if (values.fromUserId === values.toUserId) {
@@ -60,7 +67,9 @@ const SettleUpModal = ({ open, group, prefill = null, onClose, onSaved }) => {
         {
           fromUserId: values.fromUserId,
           toUserId: values.toUserId,
-          amount: Number(values.amount),
+          amount: convertForUser
+            ? fromInputAmount(values.amount, preferredCurrency, fxRates)
+            : Number(values.amount),
           paymentMethod: values.paymentMethod,
           notes: (values.notes || "").trim(),
           markCompleted: Boolean(values.markCompleted),
@@ -141,11 +150,17 @@ const SettleUpModal = ({ open, group, prefill = null, onClose, onSaved }) => {
           <Form.Item
             name="amount"
             label={`Amount (${sym.trim()})`}
+            extra={
+              convertForUser
+                ? `Entered in ${preferredCurrency} • saved to INR group ledger`
+                : undefined
+            }
             rules={[{ required: true, message: "Enter amount." }]}
           >
             <InputNumber
               min={0.01}
               precision={2}
+              prefix={sym.trim()}
               style={{ width: "100%" }}
               size="large"
               placeholder="0.00"

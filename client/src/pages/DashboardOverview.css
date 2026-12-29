@@ -6,6 +6,8 @@
   display: flex;
   flex-direction: column;
   gap: 20px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .overview-hero {
@@ -213,6 +215,12 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
+  min-width: 0;
+}
+
+.overview-main-grid > *,
+.overview-bottom-grid > * {
+  min-width: 0;
 }
 
 .overview-card {
@@ -221,14 +229,24 @@
   border-radius: 16px;
   padding: 20px;
   box-shadow: var(--shadow-sm);
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  box-sizing: border-box;
 }
 
 .overview-card-header {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   margin-bottom: 14px;
+  min-width: 0;
+}
+
+.overview-card-header > div {
+  min-width: 0;
+  flex: 1;
 }
 
 .overview-card-title {
@@ -252,6 +270,7 @@
   align-items: center;
   gap: 4px;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .overview-card-link:hover {
@@ -341,7 +360,34 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
+  min-width: 0;
+}
+
+.budget-mini-top .list-item-title {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.budget-mini-top .list-item-sub {
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.78rem;
+}
+
+.budget-mini-item .ant-progress {
+  width: 100%;
+  min-width: 0;
+  margin-right: 0;
+}
+
+.budget-mini-item .ant-progress-outer {
+  padding-right: 2.6em !important;
+  margin-right: -2.6em !important;
 }
 
 /* Analytics Page Filter Bar */
@@ -397,7 +443,27 @@
     font-size: 1.25rem;
   }
 
+  .overview-hero-actions {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
   .overview-card {
-    padding: 14px;
+    padding: 14px 12px;
+    border-radius: 14px;
+  }
+
+  .overview-list-item {
+    padding: 10px;
+    gap: 8px;
+  }
+
+  .list-item-amount {
+    font-size: 0.86rem;
+    flex-shrink: 0;
+  }
+
+  .budget-mini-top .list-item-sub {
+    font-size: 0.74rem;
   }
 }

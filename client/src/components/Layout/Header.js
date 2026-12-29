@@ -9,6 +9,7 @@ import {
   DownOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
+  LogoutOutlined,
 } from "@ant-design/icons";
 import ThemeToggle from "../common/ThemeToggle";
 import ProfileCircleIcon from "../common/ProfileCircleIcon";
@@ -26,6 +27,8 @@ const PAGE_META = [
   { match: "/about-us", title: "About Us", subtitle: "Learn about ExpensePro & our mission" },
   { match: "/faq", title: "FAQ", subtitle: "Answers to common questions" },
   { match: "/user/goals", title: "Savings Goals", subtitle: "Track targets and allocate your savings" },
+  { match: "/user/recurring", title: "Recurring & Subscriptions", subtitle: "Automate rent, salary, SIPs & repeat entries" },
+  { match: "/user/insights", title: "Smart Audit", subtitle: "Duplicate entries & repeating subscription insights" },
   { match: "/terms-conditions", title: "Terms & Conditions", subtitle: "Service terms and usage guidelines" },
   { match: "/privacy-policy", title: "Privacy Policy", subtitle: "How we protect your personal data" },
   { match: "/user", title: "Dashboard", subtitle: "Your financial overview at a glance" },
@@ -36,6 +39,7 @@ const Header = ({
   collapsed,
   onToggleCollapse,
   onOpenMobile,
+  onLogoutClick,
 }) => {
   const location = useLocation();
   const navigate = useNavigate();
@@ -58,6 +62,18 @@ const Header = ({
       icon: <LockOutlined />,
       label: <Link to="/user/user-profile?tab=security">Security &amp; Password</Link>,
     },
+    ...(onLogoutClick
+      ? [
+          { type: "divider" },
+          {
+            key: "logout",
+            danger: true,
+            icon: <LogoutOutlined />,
+            label: "Logout",
+            onClick: onLogoutClick,
+          },
+        ]
+      : []),
   ];
 
   return (

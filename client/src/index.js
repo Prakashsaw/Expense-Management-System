@@ -4,6 +4,7 @@ import "antd/dist/antd.min.css";
 import "./index.css";
 import App from "./App";
 import { BrowserRouter } from "react-router-dom";
+import { registerServiceWorker } from "./utils/registerSW";
 
 // Patch ResizeObserver callbacks via requestAnimationFrame to prevent the benign
 // Chromium/Edge "ResizeObserver loop completed with undelivered notifications." error
@@ -112,5 +113,8 @@ root.render(
     </BrowserRouter>
   </React.StrictMode>
 );
+
+// Register security-first PWA service worker (production builds only)
+registerServiceWorker();
 
 

@@ -877,6 +877,9 @@
     display: block;
     position: fixed;
     inset: 0;
+    height: 100vh;
+    height: 100dvh;
+    touch-action: none;
     z-index: 1035;
     background: rgba(15, 23, 42, 0.56);
     backdrop-filter: blur(3px);
@@ -894,7 +897,9 @@
     max-width: 84vw !important;
     height: 100vh !important;
     height: 100dvh !important;
-    max-height: none !important;
+    max-height: 100dvh !important;
+    overflow: hidden !important;
+    overscroll-behavior: contain;
     z-index: 1040 !important;
     padding: 0 !important;
     background: linear-gradient(
@@ -1522,5 +1527,238 @@
 
   .admin-profile-fields-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+/* ============================================
+   MOBILE ADMIN CHARTS, TABLES & FOOTER POLISH
+   ============================================ */
+.admin-chart-tooltip {
+  background: rgba(255, 255, 255, 0.98);
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 10px 12px;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+  min-width: 160px;
+  max-width: min(230px, calc(100vw - 80px));
+}
+
+.dark-mode .admin-chart-tooltip {
+  background: rgba(17, 21, 28, 0.98);
+  border-color: rgba(96, 165, 250, 0.28);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.5);
+}
+
+.admin-chart-tooltip-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #0f172a;
+  margin-bottom: 6px;
+}
+
+.dark-mode .admin-chart-tooltip-title {
+  color: #f8fafc;
+}
+
+.admin-chart-tooltip-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 0.78rem;
+  margin-top: 4px;
+}
+
+.admin-chart-tooltip-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-top: 5px;
+  flex-shrink: 0;
+}
+
+.admin-chart-tooltip-name {
+  color: #475569;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.dark-mode .admin-chart-tooltip-name {
+  color: #94a3b8;
+}
+
+.admin-chart-tooltip-val {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+  color: #0f172a;
+  font-variant-numeric: tabular-nums;
+}
+
+.dark-mode .admin-chart-tooltip-val {
+  color: #f1f5f9;
+}
+
+.admin-chart-tooltip-val small {
+  font-size: 0.7rem;
+  color: #64748b;
+}
+
+.dark-mode .admin-chart-tooltip-val small {
+  color: #94a3b8;
+}
+
+/* Desktop toolbar sizing */
+.admin-toolbar-search {
+  width: 250px;
+}
+
+.admin-toolbar-select {
+  width: 130px;
+}
+
+/* Sleek thin horizontal scrollbar inside Admin tables (no thick gray bar) */
+.admin-users-table .ant-table-content,
+.admin-users-table .ant-table-body {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(100, 116, 139, 0.32) transparent;
+}
+
+.admin-users-table .ant-table-content::-webkit-scrollbar,
+.admin-users-table .ant-table-body::-webkit-scrollbar {
+  height: 5px;
+  width: 5px;
+}
+
+.admin-users-table .ant-table-content::-webkit-scrollbar-track,
+.admin-users-table .ant-table-body::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.admin-users-table .ant-table-content::-webkit-scrollbar-thumb,
+.admin-users-table .ant-table-body::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.34);
+  border-radius: 999px;
+}
+
+.dark-mode .admin-users-table .ant-table-content::-webkit-scrollbar-thumb,
+.dark-mode .admin-users-table .ant-table-body::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.34);
+}
+
+/* Clean mobile card padding, stacked filters, single-row pagination, crisp footer */
+@media screen and (max-width: 768px) {
+  .users-table-card {
+    padding: 0 !important;
+    overflow: hidden !important;
+  }
+
+  .users-table-card .ant-card-body {
+    padding: 14px 12px !important;
+  }
+
+  .admin-panel-card .ant-card-body {
+    padding: 14px 10px 12px !important;
+  }
+
+  .admin-table-toolbar {
+    flex-direction: column;
+    align-items: stretch !important;
+    gap: 10px !important;
+  }
+
+  .admin-toolbar-right {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px !important;
+    width: 100%;
+  }
+
+  .admin-toolbar-search {
+    width: 100% !important;
+    grid-column: 1 / -1;
+  }
+
+  .admin-toolbar-select {
+    width: 100% !important;
+  }
+
+  .admin-toolbar-export {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+
+  /* Keep AntD table inside card cleanly with zero left-side clipping */
+  .admin-users-table .ant-table-container {
+    border-radius: 10px;
+    overflow: hidden;
+  }
+
+  .admin-users-table .ant-table-content {
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .admin-users-table .ant-table-thead > tr > th,
+  .admin-users-table .ant-table-tbody > tr > td {
+    padding: 10px 10px !important;
+  }
+
+  /* Compact single-row centered pagination on mobile */
+  .admin-users-table .ant-table-pagination.ant-pagination {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    justify-content: center !important;
+    align-items: center !important;
+    gap: 4px !important;
+    margin: 14px 0 4px !important;
+  }
+
+  .admin-users-table .ant-pagination-total-text {
+    width: 100%;
+    text-align: center;
+    margin: 0 0 6px !important;
+    font-size: 0.78rem;
+  }
+
+  .admin-users-table .ant-pagination-item,
+  .admin-users-table .ant-pagination-prev,
+  .admin-users-table .ant-pagination-next,
+  .admin-users-table .ant-pagination-jump-prev,
+  .admin-users-table .ant-pagination-jump-next {
+    min-width: 28px !important;
+    height: 28px !important;
+    line-height: 26px !important;
+    margin-right: 0 !important;
+    font-size: 0.78rem !important;
+  }
+
+  /* Clean mobile footer — hide stray separator dot, balanced centered rows */
+  .admin-slim-footer {
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    text-align: center;
+    gap: 10px !important;
+    padding: 14px 12px !important;
+    margin: 14px 0 6px !important;
+  }
+
+  .admin-slim-footer-left {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px 10px !important;
+    font-size: 0.76rem;
+  }
+
+  .admin-footer-sep {
+    display: none !important;
+  }
+
+  .admin-slim-footer-right {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px 12px !important;
+    font-size: 0.76rem;
   }
 }
