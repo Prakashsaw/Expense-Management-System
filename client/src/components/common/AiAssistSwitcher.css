@@ -201,3 +201,99 @@
     font-size: 0.64rem;
   }
 }
+
+/* Feature 2.3 — Inline UPI Cleaner & CSV Auto-Categorizer Controls */
+.upi-clean-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+
+.upi-clean-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(37, 99, 235, 0.32);
+  background: rgba(37, 99, 235, 0.08);
+  color: #2563eb;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 150ms ease;
+}
+
+.dark-mode .upi-clean-btn {
+  background: rgba(59, 130, 246, 0.16);
+  border-color: rgba(96, 165, 250, 0.36);
+  color: #93c5fd;
+}
+
+.upi-clean-btn:hover:not(:disabled) {
+  background: rgba(37, 99, 235, 0.16);
+  border-color: #2563eb;
+}
+
+.upi-clean-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.import-clean-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--bg-secondary, #f8fafc);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+}
+
+.dark-mode .import-clean-toolbar {
+  background: rgba(30, 41, 59, 0.55);
+  border-color: rgba(148, 163, 184, 0.2);
+}
+
+.import-clean-stats {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.75rem;
+}
+
+.import-rules-list {
+  margin-top: 12px;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.26);
+  background: var(--bg-secondary, #f8fafc);
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.dark-mode .import-rules-list {
+  background: rgba(15, 23, 42, 0.7);
+  border-color: rgba(148, 163, 184, 0.22);
+}
+
+.import-rule-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+  font-size: 0.78rem;
+}
+
+.import-rule-row:last-child {
+  border-bottom: none;
+}

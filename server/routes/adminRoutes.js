@@ -30,6 +30,7 @@ const {
   sendSelectedAnnouncements,
   getAnnouncementLogs,
   getUnsubscribedUsers,
+  getGuestSubscribers,
 } = require("../controllers/announcementController");
 
 const {
@@ -113,6 +114,7 @@ router.post("/announcements/send-batch", checkSuperAdmin, sendAnnouncementBatch)
 router.post("/announcements/send-selected", checkSuperAdmin, sendSelectedAnnouncements);
 router.get("/announcements/logs", checkSuperAdmin, getAnnouncementLogs);
 router.get("/announcements/unsubscribed", checkSuperAdmin, getUnsubscribedUsers);
+router.get("/announcements/guest-subscribers", checkSuperAdmin, getGuestSubscribers);
 router.post("/requests/:adminId/approve", checkSuperAdmin, approveAdminRequest);
 router.delete("/requests/:adminId/reject", checkSuperAdmin, rejectAdminRequest);
 router.put("/admins/:adminId/deactivate", checkSuperAdmin, superAdminDeactivateAdmin);

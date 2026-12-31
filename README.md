@@ -51,6 +51,9 @@ https://github.com/Prakashsaw/Expense-Management-System
 - **Global Command Palette (`Ctrl+K` / `Cmd+K`):** Keyboard-first launcher (plus mobile TopBar **Jump** trigger) to switch pages, toggle Light/Dark Mode, and jump straight into actions (`+ Add Transaction`, AI Smart Entry, Receipt Scanner, etc.).
 - **ExpensePro AI — Smart Entry (Text & Voice):** Type or speak natural-language transactions (browser **Web Speech API**) to auto-fill Amount, Type, Category, Date, and Reference — with 1-tap hands-free voice confirmation (`Voice ON / Muted` + `Replay`), offline smart-parser fallback, per-user monthly quota tracking, and explicit user review before saving.
 - **ExpensePro AI — Receipt & Invoice Scanner (OCR):** Snap (`capture="environment"`) or upload JPEG/PNG/WebP bills processed **strictly in memory** (client HTML5 Canvas compression max `1280px`, server MIME + magic-byte validation, `≤4 MB`, zero disk/DB image storage) to auto-fill transactions and itemized **Group Expenses**. Both AI tools sit behind a **compact, mutually exclusive expandable switcher** at the top of the **Add Transaction** and **Add Group Expense** modals so forms stay short and clean on desktop and mobile.
+- **ExpensePro AI — UPI Merchant Cleaner & 3-Tier Auto-Categorizer (`2.3`):** Automatically turns messy UPI/bank narrations (like `UPI/DR/4298/ZOMATO.OKAXIS`) into clean merchants and categories across **CSV/Excel import** (works even without `category`/`type` columns) and inline inside **Add Transaction**. Uses **Tier 2** user learned rules (`merchant_rules`) → **Tier 1** 90+ Indian/global dictionary → **Tier 3** batched ExpensePro AI only for unseen strings (~90% lower token cost), plus a **Manage Learned Rules** panel.
+- **ExpensePro AI — "Ask ExpensePro" Read-Only Chat (`2.4`):** Slide-over finance assistant accessible from any page (**Ask AI** pill / `Ctrl+K`) powered by **13 whitelisted read-only MongoDB aggregations** (zero raw DB dumps, zero write access, PII-redacted). Features live currency conversion in both text & charts (using cached ECB FX rates), inline KPI cards & Recharts bars, multi-turn context merging (*"Combine today and yesterday"*), smart follow-up tips, zero-quota greetings/help/thanks, and **saved MongoDB chat history (`ai_chat_sessions`)** with **Pin/Unpin** (exempt from TTL & pruning), collapsible date groups (`Pinned`, `Today`, `Last Week`, `Last Month`, `Last 3 Months`, `Older`), `Load older chats` pagination, and delete confirmation.
+- **ExpensePro AI — Bank Statement PDF Auto-Parser (`2.7`):** Upload **HDFC, SBI, ICICI, Axis, or Kotak** statement PDFs (including **password-protected PDFs** unlocked strictly in memory — zero disk/DB/password storage!). Uses `pdfjs-dist`, running-balance delta debit/credit math, PII-redacted AI fallback for unknown layouts, automatic Feature `2.3` cleanup, and **exact duplicate detection** (duplicates unchecked by default) before bulk import.
 - **White-Labeled Multi-Provider AI Architecture:** Unified backend adapter supporting `auto | gemini | anthropic | openai | fallback` via `server/.env` (switch providers with zero code changes; zero vendor names exposed to end users; admin-controlled runtime kill-switches).
 
 ### **3. Shared Group Expenses & UPI Settlements**
@@ -81,7 +84,8 @@ https://github.com/Prakashsaw/Expense-Management-System
 - **Product Update Announcements (`SUPER_ADMIN` only):**
   - Safe batched sends capped at **50 emails/day** (reserves Brevo quota for OTPs/resets), deduplicated across Email & Google users, strict **60-day cooldown** per email, and automatic exclusion of unsubscribed & pending-deletion accounts.
   - **Send Selected Email Announcement** tab for comma/semicolon/newline-separated targeted/test sends with live parsed chips, `[TEST]` preview banner & cooldown toggles, instant results, and history logs.
-  - **1-Click HMAC-Signed Unsubscribe** (`/unsubscribe` + `List-Unsubscribe` headers) with a clickable **`UNSUBSCRIBED`** KPI card and searchable **Unsubscribed Users** list.
+  - **1-Click HMAC-Signed Unsubscribe** (`/unsubscribe` + `List-Unsubscribe` headers) with a clickable **`UNSUBSCRIBED`** KPI card and searchable **Unsubscribed Users** list (covers both registered users and guest subscribers seamlessly).
+  - **Public Guest Email Subscription (Landing Page):** Non-signed-in visitors can subscribe via the frosted-glass **Stay Updated with ExpensePro** card (`POST /api/v1/newsletter/subscribe` — honeypot, rate-limit, SHA-256 IP hash, anti-enumeration, 24h confirmation email cooldown). Automatically deduplicated & included inside Super Admin announcement batches (`authProvider: SUBSCRIBER`), with a clickable **`Guest Subscribers`** KPI card and searchable **Not Registered** list.
 - **Role-Based Admin Lifecycle (`ADMIN` vs `SUPER_ADMIN`):**
   - All new admin access requests require **Super Admin** approval (no allowlist bypass).
   - Super Admins can **approve**, **reject** (with email + optional reason), **deactivate**, **reactivate** (emails a brand-new 16-character security key), and review admin self-deactivation requests.
@@ -117,7 +121,7 @@ https://github.com/Prakashsaw/Expense-Management-System
 - React 18, React Router v6, Ant Design v4, Bootstrap 5, Recharts v3, Axios, SheetJS (`xlsx`), FileSaver.js, Moment.js, Custom CSS Design Tokens
 
 ### **Backend**
-- Node.js (`>=20.19.0`, pinned to `22.18.0`), Express.js, Mongoose, Passport (`passport-google-oauth20`), JWT (`jsonwebtoken`), Bcrypt, `otpauth` (RFC 6238 TOTP), `qrcode` (local PNG data URLs), **`web-push`** (W3C VAPID Push), `node-cron`, Nanoid, Validator, CORS
+- Node.js (`>=20.19.0`, pinned to `22.18.0`), Express.js, Mongoose, Passport (`passport-google-oauth20`), JWT (`jsonwebtoken`), Bcrypt, `otpauth` (RFC 6238 TOTP), `qrcode` (local PNG data URLs), **`web-push`** (W3C VAPID Push), **`pdfjs-dist`** (pure-JS in-memory PDF extraction w/ password support), `node-cron`, Nanoid, Validator, CORS
 
 ### **Services & Database**
 - **Database:** MongoDB Atlas
@@ -224,6 +228,8 @@ OPENAI_MODEL=
 # Per-user monthly free-tier AI quotas (white-labeled inside the UI)
 AI_MONTHLY_SMART_ENTRY_LIMIT=50
 AI_MONTHLY_OCR_LIMIT=20
+AI_MONTHLY_CHAT_LIMIT=30
+AI_MONTHLY_PDF_LIMIT=5
 ```
 
 Create **`client/.env`**:
@@ -231,7 +237,7 @@ Create **`client/.env`**:
 REACT_APP_SERVER_URL=http://localhost:8000
 ```
 
-> **Note:** On **Netlify**, set `REACT_APP_SERVER_URL` to your deployed Render backend URL (and `CI=false` if desired). On **Render**, set `SUPER_ADMIN_EMAILS`, `TOTP_ENCRYPTION_KEY` (keep a backup in your password manager — losing it invalidates encrypted TOTP secrets), `ADMIN_ACCESS_TOKEN_EXPIRY=30m`, `ADMIN_REFRESH_TOKEN_EXPIRY=7d`, `PHONE_OTP_*` / `WHATSAPP_*`, **`VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT`** (no Netlify VAPID env var needed — frontend fetches only the public key from `/api/v1/push/public-key`; if omitted locally, a persistent keypair auto-generates in MongoDB `app_configs`), and optional **ExpensePro AI** vars (`AI_PROVIDER`, `GEMINI_API_KEY` / `GEMINI_MODEL` or `ANTHROPIC_API_KEY` / `OPENAI_API_KEY`, `AI_MONTHLY_SMART_ENTRY_LIMIT`, `AI_MONTHLY_OCR_LIMIT` — remember to ensure AI flags are ON in **Admin Console → Feature Flags**). Use **`npm install`** as the Render Build Command. The legacy `ALLOWED_ADMIN_EMAILS` variable is no longer used. Node `>=20.19.0` is pinned via `server/.node-version` and `server/package.json`.
+> **Note:** On **Netlify**, set `REACT_APP_SERVER_URL` to your deployed Render backend URL (and `CI=false` if desired). On **Render**, set `SUPER_ADMIN_EMAILS`, `TOTP_ENCRYPTION_KEY` (keep a backup in your password manager — losing it invalidates encrypted TOTP secrets), `ADMIN_ACCESS_TOKEN_EXPIRY=30m`, `ADMIN_REFRESH_TOKEN_EXPIRY=7d`, `PHONE_OTP_*` / `WHATSAPP_*`, **`VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT`** (no Netlify VAPID env var needed — frontend fetches only the public key from `/api/v1/push/public-key`; if omitted locally, a persistent keypair auto-generates in MongoDB `app_configs`), and optional **ExpensePro AI** vars (`AI_PROVIDER`, `GEMINI_API_KEY` / `GEMINI_MODEL` or `ANTHROPIC_API_KEY` / `OPENAI_API_KEY`, `AI_MONTHLY_SMART_ENTRY_LIMIT`, `AI_MONTHLY_OCR_LIMIT`, `AI_MONTHLY_CHAT_LIMIT`, `AI_MONTHLY_PDF_LIMIT` — remember to ensure AI flags are ON in **Admin Console → Feature Flags**). Use **`npm install`** as the Render Build Command. The legacy `ALLOWED_ADMIN_EMAILS` variable is no longer used. Node `>=20.19.0` is pinned via `server/.node-version` and `server/package.json`.
 
 ### **Step 4: Start both servers**
 ```bash
@@ -255,22 +261,22 @@ npm start
 ├── client/                  # React frontend (Netlify)
 │   ├── public/              # manifest.json, sw.js (PWA shell v5 + Web Push + inline offline), custom icons
 │   └── src/
-│       ├── components/      # Layout (Sidebar, Header, Header1, Footer), Analytics, common (CommandPalette, AiSmartEntryBar, ReceiptScannerBar, AiAssistSwitcher.css, ThemeToggle, ProfileCircleIcon, OtpChannelSelector, PhoneNumberInput, OTPInput, AdminSessionModal, CurrencyPreferencesCard, PushNotificationsCard, PwaInstallBanner)
+│       ├── components/      # Layout (Sidebar, Header, Header1, Footer), Analytics, common (CommandPalette, AskExpenseProDrawer, BankStatementImportModal, NewsletterSubscribeCard, AiSmartEntryBar, ReceiptScannerBar, AiAssistSwitcher.css, ThemeToggle, ProfileCircleIcon, OtpChannelSelector, PhoneNumberInput, OTPInput, AdminSessionModal, CurrencyPreferencesCard, PushNotificationsCard, PwaInstallBanner)
 │       ├── contexts/        # ThemeContext (Light / Dark Mode), CurrencyContext (FX + numbering)
 │       ├── data/            # faqData.js (18 curated FAQs)
 │       ├── hooks/           # useApi, useAuth, useCategories
-│       ├── pages/           # Dashboard, Transactions, Analytics, AccountsWallets, InvestmentsTracker, DebtPlanner, Budgets, Goals, Recurring, SmartAudit (+ ForecastsPanel, FinancialHealthPanel), Bills, Groups (+ UpiPayModal, AddEditExpenseModal), Profile, FAQ, Unsubscribe, Admin (AdminOpsPanels A1-C3, Collapsible Shell, Full-Page Profile, 2FA, Announcements, Selected Email), Auth, Legal
+│       ├── pages/           # Dashboard, Transactions, Analytics, AccountsWallets, InvestmentsTracker, DebtPlanner, Budgets, Goals, Recurring, SmartAudit (+ ForecastsPanel, FinancialHealthPanel), Bills, Groups (+ UpiPayModal, AddEditExpenseModal), Profile, FAQ, Unsubscribe, Admin (AdminOpsPanels A1-C3, Collapsible Shell, Full-Page Profile, 2FA, Announcements + Guest Subscribers, Selected Email), Auth, Legal
 │       ├── styles/          # AuthPages, HomeHeader, legacy page styles
 │       └── utils/           # baseURL, axiosInterceptor, formatters (multi-currency + Indian/Intl compact + USD admin), exportPdfReport, categoryIcons, registerSW
-├── docs/                    # Architecture & roadmap docs (FUTURE_ROADMAP.md, ADMIN_DASHBOARD_ENHANCEMENT_PLAN.md, screenshots)
+├── docs/                    # Architecture & roadmap docs (FUTURE_ROADMAP.md, ADMIN_DASHBOARD_ENHANCEMENT_PLAN.md, PRODUCTIZATION_AND_PRICING_PLAN.md, screenshots)
 └── server/                  # Express + MongoDB backend (Render, Node >=20.19.0)
     ├── config/              # DB connection, partial index & SUPER_ADMIN bootstrap
-    ├── controllers/         # Users, Admin, AdminOps (A1-C3), AdminTwoFactor, Announcements, Transactions, Accounts, Investments, Debts, Budgets, Goals, Recurring, Insights, AI, Currency, Push, Bills, Categories, Groups, Deletion
+    ├── controllers/         # Users, Admin, AdminOps (A1-C3), AdminTwoFactor, Announcements, Newsletter, Transactions, Accounts, Investments, Debts, Budgets, Goals, Recurring, Insights, AI, Currency, Push, Bills, Categories, Groups, Deletion
     ├── middleware/          # userAuth (+ activity tracker), adminAuth (+ checkSuperAdmin), requireFeatureFlag
-    ├── models/              # Mongoose schemas & TTL indexes (incl. accounts, debts, investmentholdings, mf_nav_caches, ai_usages, user_daily_activities, admin_audit_logs, recurringrules, fxratecaches, push_subscriptions, app_configs, adminloginotps, admin_refresh_tokens & productannouncement*)
+    ├── models/              # Mongoose schemas & TTL indexes (incl. accounts, debts, investmentholdings, mf_nav_caches, ai_usages, ai_chat_sessions, merchant_rules, newsletter_subscribers, user_daily_activities, admin_audit_logs, recurringrules, fxratecaches, push_subscriptions, app_configs, adminloginotps, admin_refresh_tokens & productannouncement*)
     ├── routes/              # REST API routes (/api/v1/*)
-    ├── services/            # aiService (multi-provider text/voice/OCR), mfNavService, fxRateService, auditLogService, activityTrackerService, featureFlagService, schedulerHealthStore, webPushService, budgetAlertService, recurringTransactionScheduler, billReminderScheduler, accountDeletionScheduler, Brevo email
-    └── utils/               # Email templates, debtPayoffEngine, financialHealthEngine, forecastingEngine, transactionInsightsEngine, accountBalanceUtils, otpDeliveryService, upiUtils, adminTokenUtils, totpUtils (AES-256-GCM), unsubscribeToken (HMAC), phoneUtils (42-country rules)
+    ├── services/            # aiService (multi-provider text/voice/OCR), askExpenseProService (13 read-only tools + currency + history), mfNavService, fxRateService, auditLogService, activityTrackerService, featureFlagService, schedulerHealthStore, webPushService, budgetAlertService, recurringTransactionScheduler, billReminderScheduler, accountDeletionScheduler, Brevo email
+    └── utils/               # Email templates (incl. newsletterWelcomeEmail), bankStatementParser (PDF.js), merchantCleanerEngine (UPI 3-tier), debtPayoffEngine, financialHealthEngine, forecastingEngine, transactionInsightsEngine, accountBalanceUtils, otpDeliveryService, upiUtils, adminTokenUtils, totpUtils (AES-256-GCM), unsubscribeToken (HMAC), phoneUtils (42-country rules)
 ```
 
 ---

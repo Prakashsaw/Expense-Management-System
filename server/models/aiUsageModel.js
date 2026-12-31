@@ -32,6 +32,11 @@ const aiUsageSchema = new mongoose.Schema(
       default: 0,
       min: 0,
     },
+    pdfCount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
     fallbackCount: {
       type: Number,
       default: 0,

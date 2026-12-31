@@ -17,6 +17,9 @@ const DEFAULT_FLAGS = {
   enableProductAnnouncements: true,
   enableAiSmartEntry: false,
   enableAiReceiptOcr: false,
+  enableAiCategorizer: true,
+  enableAskExpensePro: true,
+  enableBankPdfParser: true,
   enableWhatsAppBot: false,
 };
 
@@ -83,6 +86,27 @@ const FLAG_DEFINITIONS = [
     category: "Phase 2 AI",
     risk: "medium",
     description: "Controls receipt photo OCR scanning & Group Expense itemized bill splitting (in-memory only, zero image storage).",
+  },
+  {
+    key: "enableAiCategorizer",
+    label: "AI Auto-Categorization & UPI Cleaner",
+    category: "Phase 2 AI",
+    risk: "low",
+    description: "Cleans messy UPI/bank strings & auto-categorizes imports using local dictionary, learned rules, and ExpensePro AI.",
+  },
+  {
+    key: "enableAskExpensePro",
+    label: "Ask ExpensePro (Read-Only Chat)",
+    category: "Phase 2 AI",
+    risk: "low",
+    description: "Read-only personal finance chat answering questions using whitelisted MongoDB aggregations (never modifies ledger).",
+  },
+  {
+    key: "enableBankPdfParser",
+    label: "Bank Statement PDF Auto-Parser",
+    category: "Phase 2 AI",
+    risk: "medium",
+    description: "Parses HDFC, SBI, ICICI, Axis & Kotak PDF statements (including password-protected PDFs) strictly in memory with duplicate detection.",
   },
   {
     key: "enableWhatsAppBot",

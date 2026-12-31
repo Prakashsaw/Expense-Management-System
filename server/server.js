@@ -21,8 +21,8 @@ const app = express();
 app.use(morgan("dev"));
 const defaultJsonParser = express.json();
 app.use((req, res, next) => {
-  // Receipt OCR applies its own scoped 6mb JSON cap inside aiRoutes.js
-  if (req.path === "/api/v1/ai/receipt-scan") return next();
+  // Receipt OCR applies its own scoped 6mb JSON cap; Bank PDF Parser applies 10mb cap inside aiRoutes.js
+  if (req.path === "/api/v1/ai/receipt-scan" || req.path === "/api/v1/ai/bank-statement-parse") return next();
   return defaultJsonParser(req, res, next);
 });
 
@@ -102,6 +102,9 @@ app.use("/api/v1/investments", require("./routes/investmentRoutes"));
 
 // Provider-agnostic AI Smart Entry routes (Gemini / Claude / OpenAI / regex fallback)
 app.use("/api/v1/ai", require("./routes/aiRoutes"));
+
+// Public visitor announcement/newsletter subscription routes
+app.use("/api/v1/newsletter", require("./routes/newsletterRoutes"));
 
 // admin routes
 app.use("/api/v1/admin", require("./routes/adminRoutes"));

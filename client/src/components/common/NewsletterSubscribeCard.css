@@ -1,0 +1,221 @@
+/* ============================================
+   PUBLIC LANDING PAGE — NEWSLETTER / UPDATES CARD
+   Matches .bottom-cta-section & .home-embedded-section width,
+   padding, glassmorphic surface & mobile rhythm identically
+   ============================================ */
+
+.nl-section {
+  position: relative;
+  z-index: 1;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 0 24px 36px;
+}
+
+.nl-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 22px;
+  padding: 36px 34px;
+  background: rgba(15, 23, 42, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.28);
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  gap: 32px;
+  align-items: center;
+  color: #ffffff;
+}
+
+.dark-mode .nl-card {
+  background: rgba(15, 23, 42, 0.68);
+  border-color: rgba(148, 163, 184, 0.24);
+  box-shadow: 0 22px 52px rgba(0, 0, 0, 0.36);
+}
+
+.nl-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  background: rgba(59, 130, 246, 0.22);
+  border: 1px solid rgba(147, 197, 253, 0.35);
+  color: #bfdbfe;
+  margin-bottom: 12px;
+}
+
+.nl-title {
+  margin: 0 0 8px;
+  font-size: clamp(1.32rem, 2.2vw, 1.75rem);
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: -0.02em;
+  line-height: 1.24;
+}
+
+.nl-desc {
+  margin: 0;
+  font-size: 0.94rem;
+  color: rgba(255, 255, 255, 0.84);
+  line-height: 1.62;
+  max-width: 500px;
+}
+
+.nl-form-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.nl-form {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.nl-input-group {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.nl-input-icon {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: rgba(226, 232, 240, 0.72);
+  font-size: 15px;
+  pointer-events: none;
+}
+
+.nl-input {
+  width: 100%;
+  height: 46px;
+  padding: 0 14px 0 40px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(15, 23, 42, 0.65);
+  color: #ffffff;
+  font-size: 0.92rem;
+  outline: none;
+  transition: border-color 160ms ease, box-shadow 160ms ease, background 160ms ease;
+}
+
+.nl-input::placeholder {
+  color: rgba(203, 213, 225, 0.72);
+}
+
+.nl-input:focus {
+  border-color: #60a5fa;
+  background: rgba(15, 23, 42, 0.85);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.28);
+}
+
+.nl-submit-btn {
+  height: 46px;
+  padding: 0 22px;
+  border: none;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #2563eb 0%, #0d9488 100%);
+  color: #ffffff;
+  font-size: 0.92rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-shadow: 0 8px 20px rgba(37, 99, 235, 0.36);
+  transition: transform 150ms ease, opacity 150ms ease, box-shadow 150ms ease;
+}
+
+.nl-submit-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 12px 26px rgba(37, 99, 235, 0.46);
+}
+
+.nl-submit-btn:disabled {
+  opacity: 0.68;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.nl-hp {
+  position: absolute !important;
+  left: -9999px !important;
+  width: 1px !important;
+  height: 1px !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+.nl-feedback {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  padding: 9px 12px;
+  border-radius: 10px;
+  line-height: 1.4;
+}
+
+.nl-feedback.success {
+  background: rgba(16, 185, 129, 0.22);
+  color: #a7f3d0;
+  border: 1px solid rgba(52, 211, 153, 0.4);
+}
+
+.nl-feedback.error {
+  background: rgba(239, 68, 68, 0.22);
+  color: #fecaca;
+  border: 1px solid rgba(248, 113, 113, 0.4);
+}
+
+.nl-trust {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  font-size: 0.79rem;
+  color: rgba(226, 232, 240, 0.8);
+}
+
+@media screen and (max-width: 880px) {
+  .nl-card {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 30px 24px;
+    gap: 20px;
+  }
+}
+
+@media screen and (max-width: 640px) {
+  .nl-section {
+    padding: 0 16px 28px;
+  }
+
+  .nl-card {
+    padding: 26px 18px;
+    border-radius: 18px;
+  }
+
+  .nl-form {
+    flex-direction: column;
+  }
+
+  .nl-submit-btn {
+    width: 100%;
+  }
+
+  .nl-trust {
+    gap: 6px 12px;
+    font-size: 0.76rem;
+  }
+}

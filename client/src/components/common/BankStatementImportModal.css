@@ -1,0 +1,153 @@
+/* ============================================
+   BANK STATEMENT PDF AUTO-PARSER MODAL (2.7)
+   Nordic Trust Light & Dark Mode + Mobile Responsive
+   ============================================ */
+
+.pdf-imp-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.08) 0%, rgba(16, 185, 129, 0.08) 100%);
+  border: 1px solid rgba(37, 99, 235, 0.22);
+  margin-bottom: 14px;
+}
+
+.dark-mode .pdf-imp-hero {
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.18) 0%, rgba(16, 185, 129, 0.12) 100%);
+  border-color: rgba(96, 165, 250, 0.28);
+}
+
+.pdf-imp-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pdf-imp-banks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pdf-imp-note {
+  font-size: 0.78rem;
+  color: var(--text-secondary, #64748b);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dark-mode .pdf-imp-note {
+  color: #cbd5e1;
+}
+
+.pdf-imp-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.pdf-imp-drop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px dashed rgba(37, 99, 235, 0.42);
+  background: var(--bg-secondary, #f8fafc);
+  min-width: 0;
+}
+
+.dark-mode .pdf-imp-drop {
+  background: rgba(15, 23, 42, 0.65);
+  border-color: rgba(96, 165, 250, 0.35);
+}
+
+.pdf-imp-file-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 0.84rem;
+  color: var(--text-primary, #0f172a);
+}
+
+.dark-mode .pdf-imp-file-label {
+  color: #e2e8f0;
+}
+
+.pdf-imp-filename {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.pdf-imp-pw-box {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(245, 158, 11, 0.42);
+  background: rgba(245, 158, 11, 0.08);
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dark-mode .pdf-imp-pw-box {
+  background: rgba(245, 158, 11, 0.14);
+}
+
+.pdf-imp-pw-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.pdf-imp-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--bg-secondary, #f8fafc);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  margin-bottom: 12px;
+}
+
+.dark-mode .pdf-imp-summary {
+  background: rgba(30, 41, 59, 0.55);
+  border-color: rgba(148, 163, 184, 0.2);
+}
+
+.pdf-imp-dup-row td {
+  background: rgba(245, 158, 11, 0.07) !important;
+}
+
+.dark-mode .pdf-imp-dup-row td {
+  background: rgba(245, 158, 11, 0.12) !important;
+}
+
+@media screen and (max-width: 560px) {
+  .pdf-imp-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pdf-imp-pw-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .pdf-imp-controls .ant-btn {
+    width: 100%;
+  }
+}

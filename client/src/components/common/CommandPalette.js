@@ -26,6 +26,8 @@ import {
   FundOutlined,
   ThunderboltOutlined,
   ScanOutlined,
+  MessageOutlined,
+  UploadOutlined,
 } from "@ant-design/icons";
 import { useTheme } from "../../contexts/ThemeContext";
 import { useCurrency } from "../../contexts/CurrencyContext";
@@ -51,6 +53,33 @@ const CommandPalette = ({ open, onClose }) => {
   const items = useMemo(() => {
     const list = [
       // Quick Actions
+      {
+        id: "act-ask-ai",
+        group: "Quick Actions",
+        title: "Ask ExpensePro (Read-Only AI Chat)",
+        desc: "Ask questions about spending, trends, budgets, bills & Net Worth",
+        keywords: "ask expensepro ai chat question assistant read only trend spending",
+        icon: MessageOutlined,
+        run: () => window.dispatchEvent(new CustomEvent("expensepro:open-ask-ai")),
+      },
+      {
+        id: "act-import-pdf",
+        group: "Quick Actions",
+        title: "Import Bank Statement PDF (Auto-Parser)",
+        desc: "Upload HDFC, SBI, ICICI, Axis, or Kotak PDF with duplicate checks",
+        keywords: "pdf bank statement hdfc sbi icici axis kotak import password parser",
+        icon: UploadOutlined,
+        run: () => navigate("/user/transactions?importPdf=1"),
+      },
+      {
+        id: "act-import-clean",
+        group: "Quick Actions",
+        title: "Import CSV/Excel + UPI Auto-Categorizer",
+        desc: "Bulk import bank/UPI statements with instant cleanup & learned rules",
+        keywords: "import csv excel upi clean merchant auto categorize bank",
+        icon: UploadOutlined,
+        run: () => navigate("/user/transactions?import=1"),
+      },
       {
         id: "act-scan-receipt",
         group: "Quick Actions",

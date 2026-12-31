@@ -277,7 +277,7 @@ const sanitizeSmartEntryDraft = (raw = {}, { categories = [], defaultCurrency = 
   return { amount, type, category, date, currency, reference, description, confidence };
 };
 
-const callGeminiJson = async ({ systemPrompt, userPrompt }) => {
+const callGeminiJson = async ({ systemPrompt, userPrompt, maxTokens = 256, temperature = 0.1 }) => {
   const apiKey = String(process.env.GEMINI_API_KEY || "").trim();
   const configuredModel = String(process.env.GEMINI_MODEL || "gemini-flash-lite-latest").trim();
   const modelsToTry = [...new Set([configuredModel, "gemini-3.5-flash-lite", "gemini-flash-lite-latest"])];
@@ -295,8 +295,8 @@ const callGeminiJson = async ({ systemPrompt, userPrompt }) => {
           systemInstruction: { parts: [{ text: systemPrompt }] },
           contents: [{ role: "user", parts: [{ text: userPrompt }] }],
           generationConfig: {
-            temperature: 0.1,
-            maxOutputTokens: 256,
+            temperature,
+            maxOutputTokens: maxTokens,
             responseMimeType: "application/json",
           },
         },
@@ -321,7 +321,7 @@ const callGeminiJson = async ({ systemPrompt, userPrompt }) => {
   throw lastErr;
 };
 
-const callAnthropicJson = async ({ systemPrompt, userPrompt }) => {
+const callAnthropicJson = async ({ systemPrompt, userPrompt, maxTokens = 256, temperature = 0.1 }) => {
   const apiKey = String(process.env.ANTHROPIC_API_KEY || "").trim();
   const model = String(process.env.ANTHROPIC_MODEL || "claude-haiku-5-5").trim();
 
@@ -329,8 +329,8 @@ const callAnthropicJson = async ({ systemPrompt, userPrompt }) => {
     "https://api.anthropic.com/v1/messages",
     {
       model,
-      max_tokens: 256,
-      temperature: 0.1,
+      max_tokens: maxTokens,
+      temperature,
       system: systemPrompt,
       messages: [{ role: "user", content: userPrompt }],
     },
@@ -348,7 +348,7 @@ const callAnthropicJson = async ({ systemPrompt, userPrompt }) => {
   return { parsed: parseJsonFromText(text), model };
 };
 
-const callOpenAiJson = async ({ systemPrompt, userPrompt }) => {
+const callOpenAiJson = async ({ systemPrompt, userPrompt, maxTokens = 256, temperature = 0.1 }) => {
   const apiKey = String(process.env.OPENAI_API_KEY || "").trim();
   const model = String(process.env.OPENAI_MODEL || "gpt-4o-mini").trim();
 
@@ -356,8 +356,8 @@ const callOpenAiJson = async ({ systemPrompt, userPrompt }) => {
     "https://api.openai.com/v1/chat/completions",
     {
       model,
-      temperature: 0.1,
-      max_tokens: 256,
+      temperature,
+      max_tokens: maxTokens,
       response_format: { type: "json_object" },
       messages: [
         { role: "system", content: systemPrompt },
@@ -375,6 +375,26 @@ const callOpenAiJson = async ({ systemPrompt, userPrompt }) => {
 
   const text = data?.choices?.[0]?.message?.content || "";
   return { parsed: parseJsonFromText(text), model };
+};
+
+/**
+ * Shared provider-agnostic JSON completion helper reused across Phase 2 features
+ * (Batch Merchant Categorizer 2.3, Ask ExpensePro Intent & Summary 2.4).
+ */
+const callActiveAiJson = async ({ systemPrompt, userPrompt, maxTokens = 512, temperature = 0.1 }) => {
+  const status = getAiProviderStatus();
+  if (status.activeProvider === "fallback") {
+    return null;
+  }
+  let res;
+  if (status.activeProvider === "gemini") {
+    res = await callGeminiJson({ systemPrompt, userPrompt, maxTokens, temperature });
+  } else if (status.activeProvider === "anthropic") {
+    res = await callAnthropicJson({ systemPrompt, userPrompt, maxTokens, temperature });
+  } else if (status.activeProvider === "openai") {
+    res = await callOpenAiJson({ systemPrompt, userPrompt, maxTokens, temperature });
+  }
+  return res ? { ...res, provider: status.activeProvider } : null;
 };
 
 /**
@@ -803,4 +823,5 @@ module.exports = {
   validateReceiptImage,
   sanitizeReceiptDraft,
   parseReceiptImage,
+  callActiveAiJson,
 };

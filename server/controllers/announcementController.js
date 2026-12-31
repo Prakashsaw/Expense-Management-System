@@ -2,6 +2,7 @@ const { customAlphabet } = require("nanoid");
 const validator = require("validator");
 const userModel = require("../models/userModel");
 const GoogleAuthUserModel = require("../models/model.user.googleAuth");
+const NewsletterSubscriberModel = require("../models/newsletterSubscriberModel");
 const AccountDeletionRequestModel = require("../models/accountDeletionRequestModel");
 const ProductAnnouncementBatchModel = require("../models/productAnnouncementBatchModel");
 const ProductAnnouncementLogModel = require("../models/productAnnouncementLogModel");
@@ -44,16 +45,19 @@ const buildUnsubscribeUrls = (email) => {
 const classifyRecipients = ({
   emailUsers,
   googleUsers,
+  newsletterSubscribers = [],
   pendingDeletionUserIds,
   recentSentMap, // Map<lowercaseEmail, Date>
   now = new Date(),
 }) => {
   const byEmail = new Map();
+  const registeredEmails = new Set();
 
   // Insert EMAIL users first
   for (const u of emailUsers) {
     const email = String(u.email || "").trim().toLowerCase();
     if (!email) continue;
+    registeredEmails.add(email);
     byEmail.set(email, {
       email,
       expenseAppUserId: u.expenseAppUserId || null,
@@ -68,6 +72,7 @@ const classifyRecipients = ({
   for (const g of googleUsers) {
     const email = String(g.email || "").trim().toLowerCase();
     if (!email) continue;
+    registeredEmails.add(email);
     if (byEmail.has(email)) {
       const existing = byEmail.get(email);
       // Respect unsubscribe if EITHER record unsubscribed
@@ -86,6 +91,49 @@ const classifyRecipients = ({
         userIds: g.expenseAppUserId ? [g.expenseAppUserId] : [],
       });
     }
+  }
+
+  // Merge public landing-page newsletter subscribers (deduplicated against registered users)
+  let guestSubscribersCount = 0;
+  let convertedSubscribersCount = 0;
+  let unsubscribedGuestsCount = 0;
+
+  for (const sub of newsletterSubscribers) {
+    const email = String(sub.email || "").trim().toLowerCase();
+    if (!email) continue;
+    const isSubUnsubscribed = sub.status === "UNSUBSCRIBED";
+
+    if (registeredEmails.has(email)) {
+      if (!isSubUnsubscribed) convertedSubscribersCount++;
+      // If registered user unsubscribed from newsletter link, respect it everywhere
+      if (isSubUnsubscribed && byEmail.has(email)) {
+        byEmail.get(email).unsubscribed = true;
+      }
+      continue;
+    }
+
+    if (isSubUnsubscribed) {
+      unsubscribedGuestsCount++;
+      byEmail.set(email, {
+        email,
+        expenseAppUserId: null,
+        userName: "Subscriber",
+        authProvider: "SUBSCRIBER",
+        unsubscribed: true,
+        userIds: [],
+      });
+      continue;
+    }
+
+    guestSubscribersCount++;
+    byEmail.set(email, {
+      email,
+      expenseAppUserId: null,
+      userName: "Subscriber",
+      authProvider: "SUBSCRIBER",
+      unsubscribed: false,
+      userIds: [],
+    });
   }
 
   const eligible = [];
@@ -126,7 +174,11 @@ const classifyRecipients = ({
   });
 
   return {
-    totalUniqueVerified: byEmail.size,
+    totalUniqueVerified: registeredEmails.size,
+    totalAudience: byEmail.size,
+    guestSubscribersCount,
+    convertedSubscribersCount,
+    unsubscribedGuestsCount,
     eligible,
     unsubscribedCount,
     pendingDeletionCount,
@@ -139,7 +191,7 @@ const loadEligibilitySnapshot = async () => {
   const todayIST = getTodayIST();
   const cooldownCutoff = new Date(now.getTime() - COOLDOWN_MS);
 
-  const [emailUsers, googleUsers, pendingDeletions, sentTodayCount, recentLogs] =
+  const [emailUsers, googleUsers, newsletterSubscribers, pendingDeletions, sentTodayCount, recentLogs] =
     await Promise.all([
       userModel
         .find({ isVerified: true })
@@ -147,6 +199,9 @@ const loadEligibilitySnapshot = async () => {
         .lean(),
       GoogleAuthUserModel.find({ isVerified: true })
         .select("expenseAppUserId name email productUpdatesUnsubscribed")
+        .lean(),
+      NewsletterSubscriberModel.find({})
+        .select("email status source subscribedAt unsubscribedAt")
         .lean(),
       AccountDeletionRequestModel.find({ status: "PENDING" })
         .select("expenseAppUserId")
@@ -184,6 +239,7 @@ const loadEligibilitySnapshot = async () => {
   const classified = classifyRecipients({
     emailUsers,
     googleUsers,
+    newsletterSubscribers,
     pendingDeletionUserIds,
     recentSentMap,
     now,
@@ -221,6 +277,9 @@ const getAnnouncementStats = async (req, res) => {
         sentToday: snapshot.sentTodayCount,
         remainingToday: snapshot.remainingToday,
         totalUniqueVerified: snapshot.totalUniqueVerified,
+        guestSubscribersCount: snapshot.guestSubscribersCount || 0,
+        convertedSubscribersCount: snapshot.convertedSubscribersCount || 0,
+        unsubscribedGuestsCount: snapshot.unsubscribedGuestsCount || 0,
         eligibleCount: snapshot.eligible.length,
         onCooldownCount: snapshot.onCooldownCount,
         unsubscribedCount: snapshot.unsubscribedCount,
@@ -746,7 +805,7 @@ const getAnnouncementLogs = async (req, res) => {
 /**
  * Pure helper to merge and deduplicate unsubscribed users across Email & Google collections.
  */
-const collectUnsubscribedUsers = ({ emailUsers = [], googleUsers = [] }) => {
+const collectUnsubscribedUsers = ({ emailUsers = [], googleUsers = [], guestSubscribers = [] }) => {
   const byEmail = new Map();
 
   const upsert = (u, provider) => {
@@ -788,6 +847,18 @@ const collectUnsubscribedUsers = ({ emailUsers = [], googleUsers = [] }) => {
 
   for (const u of emailUsers) upsert(u, "EMAIL");
   for (const g of googleUsers) upsert(g, "GOOGLE");
+  for (const s of guestSubscribers) {
+    upsert(
+      {
+        email: s.email,
+        name: "Guest Subscriber",
+        expenseAppUserId: null,
+        isVerified: false,
+        productUpdatesUnsubscribedAt: s.unsubscribedAt || null,
+      },
+      "SUBSCRIBER"
+    );
+  }
 
   return Array.from(byEmail.values()).sort((a, b) => {
     if (a.unsubscribedAt && b.unsubscribedAt) {
@@ -804,7 +875,7 @@ const getUnsubscribedUsers = async (req, res) => {
   try {
     const search = String(req.query?.search || "").trim().toLowerCase();
 
-    const [emailUsers, googleUsers] = await Promise.all([
+    const [emailUsers, googleUsers, unsubGuests] = await Promise.all([
       userModel
         .find({ productUpdatesUnsubscribed: true })
         .select("expenseAppUserId name email isVerified productUpdatesUnsubscribedAt")
@@ -812,9 +883,16 @@ const getUnsubscribedUsers = async (req, res) => {
       GoogleAuthUserModel.find({ productUpdatesUnsubscribed: true })
         .select("expenseAppUserId name email isVerified productUpdatesUnsubscribedAt")
         .lean(),
+      NewsletterSubscriberModel.find({ status: "UNSUBSCRIBED" })
+        .select("email unsubscribedAt")
+        .lean(),
     ]);
 
-    let users = collectUnsubscribedUsers({ emailUsers, googleUsers });
+    let users = collectUnsubscribedUsers({
+      emailUsers,
+      googleUsers,
+      guestSubscribers: unsubGuests,
+    });
     const total = users.length;
 
     if (search) {
@@ -835,6 +913,90 @@ const getUnsubscribedUsers = async (req, res) => {
     return res.status(500).json({
       status: "failed",
       message: "Failed to load unsubscribed users.",
+    });
+  }
+};
+
+/**
+ * GET /api/v1/admin/announcements/guest-subscribers?search= (SUPER_ADMIN only)
+ * Returns active newsletter subscribers whose email is NOT registered as a user
+ * in either email/password or Google OAuth collections.
+ */
+const getGuestSubscribers = async (req, res) => {
+  try {
+    const search = String(req.query?.search || "").trim().toLowerCase();
+    const cooldownCutoff = new Date(Date.now() - COOLDOWN_MS);
+
+    const [subscribers, emailUsers, googleUsers, recentLogs] = await Promise.all([
+      NewsletterSubscriberModel.find({ status: "SUBSCRIBED" })
+        .sort({ subscribedAt: -1 })
+        .lean(),
+      userModel.find({}).select("email").lean(),
+      GoogleAuthUserModel.find({}).select("email").lean(),
+      ProductAnnouncementLogModel.aggregate([
+        {
+          $match: {
+            status: "SENT",
+            countsTowardCooldown: { $ne: false },
+            sentAt: { $gt: cooldownCutoff },
+          },
+        },
+        { $group: { _id: "$email", lastSentAt: { $max: "$sentAt" } } },
+      ]),
+    ]);
+
+    const registeredSet = new Set();
+    for (const u of emailUsers) {
+      if (u.email) registeredSet.add(String(u.email).trim().toLowerCase());
+    }
+    for (const g of googleUsers) {
+      if (g.email) registeredSet.add(String(g.email).trim().toLowerCase());
+    }
+    const recentSentMap = new Map(
+      recentLogs.filter((r) => r?._id).map((r) => [String(r._id).toLowerCase(), r.lastSentAt])
+    );
+
+    let convertedCount = 0;
+    let guestSubscribers = [];
+
+    for (const sub of subscribers) {
+      const email = String(sub.email || "").trim().toLowerCase();
+      if (!email) continue;
+      if (registeredSet.has(email)) {
+        convertedCount++;
+        continue;
+      }
+      const lastSentAt = recentSentMap.get(email) || null;
+      guestSubscribers.push({
+        _id: sub._id,
+        email,
+        source: sub.source || "LANDING_PAGE",
+        status: sub.status,
+        subscribedAt: sub.subscribedAt || sub.createdAt,
+        lastSentAt,
+        eligibleForNextBatch: !lastSentAt,
+      });
+    }
+
+    const total = guestSubscribers.length;
+    if (search) {
+      guestSubscribers = guestSubscribers.filter((g) =>
+        [g.email, g.source].some((v) => String(v || "").toLowerCase().includes(search))
+      );
+    }
+
+    return res.status(200).json({
+      status: "success",
+      total,
+      convertedCount,
+      totalActiveSubscribers: subscribers.length,
+      subscribers: guestSubscribers,
+    });
+  } catch (error) {
+    console.error("getGuestSubscribers error:", error);
+    return res.status(500).json({
+      status: "failed",
+      message: "Failed to load guest subscribers.",
     });
   }
 };
@@ -861,6 +1023,10 @@ const handleUnsubscribeByToken = async (req, res) => {
       GoogleAuthUserModel.updateMany(
         { email },
         { $set: { productUpdatesUnsubscribed: true, productUpdatesUnsubscribedAt: now } }
+      ),
+      NewsletterSubscriberModel.updateMany(
+        { email },
+        { $set: { status: "UNSUBSCRIBED", unsubscribedAt: now } }
       ),
     ]);
 
@@ -927,6 +1093,18 @@ const updateEmailPreferences = async (req, res) => {
     await Promise.all([
       userModel.updateMany(filter, { $set: updates }),
       GoogleAuthUserModel.updateMany(filter, { $set: updates }),
+      ...(targetEmail
+        ? [
+            NewsletterSubscriberModel.updateMany(
+              { email: targetEmail },
+              {
+                $set: unsubscribed
+                  ? { status: "UNSUBSCRIBED", unsubscribedAt: now }
+                  : { status: "SUBSCRIBED", unsubscribedAt: null },
+              }
+            ),
+          ]
+        : []),
     ]);
 
     return res.status(200).json({
@@ -958,6 +1136,7 @@ module.exports = {
   sendSelectedAnnouncements,
   getAnnouncementLogs,
   getUnsubscribedUsers,
+  getGuestSubscribers,
   handleUnsubscribeByToken,
   getEmailPreferences,
   updateEmailPreferences,

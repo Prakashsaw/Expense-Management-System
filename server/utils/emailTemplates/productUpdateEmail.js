@@ -4,6 +4,27 @@ const CLIENT_URL = require("../baseURL");
 const FEATURE_HIGHLIGHTS = [
   {
     badge: "AI NEW",
+    badgeBg: "#e0e7ff",
+    badgeColor: "#4338ca",
+    title: "Bank Statement PDF Auto-Parser (In-Memory & De-Duplicated)",
+    desc: "Upload HDFC, SBI, ICICI, Axis, or Kotak statement PDFs — including password-protected PDFs — processed strictly in memory (never stored!) with automatic duplicate detection, UPI cleanup, and bulk import preview.",
+  },
+  {
+    badge: "AI NEW",
+    badgeBg: "#dbeafe",
+    badgeColor: "#1d4ed8",
+    title: "Ask ExpensePro — Read-Only AI Finance Chat",
+    desc: "Ask natural questions like \"How much did I spend on food last 3 months?\" or \"Combine today and yesterday\" for instant answers with inline KPI cards, charts & live currency conversion — plus saved chat history with Pin/Unpin, date groups, and smart follow-up tips. Strictly read-only, zero PII sent.",
+  },
+  {
+    badge: "AI NEW",
+    badgeBg: "#ccfbf1",
+    badgeColor: "#0f766e",
+    title: "UPI Merchant Cleaner & 3-Tier Auto-Categorizer",
+    desc: "Automatically transforms messy UPI/bank narrations (like UPI/DR/4298/ZOMATO.OKAXIS) into clean merchants and categories across CSV/Excel import and Add Transaction — learning your fixes permanently.",
+  },
+  {
+    badge: "AI NEW",
     badgeBg: "#dcfce7",
     badgeColor: "#047857",
     title: "AI Receipt & Invoice Scanner (OCR + Group Item Split)",
@@ -104,20 +125,20 @@ const FEATURE_HIGHLIGHTS = [
 
 const UPCOMING_FEATURES = [
   {
-    title: "AI Smart Entry (Voice & Natural Language)",
-    desc: "Type or speak \"Spent ₹240 on Zomato lunch yesterday\" to auto-fill amount, category, date, and reference in seconds.",
+    title: "Pricing Plans & Family Subscription Tiers",
+    desc: "Transparent Free, Plus, Family, and Pro plans tailored for individuals, households, and freelancers.",
   },
   {
-    title: "AI Receipt & Bill Scanner (OCR)",
-    desc: "Snap a bill or restaurant receipt to extract totals & line items automatically — even for splitting items in Group Expenses.",
+    title: "Monthly Financial Report Card",
+    desc: "Automated 1st-of-month email & push digest summarizing savings rate, top categories, spikes, and goal ETAs.",
   },
   {
     title: "WhatsApp Expense Logging Bot",
     desc: "Log expenses, send receipt photos, and check monthly balance summaries directly from WhatsApp.",
   },
   {
-    title: "Monthly Financial Report Card",
-    desc: "Automated 1st-of-month email & push digest summarizing savings rate, top categories, spikes, and goal ETAs.",
+    title: "Household / Shared Family Mode",
+    desc: "Share selected wallets, budgets, and goals with family members while keeping personal accounts private.",
   },
 ];
 
@@ -131,7 +152,7 @@ const productUpdateEmail = ({
   const trimmedIntro = String(customIntro || "").trim();
   const introText = trimmedIntro
     ? escapeHtml(trimmedIntro).replace(/\n/g, "<br />")
-    : "We&rsquo;ve shipped our biggest upgrade to <strong>ExpensePro</strong> yet — including an <strong>installable mobile app (PWA)</strong>, <strong>free lock-screen Push Alerts</strong>, <strong>live Multi-Currency conversion</strong>, <strong>Recurring auto-entries</strong>, <strong>Smart Audit</strong>, and <strong>1-tap UPI QR settlements</strong>.";
+    : "We&rsquo;ve shipped our biggest upgrade to <strong>ExpensePro</strong> yet — featuring <strong>ExpensePro AI</strong> (read-only finance chat with saved history, voice smart entry, receipt OCR &amp; UPI auto-categorization), plus an <strong>installable mobile app (PWA)</strong>, <strong>free Push Alerts</strong>, <strong>live Multi-Currency conversion</strong>, <strong>Mutual Fund/SIP tracking</strong>, <strong>Debt Planner</strong>, and <strong>1-tap UPI QR settlements</strong>.";
 
   const testBanner = isTest
     ? `<div style="background:#fef3c7;border:1px solid #f59e0b;border-radius:8px;padding:10px 14px;margin-bottom:16px;font-size:12.5px;color:#92400e;">

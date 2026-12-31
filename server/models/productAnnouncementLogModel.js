@@ -24,7 +24,7 @@ const productAnnouncementLogSchema = new mongoose.Schema(
     },
     authProvider: {
       type: String,
-      enum: ["EMAIL", "GOOGLE", "MANUAL"],
+      enum: ["EMAIL", "GOOGLE", "MANUAL", "SUBSCRIBER"],
       default: "EMAIL",
     },
     sendType: {

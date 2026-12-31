@@ -11,6 +11,7 @@ import {
   Button,
   Tag,
   Empty,
+  Checkbox,
 } from "antd";
 import {
   UnorderedListOutlined,
@@ -39,6 +40,7 @@ import ErrorAlert from "../components/common/ErrorAlert";
 import AdvancedSearchModal from "../components/common/AdvancedSearchModal";
 import AiSmartEntryBar from "../components/common/AiSmartEntryBar";
 import ReceiptScannerBar from "../components/common/ReceiptScannerBar";
+import BankStatementImportModal from "../components/common/BankStatementImportModal";
 import "../components/common/AiAssistSwitcher.css";
 import { getIconComponent } from "../utils/categoryIcons";
 import { useCurrency } from "../contexts/CurrencyContext";
@@ -183,12 +185,20 @@ const HomePage = () => {
   const [isAdvancedSearch, setIsAdvancedSearch] = useState(false);
   const [searchLoading, setSearchLoading] = useState(false);
   const [importModalVisible, setImportModalVisible] = useState(false);
+  const [pdfImportModalVisible, setPdfImportModalVisible] = useState(false);
   const [importPreviewRows, setImportPreviewRows] = useState([]);
   const [importing, setImporting] = useState(false);
+  const [cleaningImport, setCleaningImport] = useState(false);
+  const [importStats, setImportStats] = useState(null);
+  const [rememberEdits, setRememberEdits] = useState(true);
+  const [showRulesPanel, setShowRulesPanel] = useState(false);
+  const [merchantRules, setMerchantRules] = useState([]);
+  const [cleaningSingleRef, setCleaningSingleRef] = useState(false);
   const [accounts, setAccounts] = useState([]);
   const [focusSmartEntry, setFocusSmartEntry] = useState(false);
   const [activeAiTool, setActiveAiTool] = useState(null); // null | "smart" | "receipt"
   const [form] = Form.useForm();
+  const watchedRefrence = Form.useWatch("refrence", form);
 
   const { request, loading } = useApiWithMessage();
   const { allCategories, categoryMap } = useCategories();
@@ -216,6 +226,20 @@ const HomePage = () => {
     const wantsNew = searchParams.get("new") === "1";
     const wantsSmart = searchParams.get("smartEntry") === "1";
     const wantsScan = searchParams.get("scanReceipt") === "1";
+    const wantsImport = searchParams.get("import") === "1";
+    const wantsImportPdf = searchParams.get("importPdf") === "1";
+    if (wantsImportPdf) {
+      setPdfImportModalVisible(true);
+      searchParams.delete("importPdf");
+      setSearchParams(searchParams, { replace: true });
+      return;
+    }
+    if (wantsImport) {
+      setImportModalVisible(true);
+      searchParams.delete("import");
+      setSearchParams(searchParams, { replace: true });
+      return;
+    }
     if (wantsNew || wantsSmart || wantsScan) {
       setEditable(null);
       form.resetFields();
@@ -699,6 +723,7 @@ const HomePage = () => {
   const handleImportFile = useCallback((e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setImportStats(null);
     const reader = new FileReader();
     reader.onload = (evt) => {
       try {
@@ -714,19 +739,40 @@ const HomePage = () => {
               }
               return "";
             };
+            const debit = parseFloat(String(get("debit", "withdrawal") || "").replace(/[^0-9.-]/g, ""));
+            const credit = parseFloat(String(get("credit", "deposit") || "").replace(/[^0-9.-]/g, ""));
+            let amount = get("amount");
+            let type = String(get("type") || "").trim();
+            if (!amount && Number.isFinite(debit) && debit > 0) {
+              amount = debit;
+              type = type || "Expense";
+            } else if (!amount && Number.isFinite(credit) && credit > 0) {
+              amount = credit;
+              type = type || "Income";
+            }
+            const normalizedType = /income|credit|cr\b/i.test(type) ? "Income" : "Expense";
+            const rawRef = String(
+              get("ref", "narration", "particular", "merchant", "payee", "desc", "note") || ""
+            ).trim();
+            const rawCat = String(get("category") || "").trim();
             return {
               date: get("date"),
-              amount: get("amount"),
-              type: get("type"),
-              category: get("category"),
-              reference: get("ref"),
-              description: get("desc") || get("note"),
+              amount,
+              type: normalizedType,
+              category: rawCat || (normalizedType === "Income" ? "Income in Other" : "Expense in Other"),
+              reference: rawRef,
+              rawReference: rawRef,
+              description: String(get("desc", "note", "narration", "particular") || rawRef || "").trim(),
+              cleanSource: null,
+              editedByUser: false,
             };
           })
-          .filter((r) => r.amount && r.type && r.category && r.date);
-        setImportPreviewRows(normalized);
+          .filter((r) => r.amount && r.date);
+        setImportPreviewRows(normalized.slice(0, 100));
         if (normalized.length === 0) {
-          message.warning("No valid rows found. Include columns: date, amount, type, category.");
+          message.warning("No valid rows found. Include at least date and amount columns.");
+        } else if (normalized.length > 100) {
+          message.info("Loaded first 100 rows for safe cleanup & import.");
         }
       } catch {
         message.error("Could not parse file. Please upload a valid CSV or Excel file.");
@@ -735,25 +781,173 @@ const HomePage = () => {
     reader.readAsArrayBuffer(file);
   }, []);
 
+  const loadMerchantRules = useCallback(async () => {
+    const res = await request(
+      { url: "/api/v1/ai/merchant-rules", method: "GET", requiresAuth: true },
+      { showSuccess: false, showError: false }
+    );
+    if (!res.error && Array.isArray(res.data?.rules)) {
+      setMerchantRules(res.data.rules);
+    }
+  }, [request]);
+
+  const handleDeleteMerchantRule = useCallback(
+    async (id) => {
+      const res = await request(
+        { url: `/api/v1/ai/merchant-rules/${id}`, method: "DELETE", requiresAuth: true },
+        { showSuccess: true, showError: true }
+      );
+      if (!res.error) {
+        setMerchantRules((prev) => prev.filter((r) => r._id !== id));
+      }
+    },
+    [request]
+  );
+
+  const handleCleanImportRows = useCallback(async () => {
+    if (!importPreviewRows.length) return;
+    setCleaningImport(true);
+    const categoriesPayload = allCategories.map((c) => ({
+      name: c.name,
+      type: c.type || "Both",
+    }));
+    const res = await request(
+      {
+        url: "/api/v1/ai/clean-merchants",
+        method: "POST",
+        data: {
+          items: importPreviewRows.map((r) => ({
+            text: r.rawReference || r.reference || r.description,
+            type: r.type,
+          })),
+          categories: categoriesPayload,
+        },
+        requiresAuth: true,
+      },
+      { showSuccess: false, showError: true }
+    );
+    setCleaningImport(false);
+    if (!res.error && Array.isArray(res.data?.results)) {
+      setImportStats(res.data.stats || null);
+      setImportPreviewRows((prev) =>
+        prev.map((row, idx) => {
+          const cleaned = res.data.results[idx];
+          if (!cleaned) return row;
+          return {
+            ...row,
+            reference: cleaned.cleanMerchant || row.reference,
+            category: cleaned.category || row.category,
+            type: cleaned.type || row.type,
+            cleanSource: cleaned.source || "cleaned",
+            editedByUser: false,
+          };
+        })
+      );
+      const hitRate = res.data.stats?.cacheHitRate ?? 0;
+      message.success(
+        `Cleaned ${res.data.results.length} row(s) — ${hitRate}% instant local match!`
+      );
+    }
+  }, [importPreviewRows, allCategories, request]);
+
+  const handleInlineCleanReference = useCallback(async () => {
+    const rawText = String(form.getFieldValue("refrence") || "").trim();
+    if (rawText.length < 3) {
+      message.info("Type a merchant or UPI narration first.");
+      return;
+    }
+    setCleaningSingleRef(true);
+    const currentType = form.getFieldValue("type");
+    const categoriesPayload = allCategories.map((c) => ({
+      name: c.name,
+      type: c.type || "Both",
+    }));
+    const res = await request(
+      {
+        url: "/api/v1/ai/clean-merchants",
+        method: "POST",
+        data: {
+          items: [{ text: rawText, type: currentType || undefined }],
+          categories: categoriesPayload,
+        },
+        requiresAuth: true,
+      },
+      { showSuccess: false, showError: true }
+    );
+    setCleaningSingleRef(false);
+    const out = res?.data?.results?.[0];
+    if (!res.error && out) {
+      form.setFieldsValue({
+        refrence: out.cleanMerchant || rawText,
+        type: currentType || out.type,
+        category: out.category,
+      });
+      if (!form.getFieldValue("description")) {
+        form.setFieldsValue({ description: out.cleanMerchant || rawText });
+      }
+      const badge =
+        out.source === "learned"
+          ? "Learned Rule"
+          : out.source === "dictionary"
+            ? "Instant Match"
+            : out.source === "ai"
+              ? "ExpensePro AI"
+              : "Cleaned";
+      message.success(`Cleaned to "${out.cleanMerchant}" (${out.category}) • ${badge}`);
+    }
+  }, [form, allCategories, request]);
+
   const confirmBulkImport = useCallback(async () => {
     if (!importPreviewRows.length) return;
     setImporting(true);
+    const payloadRows = importPreviewRows.map((r) => ({
+      date: r.date,
+      amount: r.amount,
+      type: r.type,
+      category: r.category,
+      reference: r.reference || r.rawReference || "CSV Import",
+      description: r.description || r.reference || r.category,
+    }));
     const result = await request(
       {
         url: "/api/v1/transections/bulk-import",
         method: "POST",
-        data: { transactions: importPreviewRows },
+        data: { transactions: payloadRows },
         requiresAuth: true,
       },
       { showSuccess: true, showError: true }
     );
     setImporting(false);
     if (!result.error) {
+      // Save user-edited merchant fixes into personal rules for future $0 matches
+      if (rememberEdits) {
+        const editedRows = importPreviewRows
+          .filter((r) => r.editedByUser && r.rawReference && r.reference && r.category)
+          .slice(0, 15);
+        for (const r of editedRows) {
+          request(
+            {
+              url: "/api/v1/ai/merchant-rules",
+              method: "POST",
+              data: {
+                rawText: r.rawReference,
+                cleanMerchant: r.reference,
+                category: r.category,
+                type: r.type,
+              },
+              requiresAuth: true,
+            },
+            { showSuccess: false, showError: false }
+          );
+        }
+      }
       setImportModalVisible(false);
       setImportPreviewRows([]);
+      setImportStats(null);
+      setShowRulesPanel(false);
       getAllTransactions();
     }
-  }, [importPreviewRows, request, getAllTransactions]);
+  }, [importPreviewRows, rememberEdits, request, getAllTransactions]);
 
   return (
     <Layout>
@@ -886,6 +1080,14 @@ const HomePage = () => {
               title="Import CSV or Excel"
             >
               <UploadOutlined /> Import
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setPdfImportModalVisible(true)}
+              title="Import HDFC, SBI, ICICI, Axis or Kotak Bank Statement PDF"
+            >
+              <FilePdfOutlined /> Import PDF
             </button>
             <button
               type="button"
@@ -1191,9 +1393,25 @@ const HomePage = () => {
               <Input
                 type="text"
                 size="large"
-                placeholder="Enter reference number or merchant name"
+                placeholder="Enter merchant, ref no., or UPI narration"
               />
             </Form.Item>
+            {String(watchedRefrence || "").trim().length >= 3 && (
+              <div className="upi-clean-bar" style={{ marginTop: -12, marginBottom: 14 }}>
+                <button
+                  type="button"
+                  className="upi-clean-btn"
+                  disabled={cleaningSingleRef}
+                  onClick={handleInlineCleanReference}
+                >
+                  <ThunderboltOutlined />
+                  {cleaningSingleRef ? "Cleaning..." : "Clean UPI & Suggest Category"}
+                </button>
+                <span style={{ fontSize: "0.7rem", color: "var(--text-secondary)" }}>
+                  Instant local rules + ExpensePro AI
+                </span>
+              </div>
+            )}
 
             <Form.Item
               label="Description"
@@ -1307,13 +1525,15 @@ const HomePage = () => {
           loading={searchLoading}
         />
 
-        {/* CSV / Excel Bulk Import Modal */}
+        {/* CSV / Excel Bulk Import Modal (+ Feature 2.3 UPI Cleaner & Auto-Categorizer) */}
         <Modal
           title="Import Transactions (CSV / Excel)"
           open={importModalVisible}
           onCancel={() => {
             setImportModalVisible(false);
             setImportPreviewRows([]);
+            setImportStats(null);
+            setShowRulesPanel(false);
           }}
           footer={[
             <Button
@@ -1321,6 +1541,8 @@ const HomePage = () => {
               onClick={() => {
                 setImportModalVisible(false);
                 setImportPreviewRows([]);
+                setImportStats(null);
+                setShowRulesPanel(false);
               }}
             >
               Cancel
@@ -1335,40 +1557,186 @@ const HomePage = () => {
               Import {importPreviewRows.length > 0 ? `${importPreviewRows.length} Row(s)` : ""}
             </Button>,
           ]}
-          width={680}
+          width={860}
         >
-          <p style={{ color: "var(--text-secondary)", fontSize: "0.88rem" }}>
-            Upload a <code>.csv</code> or <code>.xlsx</code> file containing columns:{" "}
-            <strong>date, amount, type (Income/Expense), category</strong> (optional:{" "}
-            <em>reference, description</em>).
+          <p style={{ color: "var(--text-secondary)", fontSize: "0.86rem", marginBottom: 10 }}>
+            Upload a <code>.csv</code> or <code>.xlsx</code> file (e.g. bank/UPI statement export). Minimum columns:{" "}
+            <strong>date, amount</strong> (or debit/credit). Optional:{" "}
+            <em>type, category, reference/narration, description</em>.
           </p>
-          <input
-            type="file"
-            accept=".csv,.xlsx,.xls"
-            onChange={handleImportFile}
-            style={{ marginBottom: 16 }}
-          />
-          {importPreviewRows.length > 0 && (
-            <Table
-              dataSource={importPreviewRows.slice(0, 5)}
-              rowKey={(_, i) => i}
-              pagination={false}
-              size="small"
-              columns={[
-                { title: "Date", dataIndex: "date" },
-                { title: "Amount", dataIndex: "amount" },
-                { title: "Type", dataIndex: "type" },
-                { title: "Category", dataIndex: "category" },
-                { title: "Reference", dataIndex: "reference" },
-              ]}
-              footer={() =>
-                importPreviewRows.length > 5
-                  ? `Showing first 5 of ${importPreviewRows.length} valid rows`
-                  : `${importPreviewRows.length} valid row(s) ready to import`
-              }
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10, marginBottom: 12 }}>
+            <input
+              type="file"
+              accept=".csv,.xlsx,.xls"
+              onChange={handleImportFile}
             />
+            <Button
+              size="small"
+              onClick={() => {
+                const next = !showRulesPanel;
+                setShowRulesPanel(next);
+                if (next) loadMerchantRules();
+              }}
+            >
+              {showRulesPanel ? "Hide Learned Rules" : "Manage Learned Rules"}
+            </Button>
+          </div>
+
+          {showRulesPanel && (
+            <div className="import-rules-list">
+              {merchantRules.length === 0 ? (
+                <div style={{ fontSize: "0.78rem", color: "var(--text-secondary)", textAlign: "center", padding: 8 }}>
+                  No saved merchant rules yet. Edit any cleaned row below and import to teach ExpensePro!
+                </div>
+              ) : (
+                merchantRules.map((rule) => (
+                  <div key={rule._id} className="import-rule-row">
+                    <div style={{ minWidth: 0 }}>
+                      <strong>{rule.cleanMerchant}</strong>{" "}
+                      <span style={{ color: "var(--text-secondary)" }}>({rule.rawKey})</span>
+                      <div style={{ fontSize: "0.72rem", color: "var(--text-secondary)" }}>
+                        {rule.type} • {rule.category} • used {rule.hitCount}×
+                      </div>
+                    </div>
+                    <Button
+                      size="small"
+                      danger
+                      type="text"
+                      icon={<DeleteOutlined />}
+                      onClick={() => handleDeleteMerchantRule(rule._id)}
+                    />
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+
+          {importPreviewRows.length > 0 && (
+            <>
+              <div className="import-clean-toolbar">
+                <Button
+                  type="primary"
+                  ghost
+                  icon={<ThunderboltOutlined />}
+                  loading={cleaningImport}
+                  onClick={handleCleanImportRows}
+                >
+                  Clean &amp; Auto-Categorize (ExpensePro AI)
+                </Button>
+                <div className="import-clean-stats">
+                  {importStats ? (
+                    <>
+                      <Tag color="green">{importStats.cacheHitRate}% Instant Local Match</Tag>
+                      {importStats.learnedCount > 0 && <Tag color="purple">Learned: {importStats.learnedCount}</Tag>}
+                      {importStats.dictionaryCount > 0 && <Tag color="cyan">Instant: {importStats.dictionaryCount}</Tag>}
+                      {importStats.aiCount > 0 && <Tag color="blue">AI: {importStats.aiCount}</Tag>}
+                    </>
+                  ) : (
+                    <span style={{ color: "var(--text-secondary)" }}>
+                      Auto-cleans messy UPI narrations &amp; predicts categories before import
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div style={{ overflowX: "auto" }}>
+                <Table
+                  dataSource={importPreviewRows.slice(0, 12)}
+                  rowKey={(_, i) => i}
+                  pagination={false}
+                  size="small"
+                  scroll={{ x: 640 }}
+                  columns={[
+                    { title: "Date", dataIndex: "date", width: 100 },
+                    { title: "Amount", dataIndex: "amount", width: 85 },
+                    {
+                      title: "Reference / Merchant",
+                      dataIndex: "reference",
+                      width: 190,
+                      render: (val, _, idx) => (
+                        <Input
+                          size="small"
+                          value={val}
+                          onChange={(e) => {
+                            const nextVal = e.target.value;
+                            setImportPreviewRows((prev) =>
+                              prev.map((row, rIdx) =>
+                                rIdx === idx ? { ...row, reference: nextVal, editedByUser: true } : row
+                              )
+                            );
+                          }}
+                        />
+                      ),
+                    },
+                    {
+                      title: "Category",
+                      dataIndex: "category",
+                      width: 185,
+                      render: (val, record, idx) => (
+                        <Select
+                          size="small"
+                          style={{ width: "100%" }}
+                          value={val}
+                          onChange={(nextCat) => {
+                            setImportPreviewRows((prev) =>
+                              prev.map((row, rIdx) =>
+                                rIdx === idx ? { ...row, category: nextCat, editedByUser: true } : row
+                              )
+                            );
+                          }}
+                        >
+                          {allCategories
+                            .filter((c) => !c.type || c.type === "Both" || c.type === record.type)
+                            .map((c) => (
+                              <Select.Option key={c.name} value={c.name}>
+                                {c.name}
+                              </Select.Option>
+                            ))}
+                        </Select>
+                      ),
+                    },
+                    {
+                      title: "Match",
+                      dataIndex: "cleanSource",
+                      width: 85,
+                      render: (src) => {
+                        if (!src) return <Tag>Raw</Tag>;
+                        const meta = {
+                          learned: { color: "purple", label: "Learned" },
+                          dictionary: { color: "green", label: "Instant" },
+                          ai: { color: "blue", label: "AI" },
+                          cleaned: { color: "default", label: "Cleaned" },
+                        }[src] || { color: "default", label: src };
+                        return <Tag color={meta.color}>{meta.label}</Tag>;
+                      },
+                    },
+                  ]}
+                  footer={() => (
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+                      <span>
+                        {importPreviewRows.length > 12
+                          ? `Showing first 12 of ${importPreviewRows.length} row(s) — all will be cleaned & imported`
+                          : `${importPreviewRows.length} row(s) ready to import`}
+                      </span>
+                      <Checkbox
+                        checked={rememberEdits}
+                        onChange={(e) => setRememberEdits(e.target.checked)}
+                      >
+                        Remember my category edits for future imports
+                      </Checkbox>
+                    </div>
+                  )}
+                />
+              </div>
+            </>
           )}
         </Modal>
+        <BankStatementImportModal
+          open={pdfImportModalVisible}
+          onClose={() => setPdfImportModalVisible(false)}
+          allCategories={allCategories}
+          onImported={getAllTransactions}
+        />
       </div>
     </Layout>
   );

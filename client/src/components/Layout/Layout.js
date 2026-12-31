@@ -8,6 +8,7 @@ import Footer from "./Footer";
 import Header from "./Header";
 import Sidebar from "./Sidebar";
 import CommandPalette from "../common/CommandPalette";
+import AskExpenseProDrawer, { AskExpenseProFab } from "../common/AskExpenseProDrawer";
 import "./Layout.css";
 
 const BREADCRUMB_ROUTES = [
@@ -73,6 +74,7 @@ const Layout = ({ children, className = "" }) => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [isLogoutModalVisible, setIsLogoutModalVisible] = useState(false);
   const [cmdkOpen, setCmdkOpen] = useState(false);
+  const [askAiOpen, setAskAiOpen] = useState(false);
   const [featureFlags, setFeatureFlags] = useState({
     allowNewRegistrations: true,
     maintenanceMode: false,
@@ -141,6 +143,13 @@ const Layout = ({ children, className = "" }) => {
     };
     window.addEventListener("keydown", handleShortcut);
     return () => window.removeEventListener("keydown", handleShortcut);
+  }, []);
+
+  // Global custom event so Command Palette / pages can open Ask ExpensePro anywhere
+  useEffect(() => {
+    const openAsk = () => setAskAiOpen(true);
+    window.addEventListener("expensepro:open-ask-ai", openAsk);
+    return () => window.removeEventListener("expensepro:open-ask-ai", openAsk);
   }, []);
 
   useEffect(() => {
@@ -299,6 +308,12 @@ const Layout = ({ children, className = "" }) => {
 
       <Footer />
       <CommandPalette open={cmdkOpen} onClose={() => setCmdkOpen(false)} />
+      {location.pathname.startsWith("/user") && (
+        <>
+          <AskExpenseProFab onClick={() => setAskAiOpen(true)} />
+          <AskExpenseProDrawer open={askAiOpen} onClose={() => setAskAiOpen(false)} />
+        </>
+      )}
 
       {/* Logout Confirmation Modal */}
       <Modal

@@ -16,6 +16,7 @@ import AboutUs from "../../pages/UserDetails/AboutUs";
 import FAQ from "../../pages/FAQ/FAQ";
 import ContactUs from "../../pages/UserDetails/ContactUs";
 import GoogleSignInPrompt from "../common/GoogleSignInPrompt";
+import NewsletterSubscribeCard from "../common/NewsletterSubscribeCard";
 import "./Home.css";
 import homepageImg from "../../../src/Images/homepage-img.png";
 
@@ -144,6 +145,9 @@ const Home = () => {
           <section id="contact" className="home-embedded-section">
             <ContactUs embedded />
           </section>
+
+          {/* Public Announcement / Newsletter Subscribe */}
+          <NewsletterSubscribeCard source="LANDING_PAGE" />
 
           {/* Bottom Call-To-Action Banner */}
           <section className="bottom-cta-section">

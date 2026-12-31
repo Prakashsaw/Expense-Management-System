@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef } from "react";
 import axios from "axios";
 import { message } from "antd";
 import { BASE_URL } from "../utils/baseURL";
@@ -12,6 +12,8 @@ export const useApi = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const { getAuthHeaders } = useAuth();
+  const getAuthHeadersRef = useRef(getAuthHeaders);
+  getAuthHeadersRef.current = getAuthHeaders;
 
   const request = useCallback(
     async (config) => {
@@ -20,7 +22,7 @@ export const useApi = () => {
 
       try {
         const headers = config.requiresAuth
-          ? { ...getAuthHeaders(), ...(config.headers || {}) }
+          ? { ...getAuthHeadersRef.current(), ...(config.headers || {}) }
           : config.headers || {};
 
         const response = await axios({
@@ -38,7 +40,7 @@ export const useApi = () => {
         return { data: null, error: errorMessage };
       }
     },
-    [getAuthHeaders]
+    []
   );
 
   const clearError = useCallback(() => {

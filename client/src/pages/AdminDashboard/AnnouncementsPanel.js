@@ -41,6 +41,9 @@ const AnnouncementsPanel = ({ getAdminSession, onUnauthorized }) => {
     sentToday: 0,
     remainingToday: 50,
     totalUniqueVerified: 0,
+    guestSubscribersCount: 0,
+    convertedSubscribersCount: 0,
+    unsubscribedGuestsCount: 0,
     eligibleCount: 0,
     onCooldownCount: 0,
     unsubscribedCount: 0,
@@ -65,6 +68,40 @@ const AnnouncementsPanel = ({ getAdminSession, onUnauthorized }) => {
   const [unsubLoading, setUnsubLoading] = useState(false);
   const [unsubSearch, setUnsubSearch] = useState("");
   const unsubCardRef = useRef(null);
+
+  const [guestSubscribers, setGuestSubscribers] = useState([]);
+  const [guestLoading, setGuestLoading] = useState(false);
+  const [guestSearch, setGuestSearch] = useState("");
+  const [guestMeta, setGuestMeta] = useState({ convertedCount: 0, totalActiveSubscribers: 0 });
+  const guestCardRef = useRef(null);
+
+  const fetchGuestSubscribers = useCallback(async () => {
+    const admin = getAdminSession();
+    if (!admin) return onUnauthorized();
+    try {
+      setGuestLoading(true);
+      const { data } = await axios.get(
+        `${BASE_URL}/api/v1/admin/announcements/guest-subscribers`,
+        { headers: { Authorization: `Bearer ${admin.token}` } }
+      );
+      if (data.status === "success") {
+        setGuestSubscribers(data.subscribers || []);
+        setGuestMeta({
+          convertedCount: data.convertedCount || 0,
+          totalActiveSubscribers: data.totalActiveSubscribers || 0,
+        });
+      }
+    } catch (error) {
+      if (error.response?.status === 401) onUnauthorized();
+      else {
+        message.error(
+          getResponseError(error) || "Failed to load guest subscribers."
+        );
+      }
+    } finally {
+      setGuestLoading(false);
+    }
+  }, [getAdminSession, onUnauthorized]);
 
   const fetchUnsubscribedUsers = useCallback(async () => {
     const admin = getAdminSession();
@@ -125,12 +162,28 @@ const AnnouncementsPanel = ({ getAdminSession, onUnauthorized }) => {
   useEffect(() => {
     fetchStats();
     fetchUnsubscribedUsers();
-  }, [fetchStats, fetchUnsubscribedUsers]);
+    fetchGuestSubscribers();
+  }, [fetchStats, fetchUnsubscribedUsers, fetchGuestSubscribers]);
 
   const handleRefreshAll = () => {
     fetchStats();
     fetchUnsubscribedUsers();
+    fetchGuestSubscribers();
   };
+
+  const scrollToGuestSubscribers = () => {
+    if (guestCardRef.current) {
+      guestCardRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  };
+
+  const filteredGuestSubscribers = useMemo(() => {
+    const q = guestSearch.trim().toLowerCase();
+    if (!q) return guestSubscribers;
+    return guestSubscribers.filter((g) =>
+      [g.email, g.source].some((v) => String(v || "").toLowerCase().includes(q))
+    );
+  }, [guestSubscribers, guestSearch]);
 
   const scrollToUnsubscribed = () => {
     if (unsubCardRef.current) {
@@ -299,8 +352,20 @@ const AnnouncementsPanel = ({ getAdminSession, onUnauthorized }) => {
       title: "Provider",
       dataIndex: "authProvider",
       key: "authProvider",
-      width: 95,
-      render: (p) => <Tag color={p === "GOOGLE" ? "blue" : "default"}>{p}</Tag>,
+      width: 110,
+      render: (p) => (
+        <Tag
+          color={
+            p === "GOOGLE"
+              ? "blue"
+              : p === "SUBSCRIBER"
+                ? "cyan"
+                : "default"
+          }
+        >
+          {p}
+        </Tag>
+      ),
     },
     {
       title: "Status",
@@ -351,7 +416,17 @@ const AnnouncementsPanel = ({ getAdminSession, onUnauthorized }) => {
       render: (_, r) => (
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
           {(r.authProviders || ["EMAIL"]).map((p) => (
-            <Tag key={p} color={p === "GOOGLE" ? "orange" : "purple"} style={{ margin: 0 }}>
+            <Tag
+              key={p}
+              color={
+                p === "GOOGLE"
+                  ? "orange"
+                  : p === "SUBSCRIBER"
+                    ? "cyan"
+                    : "purple"
+              }
+              style={{ margin: 0 }}
+            >
               {p}
             </Tag>
           ))}
@@ -445,7 +520,28 @@ const AnnouncementsPanel = ({ getAdminSession, onUnauthorized }) => {
             </span>
             <strong className="ann-kpi-value">{stats.eligibleCount}</strong>
             <span className="ann-kpi-sub">
-              of {stats.totalUniqueVerified} unique verified
+              {stats.totalUniqueVerified} registered + {stats.guestSubscribersCount || 0} guest
+            </span>
+          </div>
+          <div
+            className="ann-kpi-box clickable"
+            role="button"
+            tabIndex={0}
+            onClick={scrollToGuestSubscribers}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                scrollToGuestSubscribers();
+              }
+            }}
+            title="Click to jump to Guest Subscribers list"
+          >
+            <span className="ann-kpi-label">
+              <MailOutlined /> Guest Subscribers
+            </span>
+            <strong className="ann-kpi-value">{stats.guestSubscribersCount || 0}</strong>
+            <span className="ann-kpi-sub ann-kpi-link">
+              Not signed up yet &darr;
             </span>
           </div>
           <div className="ann-kpi-box warning">
@@ -593,6 +689,106 @@ const AnnouncementsPanel = ({ getAdminSession, onUnauthorized }) => {
           className="admin-users-table"
         />
       </Card>
+
+      {/* Guest Subscribers (Subscribed Only — Not Registered) */}
+      <div ref={guestCardRef}>
+        <Card className="users-table-card">
+          <div className="admin-table-toolbar">
+            <div>
+              <h3 className="ann-section-heading" style={{ margin: 0 }}>
+                <MailOutlined style={{ color: "#0d9488" }} /> Guest Subscribers — Not Registered (
+                {filteredGuestSubscribers.length}
+                {guestSearch.trim() ? ` of ${guestSubscribers.length}` : ""})
+              </h3>
+              <p className="ann-subtitle" style={{ marginTop: 4 }}>
+                Visitors who subscribed from the public landing page and have{" "}
+                <strong>not signed up</strong> for an ExpensePro account yet. They are
+                automatically included in announcement batches (respecting the 50/day cap &amp;{" "}
+                {stats.cooldownDays}-day cooldown).
+                {guestMeta.convertedCount > 0 && (
+                  <>
+                    {" "}
+                    <strong>{guestMeta.convertedCount}</strong> earlier subscriber
+                    {guestMeta.convertedCount === 1 ? " has" : "s have"} since registered!
+                  </>
+                )}
+              </p>
+            </div>
+            <div className="admin-toolbar-right">
+              <Input
+                placeholder="Search subscriber email..."
+                allowClear
+                value={guestSearch}
+                onChange={(e) => setGuestSearch(e.target.value)}
+                prefix={<SearchOutlined />}
+                style={{ width: 240 }}
+              />
+              <Button
+                icon={<ReloadOutlined />}
+                onClick={fetchGuestSubscribers}
+                loading={guestLoading}
+              >
+                Refresh
+              </Button>
+            </div>
+          </div>
+
+          <Table
+            columns={[
+              {
+                title: "Subscriber Email",
+                dataIndex: "email",
+                key: "email",
+                render: (email) => <strong>{email}</strong>,
+              },
+              {
+                title: "Source",
+                dataIndex: "source",
+                key: "source",
+                width: 145,
+                render: (src) => <Tag color="cyan">{src === "FOOTER" ? "Footer" : "Landing Page"}</Tag>,
+              },
+              {
+                title: "Subscribed On",
+                dataIndex: "subscribedAt",
+                key: "subscribedAt",
+                width: 165,
+                render: (dt) =>
+                  dt ? moment(dt).format("DD MMM YYYY, HH:mm") : "—",
+              },
+              {
+                title: "Next Batch",
+                key: "eligibleForNextBatch",
+                width: 135,
+                render: (_, r) =>
+                  r.eligibleForNextBatch ? (
+                    <Tag color="success">Eligible</Tag>
+                  ) : (
+                    <Tag color="warning">On Cooldown</Tag>
+                  ),
+              },
+            ]}
+            dataSource={filteredGuestSubscribers}
+            rowKey="_id"
+            loading={guestLoading}
+            scroll={{ x: 640 }}
+            pagination={{ pageSize: 8, showTotal: (t) => `${t} guest subscriber(s)` }}
+            locale={{
+              emptyText: (
+                <Empty
+                  image={Empty.PRESENTED_IMAGE_SIMPLE}
+                  description={
+                    guestSearch.trim()
+                      ? "No guest subscribers match your search."
+                      : "No non-registered guest subscribers yet."
+                  }
+                />
+              ),
+            }}
+            className="admin-users-table"
+          />
+        </Card>
+      </div>
 
       {/* Unsubscribed Users List */}
       <div ref={unsubCardRef}>

@@ -16,6 +16,8 @@ const DebtModel = require("../models/debtModel");
 const InvestmentHoldingModel = require("../models/investmentHoldingModel");
 const UserDailyActivityModel = require("../models/userDailyActivityModel");
 const AiUsageModel = require("../models/aiUsageModel");
+const AiChatSessionModel = require("../models/aiChatSessionModel");
+const MerchantRuleModel = require("../models/merchantRuleModel");
 const refreshTokenModel = require("../models/refreshTokenModel");
 const UserOTPModel = require("../models/userOTPModel");
 const UserPhoneNumberModel = require("../models/userPhoneNumberModel");
@@ -176,6 +178,8 @@ const executePermanentUserDeletion = async (expenseAppUserId) => {
     PushSubscriptionModel.deleteMany({ expenseAppUserId }),
     UserDailyActivityModel.deleteMany({ expenseAppUserId }),
     AiUsageModel.deleteMany({ expenseAppUserId }),
+    AiChatSessionModel.deleteMany({ expenseAppUserId }),
+    MerchantRuleModel.deleteMany({ expenseAppUserId }),
     AccountModel.deleteMany({ expenseAppUserId }),
     DebtModel.deleteMany({ expenseAppUserId }),
     InvestmentHoldingModel.deleteMany({ expenseAppUserId }),
