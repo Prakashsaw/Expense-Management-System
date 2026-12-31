@@ -55,11 +55,13 @@
 }
 
 .grp-kpi-value {
-  font-size: 1.55rem;
+  font-size: clamp(1rem, 1.7vw, 1.55rem);
   font-weight: 800;
   color: var(--text-primary);
   font-variant-numeric: tabular-nums;
-  line-height: 1.25;
+  line-height: 1.22;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .grp-kpi-value.owe {

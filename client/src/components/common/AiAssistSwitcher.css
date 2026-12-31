@@ -1,0 +1,203 @@
+/* ============================================
+   COMPACT EXPANDABLE AI ASSISTANT SWITCHER
+   Keeps Add Transaction & Group Expense modals short & clean
+   Nordic Trust Light & Dark Mode + Mobile Responsive
+   ============================================ */
+
+.ai-assist-wrap {
+  margin-bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ai-assist-bar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ai-assist-bar.single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ai-assist-trigger {
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(148, 163, 184, 0.38);
+  background: var(--bg-secondary, #f8fafc);
+  color: var(--text-primary, #0f172a);
+  cursor: pointer;
+  text-align: left;
+  transition:
+    border-color 160ms ease,
+    background 160ms ease,
+    box-shadow 160ms ease,
+    transform 120ms ease;
+}
+
+.dark-mode .ai-assist-trigger {
+  background: rgba(30, 41, 59, 0.55);
+  border-color: rgba(148, 163, 184, 0.24);
+  color: #e2e8f0;
+}
+
+.ai-assist-trigger:hover {
+  transform: translateY(-1px);
+}
+
+.ai-assist-trigger.smart:hover,
+.ai-assist-trigger.smart.active {
+  border-color: #2563eb;
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.1) 0%, rgba(59, 130, 246, 0.06) 100%);
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.16);
+}
+
+.dark-mode .ai-assist-trigger.smart:hover,
+.dark-mode .ai-assist-trigger.smart.active {
+  border-color: #60a5fa;
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.24) 0%, rgba(16, 185, 129, 0.1) 100%);
+}
+
+.ai-assist-trigger.receipt:hover,
+.ai-assist-trigger.receipt.active {
+  border-color: #10b981;
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.11) 0%, rgba(37, 99, 235, 0.05) 100%);
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.16);
+}
+
+.dark-mode .ai-assist-trigger.receipt:hover,
+.dark-mode .ai-assist-trigger.receipt.active {
+  border-color: #34d399;
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.22) 0%, rgba(37, 99, 235, 0.1) 100%);
+}
+
+.ai-assist-left {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  flex: 1;
+}
+
+.ai-assist-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.ai-assist-trigger.smart .ai-assist-icon {
+  background: rgba(37, 99, 235, 0.14);
+  color: #2563eb;
+}
+
+.dark-mode .ai-assist-trigger.smart .ai-assist-icon {
+  background: rgba(59, 130, 246, 0.22);
+  color: #93c5fd;
+}
+
+.ai-assist-trigger.receipt .ai-assist-icon {
+  background: rgba(16, 185, 129, 0.14);
+  color: #059669;
+}
+
+.dark-mode .ai-assist-trigger.receipt .ai-assist-icon {
+  background: rgba(16, 185, 129, 0.22);
+  color: #6ee7b7;
+}
+
+.ai-assist-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ai-assist-label {
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ai-assist-sub {
+  font-size: 0.69rem;
+  color: var(--text-secondary, #64748b);
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dark-mode .ai-assist-sub {
+  color: #94a3b8;
+}
+
+.ai-assist-chevron {
+  font-size: 10px;
+  color: var(--text-secondary, #64748b);
+  flex-shrink: 0;
+  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ai-assist-trigger.active .ai-assist-chevron {
+  transform: rotate(180deg);
+}
+
+.ai-assist-panel {
+  animation: aiAssistReveal 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ai-assist-panel > .ai-se-box,
+.ai-assist-panel > .rcpt-box {
+  margin-bottom: 0;
+}
+
+@keyframes aiAssistReveal {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media screen and (max-width: 480px) {
+  .ai-assist-bar {
+    gap: 7px;
+  }
+
+  .ai-assist-trigger {
+    padding: 8px 9px;
+    border-radius: 11px;
+  }
+
+  .ai-assist-icon {
+    width: 26px;
+    height: 26px;
+    font-size: 13px;
+    border-radius: 8px;
+  }
+
+  .ai-assist-label {
+    font-size: 0.74rem;
+  }
+
+  .ai-assist-sub {
+    font-size: 0.64rem;
+  }
+}

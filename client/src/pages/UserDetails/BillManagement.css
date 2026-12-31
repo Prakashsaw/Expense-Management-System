@@ -98,14 +98,18 @@
 
 .stat-info {
   flex: 1;
+  min-width: 0;
 }
 
 .stat-value {
-  font-size: 2rem;
+  font-size: clamp(1.15rem, 2.2vw, 2rem);
   font-weight: 700;
   color: var(--text-primary);
-  line-height: 1;
+  line-height: 1.15;
   margin-bottom: 0.25rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .stat-label {
@@ -355,7 +359,7 @@
   }
 
   .stat-value {
-    font-size: 1.5rem;
+    font-size: clamp(1.05rem, 4.2vw, 1.5rem);
   }
 
   .bill-filters .ant-space-item {

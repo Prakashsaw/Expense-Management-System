@@ -153,11 +153,14 @@
 .dark-mode .recurring-kpi-chip.slate { color: #94a3b8; }
 
 .recurring-kpi-val {
-  font-size: 1.45rem;
+  font-size: clamp(0.95rem, 1.6vw, 1.45rem);
   font-weight: 800;
+  line-height: 1.2;
   color: var(--text-primary, #0f172a);
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .recurring-kpi-val.positive,
@@ -519,7 +522,7 @@
   }
 
   .recurring-kpi-val {
-    font-size: 1.18rem;
+    font-size: clamp(0.9rem, 3.5vw, 1.18rem);
   }
 
   .recurring-search {

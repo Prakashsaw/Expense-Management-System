@@ -16,11 +16,15 @@ import {
   DollarOutlined,
   CheckCircleOutlined,
   ExclamationCircleOutlined,
+  ScanOutlined,
+  DownOutlined,
 } from "@ant-design/icons";
 import axios from "axios";
 import moment from "moment";
 import { BASE_URL } from "../../../utils/baseURL";
 import { getResponseError } from "../../../utils/getResponseError";
+import ReceiptScannerBar from "../../../components/common/ReceiptScannerBar";
+import "../../../components/common/AiAssistSwitcher.css";
 import {
   DEFAULT_EXPENSE_CATEGORIES,
   getCurrencySymbol,
@@ -45,6 +49,7 @@ const AddEditExpenseModal = ({
   const [form] = Form.useForm();
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState(null);
+  const [scannerOpen, setScannerOpen] = useState(false);
   const { preferredCurrency, fxRates } = useCurrency();
 
   const members = useMemo(
@@ -80,6 +85,7 @@ const AddEditExpenseModal = ({
   useEffect(() => {
     if (!open || !group) return;
     setErrorMsg(null);
+    setScannerOpen(false);
     const user = getCurrentUser();
     const myId = user?.expenseAppUserId || user?.user?.expenseAppUserId;
     const allIds = members.map((m) => m.expenseAppUserId);
@@ -371,6 +377,82 @@ const AddEditExpenseModal = ({
       )}
 
       <Form form={form} layout="vertical" onFinish={handleSubmit}>
+        {!editingExpense && (
+          <div className="ai-assist-wrap">
+            <div className="ai-assist-bar single">
+              <button
+                type="button"
+                className={`ai-assist-trigger receipt ${scannerOpen ? "active" : ""}`}
+                onClick={() => setScannerOpen((v) => !v)}
+                aria-expanded={scannerOpen}
+              >
+                <span className="ai-assist-left">
+                  <span className="ai-assist-icon">
+                    <ScanOutlined />
+                  </span>
+                  <span className="ai-assist-copy">
+                    <span className="ai-assist-label">AI Receipt Scanner &amp; Item Split</span>
+                    <span className="ai-assist-sub">
+                      Snap or upload a bill to auto-fill &amp; split dishes with tax
+                    </span>
+                  </span>
+                </span>
+                <DownOutlined className="ai-assist-chevron" />
+              </button>
+            </div>
+
+            {scannerOpen && (
+              <div className="ai-assist-panel">
+                <ReceiptScannerBar
+                  categories={DEFAULT_EXPENSE_CATEGORIES}
+                  members={members}
+                  isOpen={open && scannerOpen}
+                  onApplyDraft={(draft) => {
+                    if (!draft) return;
+                    const nextAmt =
+                      draft.total != null
+                        ? convertForUser && draft.currency === "INR"
+                          ? toInputAmount(draft.total, preferredCurrency, fxRates)
+                          : draft.total
+                        : undefined;
+                    if (nextAmt != null) setAmount(nextAmt);
+                    form.setFieldsValue({
+                      expenseName: draft.merchant || "Scanned Receipt",
+                      ...(nextAmt != null ? { amount: nextAmt } : {}),
+                      date: draft.date ? moment(draft.date, "YYYY-MM-DD") : moment(),
+                      description: draft.description || "",
+                      ...(DEFAULT_EXPENSE_CATEGORIES.includes(draft.category)
+                        ? { category: draft.category }
+                        : {}),
+                    });
+                  }}
+                  onApplyItemSplits={({ draft, splitMap, selectedIds: ids }) => {
+                    const targetAmt =
+                      draft?.total != null
+                        ? convertForUser && draft.currency === "INR"
+                          ? toInputAmount(draft.total, preferredCurrency, fxRates)
+                          : draft.total
+                        : amount;
+                    const convertedMap = {};
+                    Object.keys(splitMap || {}).forEach((uid) => {
+                      convertedMap[uid] =
+                        convertForUser && draft?.currency === "INR"
+                          ? toInputAmount(splitMap[uid], preferredCurrency, fxRates)
+                          : splitMap[uid];
+                    });
+                    setSplitMethod("Exact");
+                    setSelectedIds(ids);
+                    setCustomValues(convertedMap);
+                    if (targetAmt != null) {
+                      setAmount(targetAmt);
+                      form.setFieldsValue({ amount: targetAmt });
+                    }
+                  }}
+                />
+              </div>
+            )}
+          </div>
+        )}
         <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.5fr) minmax(0, 1fr)", gap: 12 }}>
           <Form.Item
             name="expenseName"

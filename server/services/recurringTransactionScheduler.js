@@ -4,6 +4,11 @@ const moment = require("moment");
 const crypto = require("crypto");
 const RecurringRuleModel = require("../models/recurringRuleModel");
 const transectionModel = require("../models/transectionModel");
+const {
+  recordSchedulerStart,
+  recordSchedulerSuccess,
+  recordSchedulerError,
+} = require("./schedulerHealthStore");
 
 const MAX_CATCHUP_CYCLES_PER_RUN = 12;
 
@@ -187,6 +192,7 @@ const processDueRecurringForUser = async (expenseAppUserId) => {
  * Scheduled job processing due recurring rules for all users.
  */
 const processAllDueRecurringRules = async () => {
+  const startedAt = recordSchedulerStart("recurringTransactionScheduler");
   try {
     if (mongoose.connection.readyState !== 1) {
       console.warn(
@@ -216,9 +222,14 @@ const processAllDueRecurringRules = async () => {
         `Recurring transactions check done: checked=${dueRules.length}, posted=${totalPosted}`
       );
     }
+    recordSchedulerSuccess("recurringTransactionScheduler", startedAt, {
+      checkedRules: dueRules.length,
+      posted: totalPosted,
+    });
     return totalPosted;
   } catch (err) {
     console.error("Recurring transactions scheduler error:", err.message);
+    recordSchedulerError("recurringTransactionScheduler", startedAt, err);
     return 0;
   }
 };

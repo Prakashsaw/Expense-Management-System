@@ -5,8 +5,8 @@
 }
 
 .user-profile-container {
-  max-width: 1040px;
-  margin: 0 auto;
+  width: 100%;
+  max-width: 100%;
   display: flex;
   flex-direction: column;
   gap: 18px;
@@ -491,9 +491,7 @@
 /* Responsive Design */
 @media screen and (max-width: 992px) {
   .user-profile-wrapper {
-    padding: 1.5rem;
-    padding-top: calc(1.5rem + 70px);
-    padding-bottom: 1.5rem;
+    padding: 0;
   }
 
   .user-profile-card .ant-card-body {
@@ -511,9 +509,7 @@
 
 @media screen and (max-width: 768px) {
   .user-profile-wrapper {
-    padding: 1rem;
-    padding-top: calc(1rem + 65px); /* Smaller header on mobile */
-    padding-bottom: 1rem;
+    padding: 0;
   }
 
   .user-profile-card .ant-card-body {
@@ -556,9 +552,7 @@
 
 @media screen and (max-width: 480px) {
   .user-profile-wrapper {
-    padding: 0.75rem;
-    padding-top: calc(0.75rem + 65px); /* Smaller header on mobile */
-    padding-bottom: 0.75rem;
+    padding: 0;
   }
 
   .user-profile-card .ant-card-body {

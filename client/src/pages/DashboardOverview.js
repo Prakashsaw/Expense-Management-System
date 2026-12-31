@@ -14,6 +14,7 @@ import {
   AreaChartOutlined,
   SyncOutlined,
   SafetyCertificateOutlined,
+  BankOutlined,
 } from "@ant-design/icons";
 import {
   ResponsiveContainer,
@@ -329,6 +330,13 @@ const DashboardOverview = () => {
           <button
             type="button"
             className="quick-action-chip"
+            onClick={() => navigate("/user/accounts")}
+          >
+            <BankOutlined /> Accounts
+          </button>
+          <button
+            type="button"
+            className="quick-action-chip"
             onClick={() => navigate("/user/insights")}
           >
             <SafetyCertificateOutlined /> Smart Audit
@@ -410,7 +418,12 @@ const DashboardOverview = () => {
                   {summary.totalIncome > 0 ? `${summary.savingsRate}%` : "0%"}
                 </div>
                 <span className="kpi-meta">
-                  {transactions.length} total transaction{transactions.length !== 1 ? "s" : ""}
+                  {(() => {
+                    const count = transactions.filter(
+                      (t) => t.type === "Income" || t.type === "Expense"
+                    ).length;
+                    return `${count} total transaction${count !== 1 ? "s" : ""}`;
+                  })()}
                 </span>
               </div>
             </section>

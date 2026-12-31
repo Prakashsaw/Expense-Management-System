@@ -48,7 +48,7 @@ const AnnouncementsPanel = ({ getAdminSession, onUnauthorized }) => {
   });
   const [batches, setBatches] = useState([]);
   const [subject, setSubject] = useState(
-    "Introducing the Upgraded ExpensePro — New Features & Modern UI"
+    "Big Update in ExpensePro: PWA, Push Alerts, Multi-Currency, UPI QR & More"
   );
   const [customIntro, setCustomIntro] = useState("");
   const [batchSize, setBatchSize] = useState(50);
@@ -501,7 +501,7 @@ const AnnouncementsPanel = ({ getAdminSession, onUnauthorized }) => {
               onChange={(e) => setSubject(e.target.value)}
               maxLength={160}
               showCount
-              placeholder="Introducing the Upgraded ExpensePro — New Features & Modern UI"
+              placeholder="Big Update in ExpensePro: PWA, Push Alerts, Multi-Currency, UPI QR & More"
               size="large"
             />
           </div>
@@ -517,7 +517,7 @@ const AnnouncementsPanel = ({ getAdminSession, onUnauthorized }) => {
               onChange={(e) => setCustomIntro(e.target.value)}
               maxLength={1000}
               showCount
-              placeholder="We've upgraded ExpensePro with a fresh modern UI, savings goals, bill reminders, group expense splitting, and stronger security..."
+              placeholder="We've shipped ExpensePro's biggest upgrade yet — installable PWA, free Web Push alerts, live Multi-Currency conversion, Recurring rules, Smart Audit, and 1-tap UPI QR settlements..."
             />
           </div>
 

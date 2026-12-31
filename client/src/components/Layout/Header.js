@@ -1,6 +1,6 @@
 import React from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Dropdown, Button } from "antd";
+import { Dropdown, Button, Tooltip } from "antd";
 import {
   MenuOutlined,
   PlusOutlined,
@@ -10,6 +10,7 @@ import {
   MenuFoldOutlined,
   MenuUnfoldOutlined,
   LogoutOutlined,
+  SearchOutlined,
 } from "@ant-design/icons";
 import ThemeToggle from "../common/ThemeToggle";
 import ProfileCircleIcon from "../common/ProfileCircleIcon";
@@ -28,7 +29,10 @@ const PAGE_META = [
   { match: "/faq", title: "FAQ", subtitle: "Answers to common questions" },
   { match: "/user/goals", title: "Savings Goals", subtitle: "Track targets and allocate your savings" },
   { match: "/user/recurring", title: "Recurring & Subscriptions", subtitle: "Automate rent, salary, SIPs & repeat entries" },
-  { match: "/user/insights", title: "Smart Audit", subtitle: "Duplicate entries & repeating subscription insights" },
+  { match: "/user/insights", title: "Smart Audit & Forecasts", subtitle: "Duplicates, subscriptions, burn-rate & spending spikes" },
+  { match: "/user/accounts", title: "Accounts & Net Worth", subtitle: "Banks, wallets, credit cards & internal transfers" },
+  { match: "/user/debt-planner", title: "Debt & EMI Planner", subtitle: "Snowball vs. Avalanche payoff & amortization schedules" },
+  { match: "/user/investments", title: "Mutual Funds & SIPs", subtitle: "Live daily AMFI NAV tracker powered by MFapi.in" },
   { match: "/terms-conditions", title: "Terms & Conditions", subtitle: "Service terms and usage guidelines" },
   { match: "/privacy-policy", title: "Privacy Policy", subtitle: "How we protect your personal data" },
   { match: "/user", title: "Dashboard", subtitle: "Your financial overview at a glance" },
@@ -40,6 +44,7 @@ const Header = ({
   onToggleCollapse,
   onOpenMobile,
   onLogoutClick,
+  onOpenCommandPalette,
 }) => {
   const location = useLocation();
   const navigate = useNavigate();
@@ -104,14 +109,38 @@ const Header = ({
       </div>
 
       <div className="topbar-right">
-        <Button
-          type="primary"
-          icon={<PlusOutlined />}
-          className="topbar-add-btn"
-          onClick={() => navigate("/user/transactions?new=1")}
-        >
-          <span className="topbar-add-btn-text">Add Transaction</span>
-        </Button>
+        {onOpenCommandPalette && (
+          <Tooltip title="Quick Search & Commands (Ctrl+K)" placement="bottom" trigger="hover">
+            <button
+              type="button"
+              className="topbar-cmdk-btn"
+              onClick={(e) => {
+                e.currentTarget.blur();
+                onOpenCommandPalette();
+              }}
+              aria-label="Open command palette"
+            >
+              <SearchOutlined />
+              <span className="topbar-cmdk-label">Jump</span>
+              <span className="topbar-cmdk-kbd">Ctrl K</span>
+            </button>
+          </Tooltip>
+        )}
+
+        <Tooltip title="Add Transaction" placement="bottom" trigger="hover">
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
+            className="topbar-add-btn"
+            aria-label="Add Transaction"
+            onClick={(e) => {
+              e.currentTarget.blur();
+              navigate("/user/transactions?new=1");
+            }}
+          >
+            <span className="topbar-add-btn-text">Add Transaction</span>
+          </Button>
+        </Tooltip>
 
         <ThemeToggle />
 

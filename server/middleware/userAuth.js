@@ -1,6 +1,7 @@
 const GoogleAuthUserModel = require("../models/model.user.googleAuth");
 const userModel = require("../models/userModel");
 const jwt = require("jsonwebtoken");
+const { recordUserActivity } = require("../services/activityTrackerService");
 
 const checkUserAuth = async (req, res, next) => {
   const { authorization } = req.headers;
@@ -20,14 +21,16 @@ const checkUserAuth = async (req, res, next) => {
     const { expenseAppUserId } = jwt.verify(token, process.env.JWT_SECRETE_KEY);
 
     // Find user in both collections using $or
+    const stdUser = await userModel
+      .findOne({ expenseAppUserId })
+      .select("-password")
+      .lean();
     const user =
-      (await userModel
-        .findOne({ expenseAppUserId })
-        .select("-password")
-        .lean()) ||
+      stdUser ||
       (await GoogleAuthUserModel.findOne({ expenseAppUserId })
         .select("-googleId")
         .lean());
+    const authProvider = stdUser ? "EMAIL" : "GOOGLE";
 
     if (!user) {
       return res.status(401).send({
@@ -35,6 +38,20 @@ const checkUserAuth = async (req, res, next) => {
         message: "Unauthorized: User not found, login again...!",
       });
     }
+
+    if (user.isSuspended) {
+      return res.status(403).send({
+        status: "failed",
+        code: "ACCOUNT_SUSPENDED",
+        message:
+          user.suspendedReason
+            ? `Your account is temporarily suspended: ${user.suspendedReason}`
+            : "Your account is temporarily suspended. Please contact support.",
+      });
+    }
+
+    // Fire-and-forget throttled DAU telemetry (0 ms latency, max 1 write / 10 min / user)
+    recordUserActivity(user.expenseAppUserId, authProvider);
 
     // Attach user object to request
     req.user = user;

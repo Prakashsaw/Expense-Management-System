@@ -19,7 +19,12 @@ const app = express();
 
 //middlewares
 app.use(morgan("dev"));
-app.use(express.json());
+const defaultJsonParser = express.json();
+app.use((req, res, next) => {
+  // Receipt OCR applies its own scoped 6mb JSON cap inside aiRoutes.js
+  if (req.path === "/api/v1/ai/receipt-scan") return next();
+  return defaultJsonParser(req, res, next);
+});
 
 // Configurable CORS allowlist (set CORS_ORIGINS comma-separated in production)
 const defaultAllowedOrigins = [
@@ -86,8 +91,24 @@ app.use("/api/v1/currency", require("./routes/currencyRoutes"));
 // Web Push Notifications (VAPID — zero Firebase cost)
 app.use("/api/v1/push", require("./routes/pushRoutes"));
 
+// Accounts / Wallets, Internal Transfers & Net Worth routes
+app.use("/api/v1/accounts", require("./routes/accountRoutes"));
+
+// Debt, EMI & Loan Payoff Planner routes (Snowball vs. Avalanche)
+app.use("/api/v1/debts", require("./routes/debtRoutes"));
+
+// Live India Mutual Fund / SIP NAV Tracker routes (MFapi.in — 24h Mongo cache)
+app.use("/api/v1/investments", require("./routes/investmentRoutes"));
+
+// Provider-agnostic AI Smart Entry routes (Gemini / Claude / OpenAI / regex fallback)
+app.use("/api/v1/ai", require("./routes/aiRoutes"));
+
 // admin routes
 app.use("/api/v1/admin", require("./routes/adminRoutes"));
+
+// Public non-sensitive runtime feature flags (maintenance banner, signup toggle)
+const { getPublicFeatureFlags } = require("./controllers/adminOpsController");
+app.get("/api/v1/config/public-flags", getPublicFeatureFlags);
 
 //port
 const PORT = process.env.PORT || 8000;

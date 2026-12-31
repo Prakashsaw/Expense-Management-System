@@ -254,17 +254,43 @@
   }
 }
 
-@media screen and (max-width: 640px) {
-  .topbar-subtitle {
-    display: none;
+@media screen and (max-width: 768px) {
+  .topbar-title-group {
+    display: none !important;
   }
 
-  .topbar-add-btn-text {
-    display: none;
+  .topbar-subtitle {
+    display: none !important;
+  }
+
+  .ant-btn.topbar-add-btn .topbar-add-btn-text {
+    display: none !important;
+  }
+
+  .ant-btn.topbar-add-btn {
+    width: 34px !important;
+    min-width: 34px !important;
+    height: 34px !important;
+    padding: 0 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    border-radius: 9px !important;
+  }
+
+  .ant-btn.topbar-add-btn > .anticon {
+    margin: 0 !important;
+    font-size: 15px !important;
+  }
+
+  .topbar-user-btn {
+    height: 34px;
+    padding: 0 10px;
+    gap: 5px;
   }
 
   .topbar-user-name {
-    display: none;
+    display: none !important;
   }
 
   .topbar-right {

@@ -13,6 +13,10 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
 }
 
 .dark-mode .fx-prefs-card {
@@ -32,6 +36,11 @@
   display: flex;
   align-items: flex-start;
   gap: 12px;
+  min-width: 0;
+  flex: 1 1 240px;
+}
+
+.fx-prefs-title-group > div {
   min-width: 0;
   flex: 1;
 }
@@ -243,21 +252,68 @@
 }
 
 @media screen and (max-width: 720px) {
+  .fx-prefs-card {
+    padding: 16px 14px;
+    gap: 14px;
+  }
+
+  .fx-prefs-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .fx-prefs-title-group {
+    width: 100%;
+    flex: none;
+  }
+
   .fx-prefs-grid {
     grid-template-columns: 1fr;
   }
 
-  .fx-converter-row {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .fx-swap-btn {
-    grid-column: 1 / -1;
-    width: 100%;
+  .fx-preview-bar {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    padding: 12px;
   }
 
   .fx-prefs-actions {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: 1fr;
+    width: 100%;
+    gap: 8px;
+  }
+
+  .fx-prefs-actions .ant-btn {
+    width: 100% !important;
+  }
+
+  .fx-converter-box {
+    padding: 12px;
+  }
+
+  /* Row 1: Amount full-width; Row 2: From | Swap | To cleanly side-by-side */
+  .fx-converter-row {
+    grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .fx-converter-amount {
+    grid-column: 1 / -1;
+  }
+
+  .fx-swap-btn {
+    width: 40px !important;
+    min-width: 40px !important;
+    padding: 0 !important;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .fx-converter-result {
+    justify-content: space-between;
   }
 }

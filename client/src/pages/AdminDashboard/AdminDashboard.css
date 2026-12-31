@@ -2,6 +2,7 @@
 .admin-dashboard-wrapper {
   width: 100%;
   height: 100vh;
+  height: 100dvh;
   background: linear-gradient(135deg, #0b0e13 0%, #0f172a 58%, #1e3a8a 100%);
   position: fixed;
   top: 0;
@@ -396,14 +397,20 @@
   z-index: 0;
   box-sizing: border-box;
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
 }
 
 .admin-dashboard-container {
   max-width: 1400px;
+  width: 100%;
+  flex: 1 0 auto;
   margin: 0 auto;
+  padding-bottom: 24px;
   position: relative;
   z-index: 2;
 }
@@ -465,18 +472,23 @@
 
 /* Users Table Card */
 .users-table-card {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   background: var(--bg-primary);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-md);
   border: 1px solid var(--border-subtle);
   padding: var(--spacing-xl);
   flex-shrink: 0;
-  overflow: visible;
+  overflow: hidden;
   transition: background-color 150ms ease, border-color 150ms ease;
 }
 
 .users-table-card .ant-card-body {
-  overflow: visible;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
 }
 
 @keyframes fadeIn {
@@ -618,16 +630,21 @@
 /* Table Styling */
 .admin-users-table {
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   overflow: visible;
 }
 
 .admin-users-table .ant-table-wrapper {
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   overflow: visible;
 }
 
 .admin-users-table .ant-table {
   background: transparent;
+  max-width: 100%;
 }
 
 /* Horizontal scroll lives strictly on .ant-table-content to prevent vertical clipping */
@@ -639,12 +656,15 @@
 
 .admin-users-table .ant-table-container {
   overflow: visible;
+  max-width: 100%;
   max-height: none !important;
 }
 
 .admin-users-table .ant-table-content {
+  width: 100%;
+  max-width: 100%;
   overflow-y: visible !important;
-  overflow-x: auto;
+  overflow-x: auto !important;
   -webkit-overflow-scrolling: touch;
   max-height: none !important;
 }
@@ -757,9 +777,13 @@
 }
 
 .admin-kpi-val {
-  font-size: 1.55rem;
+  font-size: clamp(1rem, 1.7vw, 1.55rem);
   font-weight: 800;
+  line-height: 1.22;
   color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .admin-kpi-val.positive {
@@ -1403,7 +1427,9 @@
 /* Modern Slim Admin Utility Footer (Adaptive Light & Dark Mode) */
 .admin-slim-footer {
   max-width: 1400px;
-  margin: 28px auto 0;
+  width: 100%;
+  flex-shrink: 0;
+  margin: auto auto 0;
   padding: 14px 20px;
   border-radius: 12px;
   background: linear-gradient(180deg, #eef3fa 0%, #e4ecf6 100%);
@@ -2251,12 +2277,20 @@
   }
 
   .admin-users-table .ant-table-content {
-    overflow-x: auto;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto !important;
     -webkit-overflow-scrolling: touch;
   }
 
   .admin-users-table .ant-table {
-    min-width: 700px;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .admin-users-table .ant-table-content table {
+    width: max-content !important;
+    min-width: 100%;
   }
 
   .admin-users-table .ant-table-thead > tr > th,

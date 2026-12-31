@@ -1,0 +1,478 @@
+/* ============================================
+   ACCOUNTS, WALLETS, TRANSFERS & NET WORTH
+   Nordic Trust Light & Dark Mode
+   ============================================ */
+
+.acc-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-width: 1320px;
+  margin: 0 auto;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.acc-hero-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 22px 24px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #f0f6ff 0%, #f8fafc 60%, #ecfdf5 100%);
+  border: 1px solid #dbeafe;
+}
+
+.dark-mode .acc-hero-banner {
+  background: linear-gradient(135deg, #0b1936 0%, #111827 58%, #063029 100%);
+  border-color: rgba(96, 165, 250, 0.25);
+}
+
+.acc-hero-copy h2 {
+  margin: 0;
+  font-size: 1.45rem;
+  font-weight: 800;
+  color: var(--text-primary, #0f172a);
+}
+
+.dark-mode .acc-hero-copy h2 {
+  color: #f8fafc;
+}
+
+.acc-hero-copy p {
+  margin: 4px 0 0;
+  font-size: 0.88rem;
+  color: var(--text-secondary, #475569);
+  max-width: 620px;
+}
+
+.dark-mode .acc-hero-copy p {
+  color: #cbd5e1;
+}
+
+.acc-hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* KPI Summary Grid */
+.acc-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.acc-kpi-card {
+  padding: 18px 20px;
+  border-radius: 16px;
+  background: var(--bg-primary, #ffffff);
+  border: 1px solid var(--border-subtle, #e2e8f0);
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.dark-mode .acc-kpi-card {
+  background: #141922;
+  border-color: rgba(148, 163, 184, 0.18);
+}
+
+.acc-kpi-card.hero {
+  background: linear-gradient(135deg, #0f2557 0%, #1d4ed8 100%);
+  border-color: transparent;
+  color: #ffffff;
+}
+
+.dark-mode .acc-kpi-card.hero {
+  background: linear-gradient(135deg, #0c1f4d 0%, #1d4ed8 100%);
+}
+
+.acc-kpi-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-secondary, #64748b);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.acc-kpi-card.hero .acc-kpi-label {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.acc-kpi-val {
+  font-size: clamp(1rem, 1.8vw, 1.65rem);
+  font-weight: 800;
+  color: var(--text-primary, #0f172a);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.18;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.acc-kpi-card.hero .acc-kpi-val {
+  color: #ffffff;
+}
+
+.acc-kpi-val.pos {
+  color: #059669;
+}
+
+.dark-mode .acc-kpi-val.pos {
+  color: #34d399;
+}
+
+.acc-kpi-val.neg {
+  color: #dc2626;
+}
+
+.dark-mode .acc-kpi-val.neg {
+  color: #f87171;
+}
+
+.acc-kpi-sub {
+  font-size: 0.78rem;
+  color: var(--text-secondary, #64748b);
+}
+
+.acc-kpi-card.hero .acc-kpi-sub {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+/* Breakdown Panel */
+.acc-panel {
+  padding: 20px 22px;
+  border-radius: 16px;
+  background: var(--bg-primary, #ffffff);
+  border: 1px solid var(--border-subtle, #e2e8f0);
+  box-shadow: var(--shadow-sm);
+  min-width: 0;
+}
+
+.dark-mode .acc-panel {
+  background: #141922;
+  border-color: rgba(148, 163, 184, 0.18);
+}
+
+.acc-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.acc-panel-head h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text-primary, #0f172a);
+}
+
+.dark-mode .acc-panel-head h3 {
+  color: #f8fafc;
+}
+
+.acc-panel-sub {
+  font-size: 0.8rem;
+  color: var(--text-secondary, #64748b);
+}
+
+/* Sections & Cards Grid */
+.acc-section-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 4px 0 12px;
+}
+
+.acc-section-title h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-primary, #0f172a);
+}
+
+.dark-mode .acc-section-title h3 {
+  color: #f8fafc;
+}
+
+.acc-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 14px;
+}
+
+.acc-card {
+  padding: 18px;
+  border-radius: 15px;
+  background: var(--bg-primary, #ffffff);
+  border: 1px solid var(--border-subtle, #e2e8f0);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition: transform 150ms ease, box-shadow 150ms ease;
+  min-width: 0;
+}
+
+.dark-mode .acc-card {
+  background: #141922;
+  border-color: rgba(148, 163, 184, 0.2);
+}
+
+.acc-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+
+.acc-card.archived {
+  opacity: 0.65;
+  border-style: dashed;
+}
+
+.acc-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.acc-card-identity {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.acc-icon-chip {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+.acc-card-name {
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--text-primary, #0f172a);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dark-mode .acc-card-name {
+  color: #f8fafc;
+}
+
+.acc-card-meta {
+  font-size: 0.77rem;
+  color: var(--text-secondary, #64748b);
+}
+
+.acc-balance-block {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.acc-balance-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary, #64748b);
+}
+
+.acc-balance-value {
+  font-size: 1.45rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary, #0f172a);
+}
+
+.dark-mode .acc-balance-value {
+  color: #f8fafc;
+}
+
+.acc-balance-value.debt {
+  color: #dc2626;
+}
+
+.dark-mode .acc-balance-value.debt {
+  color: #f87171;
+}
+
+.acc-credit-box {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg-secondary, #f8fafc);
+  border: 1px solid var(--border-subtle, #e2e8f0);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dark-mode .acc-credit-box {
+  background: #0f131a;
+  border-color: rgba(148, 163, 184, 0.16);
+}
+
+.acc-credit-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.76rem;
+  color: var(--text-secondary, #475569);
+  font-variant-numeric: tabular-nums;
+}
+
+.dark-mode .acc-credit-row {
+  color: #cbd5e1;
+}
+
+.acc-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle, #e2e8f0);
+}
+
+.dark-mode .acc-card-actions {
+  border-top-color: rgba(148, 163, 184, 0.15);
+}
+
+.acc-archive-btn {
+  color: var(--text-secondary, #64748b) !important;
+}
+
+.acc-archive-btn:hover,
+.acc-archive-btn:focus {
+  color: #f59e0b !important;
+  background: rgba(245, 158, 11, 0.12) !important;
+}
+
+/* Transfer list */
+.acc-transfer-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.acc-transfer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border-radius: 11px;
+  background: var(--bg-secondary, #f8fafc);
+  border: 1px solid var(--border-subtle, #e2e8f0);
+}
+
+.dark-mode .acc-transfer-row {
+  background: #0f131a;
+  border-color: rgba(148, 163, 184, 0.16);
+}
+
+.acc-transfer-flow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-weight: 600;
+  color: var(--text-primary, #0f172a);
+}
+
+.dark-mode .acc-transfer-flow {
+  color: #f8fafc;
+}
+
+.acc-color-swatches {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.acc-swatch-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 2px solid transparent;
+  cursor: pointer;
+  transition: transform 120ms ease;
+}
+
+.acc-swatch-btn.active {
+  border-color: var(--text-primary, #0f172a);
+  transform: scale(1.1);
+}
+
+.dark-mode .acc-swatch-btn.active {
+  border-color: #f8fafc;
+}
+
+@media screen and (max-width: 980px) {
+  .acc-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media screen and (max-width: 600px) {
+  .acc-hero-banner {
+    padding: 16px;
+  }
+
+  .acc-hero-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .acc-hero-actions .ant-btn {
+    width: 100%;
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+
+  .acc-kpi-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .acc-kpi-card {
+    padding: 14px;
+  }
+
+  .acc-kpi-val {
+    font-size: clamp(0.9rem, 3.6vw, 1.2rem);
+    overflow-wrap: anywhere;
+  }
+
+  .acc-panel {
+    padding: 16px 14px;
+  }
+
+  .acc-cards-grid {
+    grid-template-columns: 1fr;
+  }
+}

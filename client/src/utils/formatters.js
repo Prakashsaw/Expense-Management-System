@@ -167,13 +167,19 @@ export const formatCurrency = (
   const meta = getCurrencyMeta(targetCurrency);
   const locale = formatStyle === "indian" ? "en-IN" : "en-US";
   const maxFrac = targetCurrency === "JPY" ? 0 : decimals || targetCurrency !== "INR" ? 2 : 0;
+  const minFrac =
+    targetCurrency === "JPY"
+      ? 0
+      : decimals || (targetCurrency !== "INR" && Math.abs(displayNum % 1) > 0.0001)
+      ? 2
+      : 0;
 
   try {
     return new Intl.NumberFormat(locale, {
       style: "currency",
       currency: targetCurrency,
       maximumFractionDigits: maxFrac,
-      minimumFractionDigits: targetCurrency === "JPY" ? 0 : decimals ? 2 : 0,
+      minimumFractionDigits: minFrac,
     }).format(displayNum);
   } catch {
     return `${meta.symbol}${displayNum.toFixed(maxFrac)}`;

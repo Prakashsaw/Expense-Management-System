@@ -31,6 +31,9 @@ import GroupWorkspace from "./pages/Groups/GroupWorkspace";
 import SavingsGoals from "./pages/UserDetails/SavingsGoals";
 import RecurringTransactions from "./pages/UserDetails/RecurringTransactions";
 import SmartInsights from "./pages/UserDetails/SmartInsights";
+import AccountsWallets from "./pages/UserDetails/AccountsWallets";
+import DebtPlanner from "./pages/UserDetails/DebtPlanner";
+import InvestmentsTracker from "./pages/UserDetails/InvestmentsTracker";
 import AdminDashboard from "./pages/AdminDashboard/AdminDashboard";
 import AdminLogin from "./pages/AdminDashboard/AdminLogin";
 import RequestForAdminAccess from "./pages/AdminDashboard/RequestForAdminAccess";
@@ -164,6 +167,30 @@ function App() {
           element={
             <ProtectedRoutes>
               <SmartInsights />
+            </ProtectedRoutes>
+          }
+        />
+        <Route
+          path="/user/accounts"
+          element={
+            <ProtectedRoutes>
+              <AccountsWallets />
+            </ProtectedRoutes>
+          }
+        />
+        <Route
+          path="/user/debt-planner"
+          element={
+            <ProtectedRoutes>
+              <DebtPlanner />
+            </ProtectedRoutes>
+          }
+        />
+        <Route
+          path="/user/investments"
+          element={
+            <ProtectedRoutes>
+              <InvestmentsTracker />
             </ProtectedRoutes>
           }
         />

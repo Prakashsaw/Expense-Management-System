@@ -26,6 +26,9 @@ import {
   FilterOutlined,
   UploadOutlined,
   FilePdfOutlined,
+  ThunderboltOutlined,
+  ScanOutlined,
+  DownOutlined,
 } from "@ant-design/icons";
 import Layout from "./../components/Layout/Layout";
 import moment from "moment";
@@ -34,6 +37,9 @@ import { useApiWithMessage } from "../hooks/useApi";
 import { useCategories } from "../hooks/useCategories";
 import ErrorAlert from "../components/common/ErrorAlert";
 import AdvancedSearchModal from "../components/common/AdvancedSearchModal";
+import AiSmartEntryBar from "../components/common/AiSmartEntryBar";
+import ReceiptScannerBar from "../components/common/ReceiptScannerBar";
+import "../components/common/AiAssistSwitcher.css";
 import { getIconComponent } from "../utils/categoryIcons";
 import { useCurrency } from "../contexts/CurrencyContext";
 import {
@@ -69,6 +75,7 @@ const TYPE_OPTIONS = [
   { value: "all", label: "All Types" },
   { value: "Income", label: "Income" },
   { value: "Expense", label: "Expense" },
+  { value: "Transfer", label: "Transfer" },
 ];
 
 // Category Select Component that reacts to transaction type changes
@@ -178,6 +185,9 @@ const HomePage = () => {
   const [importModalVisible, setImportModalVisible] = useState(false);
   const [importPreviewRows, setImportPreviewRows] = useState([]);
   const [importing, setImporting] = useState(false);
+  const [accounts, setAccounts] = useState([]);
+  const [focusSmartEntry, setFocusSmartEntry] = useState(false);
+  const [activeAiTool, setActiveAiTool] = useState(null); // null | "smart" | "receipt"
   const [form] = Form.useForm();
 
   const { request, loading } = useApiWithMessage();
@@ -185,16 +195,120 @@ const HomePage = () => {
   const { preferredCurrency, fxRates } = useCurrency();
   const currencySymbol = getActiveCurrencySymbol(preferredCurrency);
 
-  // Auto-open Add Transaction modal when navigated with ?new=1
+  // Load active accounts/wallets for optional transaction tagging
   useEffect(() => {
-    if (searchParams.get("new") === "1") {
+    let mounted = true;
+    request(
+      { url: "/api/v1/accounts/all", method: "GET", requiresAuth: true },
+      { showSuccess: false, showError: false }
+    ).then((res) => {
+      if (mounted && res?.data?.status === "success" && Array.isArray(res.data.accounts)) {
+        setAccounts(res.data.accounts.filter((a) => !a.isArchived));
+      }
+    });
+    return () => {
+      mounted = false;
+    };
+  }, [request]);
+
+  // Auto-open Add Transaction modal when navigated with ?new=1, ?smartEntry=1, or ?scanReceipt=1
+  useEffect(() => {
+    const wantsNew = searchParams.get("new") === "1";
+    const wantsSmart = searchParams.get("smartEntry") === "1";
+    const wantsScan = searchParams.get("scanReceipt") === "1";
+    if (wantsNew || wantsSmart || wantsScan) {
       setEditable(null);
       form.resetFields();
+      setFocusSmartEntry(wantsSmart);
+      setActiveAiTool(wantsSmart ? "smart" : wantsScan ? "receipt" : null);
       setShowModal(true);
       searchParams.delete("new");
+      searchParams.delete("smartEntry");
+      searchParams.delete("scanReceipt");
       setSearchParams(searchParams, { replace: true });
     }
   }, [searchParams, setSearchParams, form]);
+
+  // Collapse AI tools cleanly whenever the Add/Edit modal closes
+  useEffect(() => {
+    if (!showModal) {
+      setActiveAiTool(null);
+      setFocusSmartEntry(false);
+    }
+  }, [showModal]);
+
+  // Apply AI Receipt OCR draft directly into Add Transaction form (never auto-saves)
+  const handleApplyReceiptDraft = useCallback(
+    (draft) => {
+      if (!draft) return;
+      let displayAmount = draft.total;
+      if (
+        displayAmount != null &&
+        draft.currency &&
+        preferredCurrency &&
+        draft.currency !== preferredCurrency &&
+        fxRates
+      ) {
+        const fromRate = draft.currency === "INR" ? 1 : Number(fxRates[draft.currency]);
+        const toRate = preferredCurrency === "INR" ? 1 : Number(fxRates[preferredCurrency]);
+        if (fromRate > 0 && toRate > 0) {
+          displayAmount = Math.round((displayAmount / fromRate) * toRate * 100) / 100;
+        }
+      }
+
+      form.setFieldsValue({
+        ...(displayAmount != null ? { amount: displayAmount } : {}),
+        type: "Expense",
+        date: draft.date ? moment(draft.date, "YYYY-MM-DD") : moment(),
+        refrence: draft.merchant || "Scanned Receipt",
+        description: draft.description || "Scanned receipt",
+      });
+
+      if (draft.category) {
+        setTimeout(() => {
+          form.setFieldsValue({ category: draft.category });
+        }, 0);
+      }
+    },
+    [form, preferredCurrency, fxRates]
+  );
+
+  // Apply AI Smart Entry draft preview directly into the Add Transaction form (never auto-saves)
+  const handleApplySmartEntryDraft = useCallback(
+    (draft) => {
+      if (!draft) return;
+      let displayAmount = draft.amount;
+      if (
+        displayAmount != null &&
+        draft.currency &&
+        preferredCurrency &&
+        draft.currency !== preferredCurrency &&
+        fxRates
+      ) {
+        const fromRate = draft.currency === "INR" ? 1 : Number(fxRates[draft.currency]);
+        const toRate = preferredCurrency === "INR" ? 1 : Number(fxRates[preferredCurrency]);
+        if (fromRate > 0 && toRate > 0) {
+          displayAmount = Math.round((displayAmount / fromRate) * toRate * 100) / 100;
+        }
+      }
+
+      form.setFieldsValue({
+        ...(displayAmount != null ? { amount: displayAmount } : {}),
+        type: draft.type || "Expense",
+        date: draft.date ? moment(draft.date, "YYYY-MM-DD") : moment(),
+        refrence: draft.reference || draft.category || "Smart Entry",
+        description: draft.description || "",
+      });
+
+      // Set category on next tick so CategorySelect sees updated transaction type first
+      if (draft.category) {
+        setTimeout(() => {
+          form.setFieldsValue({ category: draft.category });
+        }, 0);
+      }
+    },
+    [form, preferredCurrency, fxRates]
+  );
 
   const getAllTransactions = useCallback(async () => {
     if (frequency === "custom" && (!selectedDate || selectedDate.length < 2)) {
@@ -338,18 +452,22 @@ const HomePage = () => {
         dataIndex: "amount",
         key: "amount",
         sorter: (a, b) => (Number(a.amount) || 0) - (Number(b.amount) || 0),
-        render: (amount, record) => (
-          <span
-            style={{
-              fontWeight: 700,
-              color: record.type === "Income" ? "#10b981" : "#ef4444",
-              whiteSpace: "nowrap",
-            }}
-          >
-            {record.type === "Income" ? "+" : "-"}
-            {formatCurrency(amount)}
-          </span>
-        ),
+        render: (amount, record) => {
+          const isTransfer = record.type === "Transfer" || record.isTransfer;
+          const isIncome = record.type === "Income";
+          return (
+            <span
+              style={{
+                fontWeight: 700,
+                color: isTransfer ? "#2563eb" : isIncome ? "#10b981" : "#ef4444",
+                whiteSpace: "nowrap",
+              }}
+            >
+              {isTransfer ? "⇄ " : isIncome ? "+" : "-"}
+              {formatCurrency(amount)}
+            </span>
+          );
+        },
       },
       {
         title: "Type",
@@ -358,7 +476,7 @@ const HomePage = () => {
         sorter: (a, b) => (a.type || "").localeCompare(b.type || ""),
         render: (txType) => (
           <Tag
-            color={txType === "Income" ? "success" : "error"}
+            color={txType === "Income" ? "success" : txType === "Transfer" ? "processing" : "error"}
             style={{ borderRadius: "999px", fontWeight: 600, padding: "2px 10px" }}
           >
             {txType}
@@ -393,26 +511,31 @@ const HomePage = () => {
         title: "Actions",
         key: "actions",
         width: 108,
-        render: (_, record) => (
-          <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
-            <Button
-              type="text"
-              icon={<EditOutlined style={{ color: "var(--secondary-color)" }} />}
-              aria-label="Edit transaction"
-              onClick={() => {
-                setEditable(record);
-                setShowModal(true);
-              }}
-            />
-            <Button
-              type="text"
-              danger
-              icon={<DeleteOutlined />}
-              aria-label="Delete transaction"
-              onClick={() => handleDelete(record)}
-            />
-          </div>
-        ),
+        render: (_, record) => {
+          const isTransfer = record.type === "Transfer" || record.isTransfer;
+          return (
+            <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
+              {!isTransfer && (
+                <Button
+                  type="text"
+                  icon={<EditOutlined style={{ color: "var(--secondary-color)" }} />}
+                  aria-label="Edit transaction"
+                  onClick={() => {
+                    setEditable(record);
+                    setShowModal(true);
+                  }}
+                />
+              )}
+              <Button
+                type="text"
+                danger
+                icon={<DeleteOutlined />}
+                aria-label={isTransfer ? "Delete transfer" : "Delete transaction"}
+                onClick={() => handleDelete(record)}
+              />
+            </div>
+          );
+        },
       },
     ],
     [categoryMap, handleDelete, currencySymbol]
@@ -427,9 +550,13 @@ const HomePage = () => {
       });
     } else if (showModal && !editable) {
       form.resetFields();
-      form.setFieldsValue({ date: moment() });
+      const defaultAcc = accounts.find((a) => a.isDefault);
+      form.setFieldsValue({
+        date: moment(),
+        ...(defaultAcc ? { accountId: defaultAcc.accountId } : {}),
+      });
     }
-  }, [editable, showModal, form, preferredCurrency, fxRates]);
+  }, [editable, showModal, form, preferredCurrency, fxRates, accounts]);
 
   const handleSubmit = useCallback(
     async (values) => {
@@ -852,6 +979,7 @@ const HomePage = () => {
             </span>
           }
           open={showModal}
+          style={{ top: 20 }}
           onCancel={() => {
             setShowModal(false);
             setEditable(null);
@@ -885,6 +1013,72 @@ const HomePage = () => {
           ]}
         >
           <Form form={form} layout="vertical" onFinish={handleSubmit}>
+            {!editable && (
+              <div className="ai-assist-wrap">
+                <div className="ai-assist-bar">
+                  <button
+                    type="button"
+                    className={`ai-assist-trigger smart ${activeAiTool === "smart" ? "active" : ""}`}
+                    onClick={() =>
+                      setActiveAiTool((prev) => (prev === "smart" ? null : "smart"))
+                    }
+                    aria-expanded={activeAiTool === "smart"}
+                  >
+                    <span className="ai-assist-left">
+                      <span className="ai-assist-icon">
+                        <ThunderboltOutlined />
+                      </span>
+                      <span className="ai-assist-copy">
+                        <span className="ai-assist-label">AI Smart Entry</span>
+                        <span className="ai-assist-sub">Text or Voice</span>
+                      </span>
+                    </span>
+                    <DownOutlined className="ai-assist-chevron" />
+                  </button>
+
+                  <button
+                    type="button"
+                    className={`ai-assist-trigger receipt ${activeAiTool === "receipt" ? "active" : ""}`}
+                    onClick={() =>
+                      setActiveAiTool((prev) => (prev === "receipt" ? null : "receipt"))
+                    }
+                    aria-expanded={activeAiTool === "receipt"}
+                  >
+                    <span className="ai-assist-left">
+                      <span className="ai-assist-icon">
+                        <ScanOutlined />
+                      </span>
+                      <span className="ai-assist-copy">
+                        <span className="ai-assist-label">Receipt Scanner</span>
+                        <span className="ai-assist-sub">Snap or Upload</span>
+                      </span>
+                    </span>
+                    <DownOutlined className="ai-assist-chevron" />
+                  </button>
+                </div>
+
+                {activeAiTool === "smart" && (
+                  <div className="ai-assist-panel">
+                    <AiSmartEntryBar
+                      categories={allCategories}
+                      onApplyDraft={handleApplySmartEntryDraft}
+                      autoFocus={focusSmartEntry || activeAiTool === "smart"}
+                      isOpen={showModal && activeAiTool === "smart"}
+                    />
+                  </div>
+                )}
+
+                {activeAiTool === "receipt" && (
+                  <div className="ai-assist-panel">
+                    <ReceiptScannerBar
+                      categories={allCategories}
+                      onApplyDraft={handleApplyReceiptDraft}
+                      isOpen={showModal && activeAiTool === "receipt"}
+                    />
+                  </div>
+                )}
+              </div>
+            )}
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12 }}>
               <Form.Item
                 label={`Amount (${currencySymbol})`}
@@ -967,6 +1161,27 @@ const HomePage = () => {
                 />
               </Form.Item>
             </div>
+
+            {accounts.length > 0 && (
+              <Form.Item
+                label="Account / Wallet (Optional)"
+                name="accountId"
+              >
+                <Select
+                  size="large"
+                  allowClear
+                  placeholder="Link to Bank, Cash, Credit Card, or Wallet"
+                >
+                  {accounts.map((acc) => (
+                    <Select.Option key={acc.accountId} value={acc.accountId}>
+                      {acc.name}
+                      {acc.last4 ? ` (•••• ${acc.last4})` : ""}
+                      {acc.isDefault ? " — Default" : ""}
+                    </Select.Option>
+                  ))}
+                </Select>
+              </Form.Item>
+            )}
 
             <Form.Item
               label="Reference"

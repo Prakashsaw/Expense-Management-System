@@ -458,7 +458,10 @@
   }
 
   .budget-summary-card .ant-statistic-content {
-    font-size: 1.25rem;
+    font-size: clamp(0.9rem, 3.6vw, 1.25rem);
+    line-height: 1.22;
+    overflow-wrap: anywhere;
+    word-break: break-word;
   }
 }
 

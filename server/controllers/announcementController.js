@@ -8,6 +8,8 @@ const ProductAnnouncementLogModel = require("../models/productAnnouncementLogMod
 const adminModel = require("../models/adminModel");
 const sendMailThroughBrevo = require("../services/brevoEmailService");
 const productUpdateEmail = require("../utils/emailTemplates/productUpdateEmail");
+const { logAdminAction } = require("../services/auditLogService");
+const { getFeatureFlags } = require("../services/featureFlagService");
 const {
   createUnsubscribeToken,
   verifyUnsubscribeToken,
@@ -18,7 +20,7 @@ const DAILY_LIMIT = 50;
 const MAX_SELECTED_EMAILS = 50;
 const COOLDOWN_DAYS = 60;
 const COOLDOWN_MS = COOLDOWN_DAYS * 24 * 60 * 60 * 1000;
-const DEFAULT_SUBJECT = "Introducing the Upgraded ExpensePro — New Features & Modern UI";
+const DEFAULT_SUBJECT = "Big Update in ExpensePro: PWA, Push Alerts, Multi-Currency, UPI QR & More";
 const alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 
 const getTodayIST = () => {
@@ -270,6 +272,15 @@ const sendTestAnnouncement = async (req, res) => {
       replyTo: process.env.EMAIL_FROM || admin.email,
     });
 
+    await logAdminAction({
+      req,
+      action: "ANNOUNCEMENT_TEST_SENT",
+      targetType: "announcement",
+      targetId: admin.adminId || "test",
+      targetLabel: admin.email,
+      metadata: { subject },
+    });
+
     return res.status(200).json({
       status: "success",
       message: `Test preview email sent to ${admin.email}! (Does not count toward daily quota or cooldown.)`,
@@ -286,6 +297,13 @@ const sendTestAnnouncement = async (req, res) => {
 // POST /api/v1/admin/announcements/send-batch (SUPER_ADMIN only)
 const sendAnnouncementBatch = async (req, res) => {
   try {
+    const flags = await getFeatureFlags();
+    if (!flags.enableProductAnnouncements) {
+      return res.status(503).json({
+        status: "failed",
+        message: "Product announcements are currently disabled via Feature Flags.",
+      });
+    }
     const rawSubject = (req.body?.subject || "").toString().trim();
     const customIntro = (req.body?.customIntro || "").toString().trim();
     const requestedRaw = Number(req.body?.batchSize) || DAILY_LIMIT;
@@ -408,6 +426,15 @@ const sendAnnouncementBatch = async (req, res) => {
       sentBy,
     });
 
+    await logAdminAction({
+      req,
+      action: "ANNOUNCEMENT_BATCH_SENT",
+      targetType: "announcement",
+      targetId: batchId,
+      targetLabel: `${sentCount} sent / ${failedCount} failed`,
+      metadata: { subject, requestedCount: safeCount, sentCount, failedCount },
+    });
+
     return res.status(200).json({
       status: "success",
       message: `Batch complete! Sent ${sentCount} email${sentCount === 1 ? "" : "s"}${failedCount > 0 ? ` (${failedCount} failed — eligible for retry)` : ""}.`,
@@ -457,6 +484,13 @@ const parseSelectedEmails = (rawInput) => {
 // POST /api/v1/admin/announcements/send-selected (SUPER_ADMIN only)
 const sendSelectedAnnouncements = async (req, res) => {
   try {
+    const flags = await getFeatureFlags();
+    if (!flags.enableProductAnnouncements) {
+      return res.status(503).json({
+        status: "failed",
+        message: "Product announcements are currently disabled via Feature Flags.",
+      });
+    }
     const rawEmails = req.body?.emails;
     const rawSubject = (req.body?.subject || "").toString().trim();
     const customIntro = (req.body?.customIntro || "").toString().trim();
@@ -656,6 +690,15 @@ const sendSelectedAnnouncements = async (req, res) => {
       countsTowardCooldown,
       isTestPreview,
       sentBy,
+    });
+
+    await logAdminAction({
+      req,
+      action: "ANNOUNCEMENT_SELECTED_SENT",
+      targetType: "announcement",
+      targetId: batchId,
+      targetLabel: `${sentCount}/${validEmails.length} selected sent`,
+      metadata: { subject: finalSubject, sentCount, failedCount, isTestPreview },
     });
 
     return res.status(200).json({

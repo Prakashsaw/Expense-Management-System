@@ -98,6 +98,24 @@ const googleAuthUserSchema = new mongoose.Schema(
       enum: ["indian", "international"],
       default: "indian",
     },
+    isSuspended: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+    suspendedReason: {
+      type: String,
+      default: "",
+      maxlength: 300,
+    },
+    suspendedAt: {
+      type: Date,
+      default: null,
+    },
+    suspendedBy: {
+      type: String,
+      default: null,
+    },
   },
   { timestamps: true }
 );

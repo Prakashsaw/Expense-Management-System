@@ -15,7 +15,7 @@ https://github.com/Prakashsaw/Expense-Management-System
 ---
 
 ## 📌 Overview
-**ExpensePro** is a full-stack **MERN** personal and group expense management platform built with a modern **Nordic Trust** fintech design system (full **Light & Dark Mode**). It brings transaction tracking, budgets, savings goals, automated bill reminders, group expense splitting, interactive analytics, a 7-day account deletion workflow, and role-based **Super Admin** governance into one secure workspace.
+**ExpensePro** is a full-stack **MERN** personal and group expense management platform built with a modern **Nordic Trust** fintech design system (full **Light & Dark Mode**, responsive desktop + mobile PWA). It combines transaction tracking, multi-wallet **Net Worth**, budgets, savings goals, burn-rate forecasting, **Financial Health Score**, **Debt/EMI Payoff Planner**, live India **Mutual Fund/SIP tracker**, **ExpensePro AI** (text/voice smart entry + in-memory receipt OCR), automated bill reminders, group expense splitting with UPI QR settlements, a 7-day account deletion workflow, and an enterprise-grade **Super Admin** governance suite (`A1–C3`) into one secure workspace.
 
 ---
 
@@ -43,9 +43,19 @@ https://github.com/Prakashsaw/Expense-Management-System
 - **Recurring Transactions & Auto-Subscriptions:** Automate rent, salary, SIPs, EMIs, and subscriptions with an hourly `:15` cron scheduler, lazy catch-up, deterministic SHA-256 idempotency keys (zero duplicates), **Skip Next Cycle**, **Pause / Resume**, **Run Now**, and month-end date clamping.
 - **Smart Audit (Rule-Based Duplicate & Subscription Detector):** Scans your existing ledger in pure backend JS (zero AI/API cost) to flag possible double-entries within 48 hours and auto-detect repeating monthly/yearly subscriptions with normalized monthly & annual cost totals.
 - **Multi-Currency Display & Indian/International Numbering:** Live daily FX rates from **Frankfurter (ECB API)** cached 24 hours in MongoDB (derived `AED` peg + 4-tier fallback) supporting 10 currencies (`INR`, `USD`, `EUR`, `GBP`, `AED`, `SGD`, `CAD`, `AUD`, `JPY`, `CHF`) and **Indian (`K / L / Cr`)** vs **International (`K / M / B / T`)** compact numbering. Applied consistently across **Dashboard, Transactions, Analytics, Budgets, Bill Reminders, Savings Goals, Recurring, Smart Audit, Group Expenses, chart Y-axes, table/Excel/PDF exports, and all Add/Edit/Search forms** while keeping the underlying ledger safely anchored in `INR`.
+- **Accounts / Wallets, Transfers & Net Worth:** Track Bank Accounts, Cash, Credit Cards (credit limits & billing dates), Investments, and Loans separately. Record internal **Transfers** excluded from income/expense totals so analytics are never inflated, alongside a live **Net Worth** summary & breakdown chart.
+- **Budget Burn-Rate Forecasts & Spending Spike Alerts:** Daily burn-rate projections (*"At ₹X/day, you'll exceed Food in N days"*), 30/90-day projected cashflow, and Z-score anomaly flags comparing current category spend against historical averages.
+- **Financial Health Score (0–100):** Pure-math composite score analyzing savings rate, emergency runway, debt-to-income ratio, budget adherence, and consistency with actionable improvement tips.
+- **Debt, EMI & Loan Payoff Planner:** Compare **Snowball vs. Avalanche** repayment strategies side-by-side with payoff timelines, monthly allocation simulation, and total interest saved.
+- **Live India Mutual Fund & SIP NAV Tracker:** Free live scheme search & NAV updates via **MFapi.in** (24h cached in MongoDB `mf_nav_caches`) with units, invested value, live current value, and P&L tracking.
+- **Global Command Palette (`Ctrl+K` / `Cmd+K`):** Keyboard-first launcher (plus mobile TopBar **Jump** trigger) to switch pages, toggle Light/Dark Mode, and jump straight into actions (`+ Add Transaction`, AI Smart Entry, Receipt Scanner, etc.).
+- **ExpensePro AI — Smart Entry (Text & Voice):** Type or speak natural-language transactions (browser **Web Speech API**) to auto-fill Amount, Type, Category, Date, and Reference — with 1-tap hands-free voice confirmation (`Voice ON / Muted` + `Replay`), offline smart-parser fallback, per-user monthly quota tracking, and explicit user review before saving.
+- **ExpensePro AI — Receipt & Invoice Scanner (OCR):** Snap (`capture="environment"`) or upload JPEG/PNG/WebP bills processed **strictly in memory** (client HTML5 Canvas compression max `1280px`, server MIME + magic-byte validation, `≤4 MB`, zero disk/DB image storage) to auto-fill transactions and itemized **Group Expenses**. Both AI tools sit behind a **compact, mutually exclusive expandable switcher** at the top of the **Add Transaction** and **Add Group Expense** modals so forms stay short and clean on desktop and mobile.
+- **White-Labeled Multi-Provider AI Architecture:** Unified backend adapter supporting `auto | gemini | anthropic | openai | fallback` via `server/.env` (switch providers with zero code changes; zero vendor names exposed to end users; admin-controlled runtime kill-switches).
 
 ### **3. Shared Group Expenses & UPI Settlements**
 - Rebuilt end-to-end **Group Expenses** experience with unified Light & Dark Mode UI/UX: create groups (`Family`, `Roommates`, `Travel`, `Friends`, `Other`), invite members via email, split expenses (`Equal`, `Custom`, `Percentage`, `Exact`), and track balances & settlements with full backend validation.
+- **Receipt Itemized Splitting:** Scan a restaurant/store bill directly inside **Add Group Expense**, assign each detected line item to specific members with proportional tax/discount scaling, and apply exact splits in one tap.
 - **UPI Deep-Link Settlement QR & Debt Simplification:** Greedy **min-cash-flow debt simplification** showing transfers saved, saved `upiId` on user profiles (`PUT /api/v1/users/upi-id`, exposed only as a `hasUpiId` boolean until paying), local `qrcode` PNG generation for `upi://pay?...` deep links (**always in `INR`** per NPCI rules with preferred-currency equivalent caption), and 1-tap GPay / PhonePe / Paytm launch.
 - Safe account deletion behavior: **solo groups are deleted**, while **shared groups retain history** with departed members anonymized as `"Deleted User"` (oldest remaining active member promoted to `Owner`).
 
@@ -80,13 +90,22 @@ https://github.com/Prakashsaw/Expense-Management-System
   - **Redesigned Collapsible Admin Console:** Smooth desktop collapsible sidebar (`256px` ↔ `76px`) with ultra-thin hover-only scrollbar, aligned `72px` adaptive TopBar (`64px` mobile), compact `SUPER ADMIN` / `ADMIN` badge in the sidebar user tile, upgraded KPI tiles with semantic icon chips & `tabular-nums`, deep-sapphire hero card for Total Users, and centered fullscreen loader.
   - **Dedicated Full-Page Admin Profile:** Replaced the profile modal with a full-page **Admin Profile** view (accessible from sidebar `ACCOUNT → Admin Profile`, clickable user tile, and top-right dropdown) featuring a hero identity banner, full-width `Full Name`, `Email Address`, and `Phone Number` cards with `Edit` pill buttons, OTP phone verification, 2FA management, and lifecycle controls.
   - **Isolated Admin Refresh Tokens & Session Prompt:** Separate MongoDB `admin_refresh_tokens` store (**SHA-256 hashed only** with TTL cleanup), rotation on every refresh, **revoked-token reuse detection** (invalidates all sessions on replay), live `isActive`/`isRequestApproved` re-check, configurable `ADMIN_ACCESS_TOKEN_EXPIRY` (default `30m`, supports `30s`/`1m` for local testing) & `ADMIN_REFRESH_TOKEN_EXPIRY` (`7d`), proactive JWT `exp` timer + tab-wake detection + reactive `401` handling, and a modern **"Your Session Has Expired"** modal with a 5-min auto-logout countdown and server-side revocation on logout, deactivation, or 2FA reset.
-  - Responsive mobile hamburger drawer and adaptive slim utility footer (`System Operational`, `v2.0`, scroll-to-top).
+  - **Admin Governance & Operations Suite (`A1–C3`):**
+    - **`A1` Immutable Admin Audit Log:** Append-only `admin_audit_logs` blocking updates/deletes via Mongoose hooks, recursive secret/OTP/token redaction, wired across admin actions, with formula-safe CSV export (`SUPER_ADMIN` sees all; `ADMIN` sees own).
+    - **`A2` System Health, Cron Jobs & Cache Monitor:** Live MongoDB latency, uptime, memory, scheduler heartbeats (`billReminderScheduler`, `accountDeletionScheduler`, `recurringTransactionScheduler`), FX & MF NAV cache freshness, and boolean-only provider readiness (incl. AI multi-provider keys — zero secrets exposed).
+    - **`A3` DAU / WAU / MAU & Feature Adoption Analytics:** Privacy-safe aggregate metrics (zero raw ledger amounts/notes) with custom date-range filtering (up to 366 days), interactive area chart, verification funnel, auth-provider split, and adoption counts across all modules.
+    - **`B1` Active Admin Sessions & Security Center:** Live device/IP session view (masked IPs for non-super, zero raw tokens/hashes), single/bulk force revoke, 2FA adoption rate, and failed-login/lockout counters.
+    - **`B2` Dynamic Feature Flags & Maintenance Controls:** Live-enforced runtime toggles stored in `app_configs` (30s cache + instant invalidation) including maintenance banner, registration gate, module toggles (`Groups`, `Investments`, `Push`, `Announcements`), and AI kill-switches (`enableAiSmartEntry`, `enableAiReceiptOcr`).
+    - **`C1` User 360° Privacy-Safe Drawer & Suspend/Unsuspend:** Slide-over user summary (verification flags, module counts, deletion status, push devices — zero private ledger data) plus Super Admin suspend/unsuspend that immediately revokes refresh tokens.
+    - **`C2` Contact Inbox Workflow:** Status tracking (`OPEN`, `IN_PROGRESS`, `REPLIED`, `RESOLVED`) and internal admin notes.
+    - **`C3` Admin Global Command Palette (`Ctrl+K`):** Keyboard-first jump across all admin console sections and actions.
+  - Responsive mobile hamburger drawer and sticky adaptive slim utility footer (`System Operational`, `v2.0`, scroll-to-top) anchored cleanly on loading and short views.
 
 ### **6. Modern UI/UX & Public Experience**
-- **Nordic Trust Design System:** Clean slate neutrals, Trust Blue → Emerald accents, Crimson/Amber financial states, **`Inter`** font, and **`tabular-nums`** currency alignment.
-- **Seamless Adaptive Light & Dark Mode:** Layered obsidian dark surfaces (`#0B0E13` → `#11151C` → `#171C24`) and rich tonal light/dark gradients across the **Public Header**, **Logged-in TopBar**, **Sidebar** (seamless aligned `72px` accent line across expanded & collapsed states), and full-width **Footer** (edge-to-edge copyright strip, **Socials** & Back-to-Top). Unified rounded-square theme toggle (`34×34`), consistent `( 👤 Name ⌄ )` profile pills, and accessible contrast across buttons, alerts, modals, dropdowns, and empty states.
+- **Nordic Trust Design System:** Clean slate neutrals, Trust Blue → Emerald accents, Crimson/Amber financial states, **`Inter`** font, **`tabular-nums`** currency alignment, and **global KPI big-amount auto-adjust** across all user and admin cards.
+- **Seamless Adaptive Light & Dark Mode:** Layered obsidian dark surfaces (`#0B0E13` → `#11151C` → `#171C24`) and rich tonal light/dark gradients across the **Public Header**, **Logged-in TopBar**, **Sidebar** (seamless aligned `72px` accent line across expanded & collapsed states), and full-width **Footer** (edge-to-edge copyright strip, **Socials** & Back-to-Top). Unified rounded-square theme toggle (`34×34`), consistent `( 👤 Name ⌄ )` profile pills, hover-dismissed TopBar tooltips on click, and accessible contrast across buttons, alerts, modals, dropdowns, and empty states.
 - **Global Popup & DatePicker Polish:** App-wide `ConfigProvider getPopupContainer` keeps all Ant Design dropdowns and pickers anchored to their fields during scroll, with crisp Dark Mode readability for `DatePicker`, `RangePicker`, `TimePicker`, and native `<input type="date">` inputs.
-- **Responsive Shell:** Sticky collapsible **Sidebar** with floating `< / >` edge toggle, mobile drawer, full-width adaptive **Header**, and full-width 5-column **Footer**.
+- **Dynamic Breadcrumbs & Smooth Collapsible Shell:** Route-aware clickable breadcrumbs (`User → ...` and `Admin → ...`), ultra-smooth collapsible **Sidebar** (user + admin) with centered collapsed icons, rotating edge toggle, crisp hover-only scrollbars, mobile drawer, full-width adaptive **Header**, and full-width 5-column **Footer**.
 - **Unified Landing Page & FAQ:** Single-scroll Home (`/`) featuring embedded **About**, **6-item FAQ teaser**, and **Contact Us** sections, a floating **Continue with Google** prompt, plus a dedicated searchable **`/faq`** page (18 questions with category chips & JSON-LD SEO).
 - **Auth-Aware Public Pages:** Modern **Home**, **About**, **Contact**, **FAQ**, **Terms & Conditions**, and **Privacy Policy** pages keep the Sidebar when logged in and stay publicly accessible when logged out.
 
@@ -105,6 +124,8 @@ https://github.com/Prakashsaw/Expense-Management-System
 - **Email:** Brevo API (primary transactional emails) / Nodemailer
 - **WhatsApp & SMS OTP:** Meta WhatsApp Cloud API (`v25.0`) + Fast2SMS
 - **FX Rates:** Frankfurter API (free daily ECB exchange rates, cached 24h in MongoDB)
+- **Mutual Fund NAVs:** MFapi.in (free live India MF/SIP NAV API, cached 24h in MongoDB)
+- **AI Multi-Provider (Optional):** Google Gemini (`x-goog-api-key`), Anthropic Claude, or OpenAI — with built-in offline smart-parser fallback (plus browser **Web Speech API** for voice input/TTS)
 - **Web Push:** Native W3C Push Protocol via VAPID (free, zero Firebase dependency)
 - **Hosting:** Netlify (Frontend) & Render (Backend)
 
@@ -189,6 +210,20 @@ FAST2SMS_API_KEY=
 VAPID_PUBLIC_KEY=
 VAPID_PRIVATE_KEY=
 VAPID_SUBJECT=https://expense-management-system-prakash.netlify.app
+
+# ExpensePro AI Multi-Provider (Optional — works offline via smart fallback if unset)
+# AI_PROVIDER: auto | gemini | anthropic | openai | fallback
+AI_PROVIDER=auto
+GEMINI_API_KEY=
+GEMINI_MODEL=gemini-3.5-flash-lite
+ANTHROPIC_API_KEY=
+ANTHROPIC_MODEL=
+OPENAI_API_KEY=
+OPENAI_MODEL=
+
+# Per-user monthly free-tier AI quotas (white-labeled inside the UI)
+AI_MONTHLY_SMART_ENTRY_LIMIT=50
+AI_MONTHLY_OCR_LIMIT=20
 ```
 
 Create **`client/.env`**:
@@ -196,7 +231,7 @@ Create **`client/.env`**:
 REACT_APP_SERVER_URL=http://localhost:8000
 ```
 
-> **Note:** On **Netlify**, set `REACT_APP_SERVER_URL` to your deployed Render backend URL (and `CI=false` if desired). On **Render**, set `SUPER_ADMIN_EMAILS`, `TOTP_ENCRYPTION_KEY` (keep a backup in your password manager — losing it invalidates encrypted TOTP secrets), `ADMIN_ACCESS_TOKEN_EXPIRY=30m`, `ADMIN_REFRESH_TOKEN_EXPIRY=7d`, `PHONE_OTP_*` / `WHATSAPP_*`, and **`VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT`** (no Netlify VAPID env var needed — frontend fetches only the public key from `/api/v1/push/public-key`; if omitted locally, a persistent keypair auto-generates in MongoDB `app_configs`). Use **`npm install`** as the Render Build Command. The legacy `ALLOWED_ADMIN_EMAILS` variable is no longer used. Node `>=20.19.0` is pinned via `server/.node-version` and `server/package.json`.
+> **Note:** On **Netlify**, set `REACT_APP_SERVER_URL` to your deployed Render backend URL (and `CI=false` if desired). On **Render**, set `SUPER_ADMIN_EMAILS`, `TOTP_ENCRYPTION_KEY` (keep a backup in your password manager — losing it invalidates encrypted TOTP secrets), `ADMIN_ACCESS_TOKEN_EXPIRY=30m`, `ADMIN_REFRESH_TOKEN_EXPIRY=7d`, `PHONE_OTP_*` / `WHATSAPP_*`, **`VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT`** (no Netlify VAPID env var needed — frontend fetches only the public key from `/api/v1/push/public-key`; if omitted locally, a persistent keypair auto-generates in MongoDB `app_configs`), and optional **ExpensePro AI** vars (`AI_PROVIDER`, `GEMINI_API_KEY` / `GEMINI_MODEL` or `ANTHROPIC_API_KEY` / `OPENAI_API_KEY`, `AI_MONTHLY_SMART_ENTRY_LIMIT`, `AI_MONTHLY_OCR_LIMIT` — remember to ensure AI flags are ON in **Admin Console → Feature Flags**). Use **`npm install`** as the Render Build Command. The legacy `ALLOWED_ADMIN_EMAILS` variable is no longer used. Node `>=20.19.0` is pinned via `server/.node-version` and `server/package.json`.
 
 ### **Step 4: Start both servers**
 ```bash
@@ -220,21 +255,22 @@ npm start
 ├── client/                  # React frontend (Netlify)
 │   ├── public/              # manifest.json, sw.js (PWA shell v5 + Web Push + inline offline), custom icons
 │   └── src/
-│       ├── components/      # Layout (Sidebar, Header, Header1, Footer), Analytics, common (ThemeToggle, ProfileCircleIcon, OtpChannelSelector, PhoneNumberInput, OTPInput, AdminSessionModal, CurrencyPreferencesCard, PushNotificationsCard, PwaInstallBanner)
+│       ├── components/      # Layout (Sidebar, Header, Header1, Footer), Analytics, common (CommandPalette, AiSmartEntryBar, ReceiptScannerBar, AiAssistSwitcher.css, ThemeToggle, ProfileCircleIcon, OtpChannelSelector, PhoneNumberInput, OTPInput, AdminSessionModal, CurrencyPreferencesCard, PushNotificationsCard, PwaInstallBanner)
 │       ├── contexts/        # ThemeContext (Light / Dark Mode), CurrencyContext (FX + numbering)
 │       ├── data/            # faqData.js (18 curated FAQs)
 │       ├── hooks/           # useApi, useAuth, useCategories
-│       ├── pages/           # Dashboard, Transactions, Budgets, Goals, Recurring, SmartAudit, Bills, Groups (+ UpiPayModal), Profile, FAQ, Unsubscribe, Admin (Collapsible Shell, Full-Page Profile, 2FA, Announcements, Selected Email), Auth, Legal
+│       ├── pages/           # Dashboard, Transactions, Analytics, AccountsWallets, InvestmentsTracker, DebtPlanner, Budgets, Goals, Recurring, SmartAudit (+ ForecastsPanel, FinancialHealthPanel), Bills, Groups (+ UpiPayModal, AddEditExpenseModal), Profile, FAQ, Unsubscribe, Admin (AdminOpsPanels A1-C3, Collapsible Shell, Full-Page Profile, 2FA, Announcements, Selected Email), Auth, Legal
 │       ├── styles/          # AuthPages, HomeHeader, legacy page styles
 │       └── utils/           # baseURL, axiosInterceptor, formatters (multi-currency + Indian/Intl compact + USD admin), exportPdfReport, categoryIcons, registerSW
+├── docs/                    # Architecture & roadmap docs (FUTURE_ROADMAP.md, ADMIN_DASHBOARD_ENHANCEMENT_PLAN.md, screenshots)
 └── server/                  # Express + MongoDB backend (Render, Node >=20.19.0)
     ├── config/              # DB connection, partial index & SUPER_ADMIN bootstrap
-    ├── controllers/         # Users, Admin, AdminTwoFactor, Announcements, Transactions, Budgets, Goals, Recurring, Insights, Currency, Push, Bills, Categories, Groups, Deletion
-    ├── middleware/          # userAuth, adminAuth (+ checkSuperAdmin, rejects ADMIN_2FA challenge JWTs)
-    ├── models/              # Mongoose schemas & TTL indexes (incl. recurringrules, fxratecaches, push_subscriptions, app_configs, adminloginotps, admin_refresh_tokens & productannouncement*)
+    ├── controllers/         # Users, Admin, AdminOps (A1-C3), AdminTwoFactor, Announcements, Transactions, Accounts, Investments, Debts, Budgets, Goals, Recurring, Insights, AI, Currency, Push, Bills, Categories, Groups, Deletion
+    ├── middleware/          # userAuth (+ activity tracker), adminAuth (+ checkSuperAdmin), requireFeatureFlag
+    ├── models/              # Mongoose schemas & TTL indexes (incl. accounts, debts, investmentholdings, mf_nav_caches, ai_usages, user_daily_activities, admin_audit_logs, recurringrules, fxratecaches, push_subscriptions, app_configs, adminloginotps, admin_refresh_tokens & productannouncement*)
     ├── routes/              # REST API routes (/api/v1/*)
-    ├── services/            # Brevo email, fxRateService, webPushService, budgetAlertService, recurringTransactionScheduler, billReminderScheduler, accountDeletionScheduler
-    └── utils/               # Email templates, otpDeliveryService (WhatsApp + SMS), upiUtils, transactionInsightsEngine, adminTokenUtils, totpUtils (AES-256-GCM), unsubscribeToken (HMAC), phoneUtils (42-country rules)
+    ├── services/            # aiService (multi-provider text/voice/OCR), mfNavService, fxRateService, auditLogService, activityTrackerService, featureFlagService, schedulerHealthStore, webPushService, budgetAlertService, recurringTransactionScheduler, billReminderScheduler, accountDeletionScheduler, Brevo email
+    └── utils/               # Email templates, debtPayoffEngine, financialHealthEngine, forecastingEngine, transactionInsightsEngine, accountBalanceUtils, otpDeliveryService, upiUtils, adminTokenUtils, totpUtils (AES-256-GCM), unsubscribeToken (HMAC), phoneUtils (42-country rules)
 ```
 
 ---

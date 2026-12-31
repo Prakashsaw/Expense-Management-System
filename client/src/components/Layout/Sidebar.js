@@ -13,10 +13,13 @@ import {
   UserOutlined,
   LogoutOutlined,
   LeftOutlined,
-  RightOutlined,
   CloseOutlined,
   SyncOutlined,
   SafetyCertificateOutlined,
+  BankOutlined,
+  CalculatorOutlined,
+  FundOutlined,
+  SearchOutlined,
 } from "@ant-design/icons";
 import logo from "../../Images/logo.png";
 import "./Sidebar.css";
@@ -33,6 +36,9 @@ const NAV_SECTIONS = [
   {
     title: "Manage",
     items: [
+      { path: "/user/accounts", label: "Accounts", icon: BankOutlined },
+      { path: "/user/investments", label: "Investments", icon: FundOutlined },
+      { path: "/user/debt-planner", label: "Debt Planner", icon: CalculatorOutlined },
       { path: "/user/budgets", label: "Budgets", icon: WalletOutlined },
       { path: "/user/goals", label: "Savings Goals", icon: TrophyOutlined },
       { path: "/user/recurring", label: "Recurring", icon: SyncOutlined },
@@ -66,6 +72,7 @@ const Sidebar = ({
   onCloseMobile,
   user,
   onLogoutClick,
+  onOpenCommandPalette,
 }) => {
   const location = useLocation();
 
@@ -76,49 +83,43 @@ const Sidebar = ({
     return location.pathname.startsWith(item.path);
   };
 
+  const isCompact = collapsed && !mobileOpen;
+
   const renderNavLink = (item) => {
     const Icon = item.icon;
     const active = isActiveRoute(item);
 
-    const linkContent = (
-      <NavLink
+    return (
+      <Tooltip
         key={item.path}
-        to={item.path}
-        end={item.exact}
-        onClick={onCloseMobile}
-        className={`sidebar-link ${active ? "active" : ""}`}
-        aria-label={item.label}
+        title={isCompact ? item.label : null}
+        placement="right"
+        mouseEnterDelay={0.18}
       >
-        <span className="sidebar-link-icon">
-          <Icon />
-        </span>
-        {(!collapsed || mobileOpen) && (
-          <span className="sidebar-link-label">{item.label}</span>
-        )}
-      </NavLink>
+        <NavLink
+          to={item.path}
+          end={item.exact}
+          onClick={onCloseMobile}
+          className={`sidebar-link ${active ? "active" : ""}`}
+          aria-label={item.label}
+        >
+          <span className="sidebar-link-icon">
+            <Icon />
+          </span>
+          <span className="sidebar-link-label sb-fade">{item.label}</span>
+        </NavLink>
+      </Tooltip>
     );
-
-    if (collapsed && !mobileOpen) {
-      return (
-        <Tooltip key={item.path} title={item.label} placement="right">
-          {linkContent}
-        </Tooltip>
-      );
-    }
-
-    return linkContent;
   };
 
   return (
     <>
-      {/* Mobile backdrop */}
-      {mobileOpen && (
-        <div
-          className="sidebar-backdrop"
-          onClick={onCloseMobile}
-          aria-hidden="true"
-        />
-      )}
+      {/* Mobile backdrop — kept mounted so open/close fades smoothly */}
+      <div
+        className={`sidebar-backdrop ${mobileOpen ? "open" : ""}`}
+        onClick={onCloseMobile}
+        aria-hidden="true"
+      />
 
       <aside
         className={`app-sidebar ${collapsed ? "collapsed" : ""} ${
@@ -130,12 +131,10 @@ const Sidebar = ({
         <div className="sidebar-brand">
           <NavLink to="/user" className="sidebar-brand-link" onClick={onCloseMobile}>
             <img src={logo} alt="Expense Manager Logo" className="sidebar-logo" />
-            {(!collapsed || mobileOpen) && (
-              <div className="sidebar-brand-text">
-                <span className="sidebar-brand-name">ExpensePro</span>
-                <span className="sidebar-brand-tagline">Money Tracker</span>
-              </div>
-            )}
+            <div className="sidebar-brand-text sb-fade">
+              <span className="sidebar-brand-name">ExpensePro</span>
+              <span className="sidebar-brand-tagline">Money Tracker</span>
+            </div>
           </NavLink>
 
           <button
@@ -148,13 +147,28 @@ const Sidebar = ({
           </button>
         </div>
 
+        {/* Mobile Quick Search / Command Palette trigger */}
+        {mobileOpen && onOpenCommandPalette && (
+          <div className="sidebar-mobile-search-wrap">
+            <button
+              type="button"
+              className="sidebar-mobile-search-btn"
+              onClick={onOpenCommandPalette}
+              aria-label="Search and quick jump"
+            >
+              <SearchOutlined />
+              <span>Quick Search / Commands...</span>
+            </button>
+          </div>
+        )}
+
         {/* Navigation Groups */}
         <nav className="sidebar-nav">
           {NAV_SECTIONS.map((section) => (
             <div key={section.title} className="sidebar-section">
-              {(!collapsed || mobileOpen) && (
-                <div className="sidebar-section-title">{section.title}</div>
-              )}
+              <div className="sidebar-section-title sb-section-fade">
+                {section.title}
+              </div>
               <div className="sidebar-section-items">
                 {section.items.map(renderNavLink)}
               </div>
@@ -164,27 +178,19 @@ const Sidebar = ({
 
         {/* Bottom User & Collapse Controls */}
         <div className="sidebar-footer">
-          {collapsed && !mobileOpen ? (
-            <Tooltip title={`${user?.name || "User"} — My Profile`} placement="right">
-              <NavLink
-                to="/user/user-profile"
-                onClick={onCloseMobile}
-                className="sidebar-user sidebar-user-link"
-                aria-label="Open My Profile"
-              >
-                <div className="sidebar-user-avatar">{getInitials(user?.name)}</div>
-              </NavLink>
-            </Tooltip>
-          ) : (
+          <Tooltip
+            title={isCompact ? `${user?.name || "User"} — My Profile` : null}
+            placement="right"
+            mouseEnterDelay={0.18}
+          >
             <NavLink
               to="/user/user-profile"
               onClick={onCloseMobile}
               className="sidebar-user sidebar-user-link"
               aria-label="Open My Profile"
-              title="Open My Profile"
             >
               <div className="sidebar-user-avatar">{getInitials(user?.name)}</div>
-              <div className="sidebar-user-info">
+              <div className="sidebar-user-info sb-fade">
                 <span className="sidebar-user-name" title={user?.name}>
                   {user?.name || "User"}
                 </span>
@@ -193,31 +199,24 @@ const Sidebar = ({
                 </span>
               </div>
             </NavLink>
-          )}
+          </Tooltip>
 
           <div className="sidebar-footer-actions">
-            {collapsed && !mobileOpen ? (
-              <Tooltip title="Logout" placement="right">
-                <button
-                  type="button"
-                  className="sidebar-action-btn danger"
-                  onClick={onLogoutClick}
-                  aria-label="Logout"
-                >
-                  <LogoutOutlined />
-                </button>
-              </Tooltip>
-            ) : (
+            <Tooltip
+              title={isCompact ? "Logout" : null}
+              placement="right"
+              mouseEnterDelay={0.18}
+            >
               <button
                 type="button"
                 className="sidebar-action-btn danger"
                 onClick={onLogoutClick}
                 aria-label="Logout"
               >
-                <LogoutOutlined />
-                <span>Logout</span>
+                <LogoutOutlined className="sidebar-action-icon" />
+                <span className="sb-fade">Logout</span>
               </button>
-            )}
+            </Tooltip>
           </div>
         </div>
 
@@ -232,7 +231,9 @@ const Sidebar = ({
             onClick={onToggleCollapse}
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           >
-            {collapsed ? <RightOutlined /> : <LeftOutlined />}
+            <LeftOutlined
+              className={`sidebar-collapse-icon ${collapsed ? "is-collapsed" : ""}`}
+            />
           </button>
         </Tooltip>
       </aside>

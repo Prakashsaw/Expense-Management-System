@@ -109,6 +109,8 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+  min-width: 0;
+  overflow: hidden;
   transition: transform 180ms ease, box-shadow 180ms ease;
 }
 
@@ -177,10 +179,14 @@
 }
 
 .kpi-value {
-  font-size: 1.6rem;
+  font-size: clamp(1.05rem, 1.75vw, 1.6rem);
   font-weight: 800;
   color: var(--text-primary);
   letter-spacing: -0.02em;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .kpi-value.positive,

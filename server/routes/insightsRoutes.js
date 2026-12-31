@@ -1,5 +1,10 @@
 const express = require("express");
-const { getSmartScanInsights } = require("../controllers/insightsController");
+const {
+  getSmartScanInsights,
+  getForecastInsights,
+  notifyForecastAlerts,
+  getHealthScoreInsights,
+} = require("../controllers/insightsController");
 const checkUserAuth = require("../middleware/userAuth");
 
 const router = express.Router();
@@ -8,5 +13,8 @@ const router = express.Router();
 router.use(checkUserAuth);
 
 router.get("/smart-scan", getSmartScanInsights);
+router.get("/forecast", getForecastInsights);
+router.get("/health-score", getHealthScoreInsights);
+router.post("/notify-forecast", notifyForecastAlerts);
 
 module.exports = router;

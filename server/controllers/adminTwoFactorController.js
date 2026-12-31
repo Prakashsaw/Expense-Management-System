@@ -6,6 +6,7 @@ const AdminLoginOtpModel = require("../models/adminLoginOtpModel");
 const sendMailThroughBrevo = require("../services/brevoEmailService");
 const adminLoginOtpEmail = require("../utils/emailTemplates/adminLoginOtpEmail");
 const adminSecurityAlertEmail = require("../utils/emailTemplates/adminSecurityAlertEmail");
+const { logAdminAction } = require("../services/auditLogService");
 const {
   BACKUP_CODE_COUNT,
   isTotpConfigured,
@@ -419,6 +420,21 @@ const verifyAdmin2FA = async (req, res) => {
     const { refreshToken, refreshTokenExpiresAt } = await issueAdminRefreshToken({
       adminId: admin.adminId,
       req,
+    });
+
+    await logAdminAction({
+      req,
+      actor: {
+        adminId: admin.adminId,
+        name: admin.name,
+        email: admin.email,
+        role: adminRole,
+      },
+      action: "ADMIN_LOGIN_SUCCESS",
+      targetType: "admin",
+      targetId: admin.adminId,
+      targetLabel: admin.email,
+      metadata: { usedBackupCode, method: usedBackupCode ? "BACKUP_CODE" : "2FA" },
     });
 
     return res.status(200).json({
@@ -873,6 +889,15 @@ const superAdminResetTwoFactor = async (req, res) => {
       eventType: "TOTP_RESET_BY_SUPER_ADMIN",
       ipAddress: getClientIp(req),
       extraNote: note,
+    });
+
+    await logAdminAction({
+      req,
+      action: "ADMIN_2FA_RESET",
+      targetType: "admin",
+      targetId: target.adminId,
+      targetLabel: target.email,
+      metadata: { name: target.name, reason },
     });
 
     return res.status(200).json({

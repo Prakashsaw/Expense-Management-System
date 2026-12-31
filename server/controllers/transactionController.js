@@ -1,4 +1,5 @@
 const transectionModel = require("../models/transectionModel");
+const AccountModel = require("../models/accountModel");
 const { checkAndNotifyBudgetAlerts } = require("../services/budgetAlertService");
 const moment = require("moment");
 const { customAlphabet } = require("nanoid");
@@ -86,8 +87,26 @@ const addTransaction = async (req, res) => {
     currency,
     originalAmount,
     fxRateAtTx,
+    accountId,
   } = req.body;
   try {
+    let validAccountId = null;
+    if (accountId && typeof accountId === "string" && accountId.trim()) {
+      const owned = await AccountModel.findOne({
+        accountId: accountId.trim(),
+        expenseAppUserId: req.user.expenseAppUserId,
+      })
+        .select("accountId")
+        .lean();
+      if (!owned) {
+        return res.status(400).json({
+          status: "failed",
+          message: "Selected account was not found.",
+        });
+      }
+      validAccountId = owned.accountId;
+    }
+
     // Generate a Nano ID for user
     const nanoid = customAlphabet(alphabet, 10); // 10 is the length of the Nano ID
     const nanoId = nanoid();
@@ -111,6 +130,7 @@ const addTransaction = async (req, res) => {
       currency: safeCurrency,
       originalAmount: Number.isFinite(parsedOriginal) && parsedOriginal > 0 ? parsedOriginal : null,
       fxRateAtTx: Number.isFinite(parsedRate) && parsedRate > 0 ? parsedRate : 1,
+      accountId: validAccountId,
     });
     await newTransection.save();
     if (String(type).toLowerCase() === "expense") {
@@ -145,6 +165,7 @@ const editTransaction = async (req, res) => {
     currency,
     originalAmount,
     fxRateAtTx,
+    accountId,
   } = req.body;
   const { transactionId } = req.params;
   try {
@@ -169,6 +190,26 @@ const editTransaction = async (req, res) => {
       description: description,
       date: date,
     };
+
+    if (accountId !== undefined) {
+      if (!accountId) {
+        updateFields.accountId = null;
+      } else if (typeof accountId === "string" && accountId.trim()) {
+        const owned = await AccountModel.findOne({
+          accountId: accountId.trim(),
+          expenseAppUserId: req.user.expenseAppUserId,
+        })
+          .select("accountId")
+          .lean();
+        if (!owned) {
+          return res.status(400).json({
+            status: "failed",
+            message: "Selected account was not found.",
+          });
+        }
+        updateFields.accountId = owned.accountId;
+      }
+    }
 
     if (typeof currency === "string" && /^[A-Za-z]{3,5}$/.test(currency.trim())) {
       updateFields.currency = currency.trim().toUpperCase();

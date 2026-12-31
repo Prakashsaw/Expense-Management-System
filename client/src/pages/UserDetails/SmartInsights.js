@@ -28,6 +28,8 @@ import Layout from "../../components/Layout/Layout";
 import { useApiWithMessage } from "../../hooks/useApi";
 import { useCurrency } from "../../contexts/CurrencyContext";
 import { formatCurrency } from "../../utils/formatters";
+import ForecastsPanel from "./ForecastsPanel";
+import FinancialHealthPanel from "./FinancialHealthPanel";
 import "./SmartInsights.css";
 
 const DISMISSED_DUP_KEY = "expensepro_ignored_duplicates";
@@ -61,6 +63,9 @@ const SmartInsights = () => {
   const [ignoredDupIds, setIgnoredDupIds] = useState(() => loadIgnoredIds());
   const [expandedSubId, setExpandedSubId] = useState(null);
   const [busyId, setBusyId] = useState(null);
+  const [forecastData, setForecastData] = useState(null);
+  const [healthData, setHealthData] = useState(null);
+  const [sendingPush, setSendingPush] = useState(false);
 
   const { request } = useApiWithMessage();
   useCurrency();
@@ -68,10 +73,20 @@ const SmartInsights = () => {
   const runScan = useCallback(
     async ({ notify = false } = {}) => {
       setLoading(true);
-      const res = await request(
-        { url: "/api/v1/insights/smart-scan", method: "GET", requiresAuth: true },
-        { showSuccess: false, showError: true }
-      );
+      const [res, fcRes, hsRes] = await Promise.all([
+        request(
+          { url: "/api/v1/insights/smart-scan", method: "GET", requiresAuth: true },
+          { showSuccess: false, showError: true }
+        ),
+        request(
+          { url: "/api/v1/insights/forecast", method: "GET", requiresAuth: true },
+          { showSuccess: false, showError: false }
+        ),
+        request(
+          { url: "/api/v1/insights/health-score", method: "GET", requiresAuth: true },
+          { showSuccess: false, showError: false }
+        ),
+      ]);
       setLoading(false);
       if (res.data?.status === "success") {
         setSubscriptions(res.data.subscriptions || []);
@@ -80,13 +95,35 @@ const SmartInsights = () => {
         setScannedAt(res.data.scannedAt || new Date().toISOString());
         if (notify) {
           message.success(
-            `Scanned ${res.data.summary?.scannedTransactions || 0} transactions!`
+            `Scanned ${res.data.summary?.scannedTransactions || 0} transactions & updated score!`
           );
         }
+      }
+      if (fcRes.data?.status === "success") {
+        setForecastData(fcRes.data);
+      }
+      if (hsRes.data?.status === "success") {
+        setHealthData(hsRes.data);
       }
     },
     [request]
   );
+
+  const handleSendForecastPush = async () => {
+    setSendingPush(true);
+    try {
+      const res = await request(
+        { url: "/api/v1/insights/notify-forecast", method: "POST", data: {}, requiresAuth: true },
+        { showSuccess: false, showError: true }
+      );
+      if (res.data?.status === "success") {
+        if (res.data.sent > 0) message.success(res.data.message);
+        else message.info(res.data.message);
+      }
+    } finally {
+      setSendingPush(false);
+    }
+  };
 
   useEffect(() => {
     runScan();
@@ -286,12 +323,49 @@ const SmartInsights = () => {
               {visibleDuplicates.length}
             </span>
           </button>
+          <button
+            type="button"
+            className={`insights-tab-btn ${activeTab === "forecasts" ? "active" : ""}`}
+            onClick={() => setActiveTab("forecasts")}
+          >
+            <RiseOutlined /> Forecasts &amp; Spikes
+            <span
+              className={`insights-tab-count ${
+                (forecastData?.summary?.atRiskBudgetCount || 0) +
+                  (forecastData?.summary?.anomalyCount || 0) >
+                0
+                  ? "danger"
+                  : ""
+              }`}
+            >
+              {(forecastData?.summary?.atRiskBudgetCount || 0) +
+                (forecastData?.summary?.anomalyCount || 0)}
+            </span>
+          </button>
+          <button
+            type="button"
+            className={`insights-tab-btn ${activeTab === "health" ? "active" : ""}`}
+            onClick={() => setActiveTab("health")}
+          >
+            <SafetyCertificateOutlined /> Health Score
+            {healthData && (
+              <span className="insights-tab-count">{healthData.totalScore}</span>
+            )}
+          </button>
         </div>
 
         {loading ? (
           <div className="insights-loader">
             <Spin size="large" tip="Scanning your transactions..." />
           </div>
+        ) : activeTab === "health" ? (
+          <FinancialHealthPanel data={healthData} />
+        ) : activeTab === "forecasts" ? (
+          <ForecastsPanel
+            data={forecastData}
+            sendingPush={sendingPush}
+            onSendPush={handleSendForecastPush}
+          />
         ) : activeTab === "subscriptions" ? (
           subscriptions.length === 0 ? (
             <div className="insights-empty-card">

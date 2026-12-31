@@ -27,11 +27,18 @@ const {
   getGroupDashboard,
 } = require("../controllers/groupController");
 const checkUserAuth = require("../middleware/userAuth");
+const requireFeatureFlag = require("../middleware/requireFeatureFlag");
 
 const router = express.Router();
 
-// All group routes require user authentication
+// All group routes require user authentication & active Group Expenses feature flag
 router.use(checkUserAuth);
+router.use(
+  requireFeatureFlag(
+    "enableGroupExpenses",
+    "Group Expenses & UPI Settle-Up is temporarily paused by the administrator."
+  )
+);
 
 // ==================== GROUP MANAGEMENT ROUTES ====================
 

@@ -11,6 +11,11 @@ const userCategoryModel = require("../models/userCategoryModel");
 const financialGoalModel = require("../models/financialGoalModel");
 const RecurringRuleModel = require("../models/recurringRuleModel");
 const PushSubscriptionModel = require("../models/pushSubscriptionModel");
+const AccountModel = require("../models/accountModel");
+const DebtModel = require("../models/debtModel");
+const InvestmentHoldingModel = require("../models/investmentHoldingModel");
+const UserDailyActivityModel = require("../models/userDailyActivityModel");
+const AiUsageModel = require("../models/aiUsageModel");
 const refreshTokenModel = require("../models/refreshTokenModel");
 const UserOTPModel = require("../models/userOTPModel");
 const UserPhoneNumberModel = require("../models/userPhoneNumberModel");
@@ -20,6 +25,11 @@ const groupExpenseModel = require("../models/groupExpenseModel");
 const settlementModel = require("../models/settlementModel");
 const adminModel = require("../models/adminModel");
 const sendMailThroughBrevo = require("./brevoEmailService");
+const {
+  recordSchedulerStart,
+  recordSchedulerSuccess,
+  recordSchedulerError,
+} = require("./schedulerHealthStore");
 const {
   deletionDailyReminderEmail,
   deletionCompletedEmail,
@@ -164,6 +174,11 @@ const executePermanentUserDeletion = async (expenseAppUserId) => {
     financialGoalModel.deleteMany({ expenseAppUserId }),
     RecurringRuleModel.deleteMany({ expenseAppUserId }),
     PushSubscriptionModel.deleteMany({ expenseAppUserId }),
+    UserDailyActivityModel.deleteMany({ expenseAppUserId }),
+    AiUsageModel.deleteMany({ expenseAppUserId }),
+    AccountModel.deleteMany({ expenseAppUserId }),
+    DebtModel.deleteMany({ expenseAppUserId }),
+    InvestmentHoldingModel.deleteMany({ expenseAppUserId }),
     refreshTokenModel.deleteMany({ expenseAppUserId }),
     UserOTPModel.deleteMany({ expenseAppUserId }),
     UserPhoneNumberModel.deleteMany({ expenseAppUserId }),
@@ -179,6 +194,7 @@ const executePermanentUserDeletion = async (expenseAppUserId) => {
  * 2) Sends daily countdown reminder emails (at most once per calendar day IST)
  */
 const processAccountDeletionsAndReminders = async () => {
+  const startedAt = recordSchedulerStart("accountDeletionScheduler");
   try {
     if (mongoose.connection.readyState !== 1) {
       console.warn(
@@ -247,8 +263,10 @@ const processAccountDeletionsAndReminders = async () => {
         );
       }
     }
+    recordSchedulerSuccess("accountDeletionScheduler", startedAt, { completed: true });
   } catch (err) {
     console.error("Account deletion scheduler error:", err.message);
+    recordSchedulerError("accountDeletionScheduler", startedAt, err);
   }
 };
 

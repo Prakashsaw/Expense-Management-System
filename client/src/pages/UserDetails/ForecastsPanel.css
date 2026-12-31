@@ -1,0 +1,300 @@
+/* ============================================
+   FORECASTS, BURN-RATE & SPENDING SPIKE PANEL
+   Nordic Trust Light & Dark Mode
+   ============================================ */
+
+.fc-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.fc-panel {
+  padding: 20px 22px;
+  border-radius: 16px;
+  background: var(--bg-primary, #ffffff);
+  border: 1px solid var(--border-subtle, #e2e8f0);
+  box-shadow: var(--shadow-sm);
+  min-width: 0;
+}
+
+.dark-mode .fc-panel {
+  background: #141922;
+  border-color: rgba(148, 163, 184, 0.18);
+}
+
+.fc-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.fc-panel-head h3 {
+  margin: 0;
+  font-size: 1.04rem;
+  font-weight: 700;
+  color: var(--text-primary, #0f172a);
+}
+
+.dark-mode .fc-panel-head h3 {
+  color: #f8fafc;
+}
+
+.fc-panel-sub {
+  font-size: 0.8rem;
+  color: var(--text-secondary, #64748b);
+  display: block;
+  margin-top: 2px;
+}
+
+/* 30/90 Day Projection Cards */
+.fc-horizon-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 16px;
+}
+
+.fc-horizon-card {
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: var(--bg-secondary, #f8fafc);
+  border: 1px solid var(--border-subtle, #e2e8f0);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dark-mode .fc-horizon-card {
+  background: #0f131a;
+  border-color: rgba(148, 163, 184, 0.18);
+}
+
+.fc-horizon-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.fc-horizon-top strong {
+  font-size: 0.88rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-secondary, #64748b);
+}
+
+.fc-horizon-net {
+  font-size: clamp(1rem, 1.7vw, 1.55rem);
+  font-weight: 800;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.fc-horizon-net.pos {
+  color: #059669;
+}
+
+.dark-mode .fc-horizon-net.pos {
+  color: #34d399;
+}
+
+.fc-horizon-net.neg {
+  color: #dc2626;
+}
+
+.dark-mode .fc-horizon-net.neg {
+  color: #f87171;
+}
+
+.fc-horizon-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle, #e2e8f0);
+}
+
+.dark-mode .fc-horizon-stats {
+  border-top-color: rgba(148, 163, 184, 0.14);
+}
+
+.fc-hstat span {
+  display: block;
+  font-size: 0.7rem;
+  color: var(--text-secondary, #64748b);
+}
+
+.fc-hstat strong {
+  display: block;
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary, #0f172a);
+}
+
+.dark-mode .fc-hstat strong {
+  color: #f8fafc;
+}
+
+/* Burn-Rate Cards */
+.fc-burn-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 14px;
+}
+
+.fc-burn-card {
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--bg-secondary, #f8fafc);
+  border: 1px solid var(--border-subtle, #e2e8f0);
+  border-left: 4px solid #10b981;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dark-mode .fc-burn-card {
+  background: #0f131a;
+  border-color: rgba(148, 163, 184, 0.18);
+}
+
+.fc-burn-card.at_risk {
+  border-left-color: #f59e0b;
+}
+
+.fc-burn-card.exceeded {
+  border-left-color: #ef4444;
+}
+
+.fc-burn-card.watch {
+  border-left-color: #3b82f6;
+}
+
+.fc-burn-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.fc-burn-top h4 {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--text-primary, #0f172a);
+}
+
+.dark-mode .fc-burn-top h4 {
+  color: #f8fafc;
+}
+
+.fc-burn-msg {
+  font-size: 0.83rem;
+  line-height: 1.45;
+  color: var(--text-secondary, #475569);
+}
+
+.dark-mode .fc-burn-msg {
+  color: #cbd5e1;
+}
+
+.fc-burn-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle, #e2e8f0);
+}
+
+.dark-mode .fc-burn-metrics {
+  border-top-color: rgba(148, 163, 184, 0.14);
+}
+
+/* Anomaly / Spike Cards */
+.fc-anomaly-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 14px;
+}
+
+.fc-anomaly-card {
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--bg-secondary, #f8fafc);
+  border: 1px solid var(--border-subtle, #e2e8f0);
+  border-left: 4px solid #f59e0b;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dark-mode .fc-anomaly-card {
+  background: #0f131a;
+  border-color: rgba(148, 163, 184, 0.18);
+}
+
+.fc-anomaly-card.high {
+  border-left-color: #ef4444;
+}
+
+.fc-anomaly-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.fc-anomaly-top h4 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--text-primary, #0f172a);
+}
+
+.dark-mode .fc-anomaly-top h4 {
+  color: #f8fafc;
+}
+
+.fc-anomaly-mult {
+  font-size: 1.2rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #dc2626;
+}
+
+.dark-mode .fc-anomaly-mult {
+  color: #f87171;
+}
+
+.fc-anomaly-compare {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.78rem;
+  color: var(--text-secondary, #64748b);
+  font-variant-numeric: tabular-nums;
+}
+
+@media screen and (max-width: 720px) {
+  .fc-panel {
+    padding: 16px 14px;
+  }
+
+  .fc-horizon-grid,
+  .fc-burn-grid,
+  .fc-anomaly-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .fc-horizon-stats,
+  .fc-burn-metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

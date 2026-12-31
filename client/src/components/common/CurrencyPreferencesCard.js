@@ -197,6 +197,7 @@ const CurrencyPreferencesCard = () => {
 
         <div className="fx-converter-row">
           <InputNumber
+            className="fx-converter-amount"
             min={0}
             value={convAmount}
             onChange={(v) => setConvAmount(v ?? 0)}

@@ -20,6 +20,7 @@ const axios = require("axios");
 const jwt = require("jsonwebtoken");
 const { parsePhoneInput } = require("../utils/phoneUtils");
 const { revokeAllAdminRefreshTokens } = require("../utils/adminTokenUtils");
+const { logAdminAction } = require("../services/auditLogService");
 const {
   OTP_RESEND_COOLDOWN_SECONDS,
   OTP_MAX_VERIFY_ATTEMPTS,
@@ -185,6 +186,21 @@ const adminLogin = async (req, res) => {
         req.ip ||
         "Unknown";
       const lockInfo = await recordFailedAttemptAndMaybeLock(admin, ipAddress);
+      await logAdminAction({
+        req,
+        actor: {
+          adminId: admin.adminId,
+          name: admin.name,
+          email: admin.email,
+          role: admin.role || "ADMIN",
+        },
+        action: "ADMIN_LOGIN_FAILED",
+        targetType: "admin",
+        targetId: admin.adminId,
+        targetLabel: admin.email,
+        metadata: { locked: lockInfo.locked, reason: "INVALID_KEY" },
+        status: "FAILURE",
+      });
       return res.status(lockInfo.locked ? 429 : 401).json({
         status: "failed",
         message: lockInfo.locked
@@ -996,6 +1012,15 @@ const approveAdminRequest = async (req, res) => {
       console.error("Failed to send admin approval email:", emailErr);
     }
 
+    await logAdminAction({
+      req,
+      action: "ADMIN_REQUEST_APPROVED",
+      targetType: "admin",
+      targetId: targetAdmin.adminId,
+      targetLabel: targetAdmin.email,
+      metadata: { name: targetAdmin.name, emailSent },
+    });
+
     return res.status(200).json({
       status: "success",
       message: emailSent
@@ -1050,6 +1075,15 @@ const rejectAdminRequest = async (req, res) => {
       emailSent = false;
       console.error("Failed to send admin rejection email:", emailErr);
     }
+
+    await logAdminAction({
+      req,
+      action: "ADMIN_REQUEST_REJECTED",
+      targetType: "admin",
+      targetId: adminId,
+      targetLabel: requesterEmail,
+      metadata: { name: requesterName, reason, emailSent },
+    });
 
     return res.status(200).json({
       status: "success",
@@ -1141,6 +1175,15 @@ const replyToContactMessage = async (req, res) => {
     };
     await msgDoc.save();
 
+    await logAdminAction({
+      req,
+      action: "CONTACT_REPLIED",
+      targetType: "contact_message",
+      targetId: String(msgDoc._id),
+      targetLabel: msgDoc.email,
+      metadata: { subject: msgDoc.replySubject || "" },
+    });
+
     return res.status(200).json({
       status: "success",
       message: `Reply sent to ${msgDoc.email} successfully!`,
@@ -1163,6 +1206,15 @@ const deleteContactMessage = async (req, res) => {
     if (!deleted) {
       return res.status(404).json({ status: "failed", message: "Message not found." });
     }
+
+    await logAdminAction({
+      req,
+      action: "CONTACT_DELETED",
+      targetType: "contact_message",
+      targetId: messageId,
+      targetLabel: deleted.email || messageId,
+      metadata: { previousStatus: deleted.status },
+    });
 
     return res.status(200).json({
       status: "success",
@@ -1341,6 +1393,15 @@ const superAdminDeactivateAdmin = async (req, res) => {
       console.error("Failed to send admin deactivated email:", e.message);
     }
 
+    await logAdminAction({
+      req,
+      action: "ADMIN_DEACTIVATED",
+      targetType: "admin",
+      targetId: target.adminId,
+      targetLabel: target.email,
+      metadata: { name: target.name, reason, emailSent },
+    });
+
     return res.status(200).json({
       status: "success",
       message: emailSent
@@ -1391,6 +1452,15 @@ const superAdminReactivateAdmin = async (req, res) => {
       console.error("Failed to send admin reactivated email:", e.message);
     }
 
+    await logAdminAction({
+      req,
+      action: "ADMIN_REACTIVATED",
+      targetType: "admin",
+      targetId: target.adminId,
+      targetLabel: target.email,
+      metadata: { name: target.name, emailSent },
+    });
+
     return res.status(200).json({
       status: "success",
       message: emailSent
@@ -1437,6 +1507,15 @@ const approveDeactivationRequest = async (req, res) => {
       console.error("Failed to send deactivation approved email:", e.message);
     }
 
+    await logAdminAction({
+      req,
+      action: "ADMIN_DEACTIVATION_APPROVED",
+      targetType: "admin",
+      targetId: target.adminId,
+      targetLabel: target.email,
+      metadata: { name: target.name, note, emailSent },
+    });
+
     return res.status(200).json({
       status: "success",
       message: emailSent
@@ -1476,6 +1555,15 @@ const rejectDeactivationRequest = async (req, res) => {
       emailSent = false;
       console.error("Failed to send deactivation rejected email:", e.message);
     }
+
+    await logAdminAction({
+      req,
+      action: "ADMIN_DEACTIVATION_REJECTED",
+      targetType: "admin",
+      targetId: target.adminId,
+      targetLabel: target.email,
+      metadata: { name: target.name, note, emailSent },
+    });
 
     return res.status(200).json({
       status: "success",

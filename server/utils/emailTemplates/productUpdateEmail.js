@@ -3,28 +3,121 @@ const CLIENT_URL = require("../baseURL");
 
 const FEATURE_HIGHLIGHTS = [
   {
-    title: "Modern Nordic Trust UI + Dark Mode",
-    desc: "Refreshed Light & Dark themes, sticky collapsible sidebar, mobile-friendly drawers, and crisp tabular currency alignment.",
+    badge: "AI NEW",
+    badgeBg: "#dcfce7",
+    badgeColor: "#047857",
+    title: "AI Receipt & Invoice Scanner (OCR + Group Item Split)",
+    desc: "Snap or upload any receipt inside Transactions or Group Expenses to auto-extract merchant, date, tax, total, and itemized dishes — assign items to friends with automatic tax/discount splitting! Processed in memory only, zero image storage.",
   },
   {
-    title: "Unified Dashboard & Interactive Analytics",
-    desc: "Track Net Balance, Savings Rate, cashflow bar charts, category breakdowns, upcoming bills, and budget alerts at a glance.",
+    badge: "AI NEW",
+    badgeBg: "#ede9fe",
+    badgeColor: "#6d28d9",
+    title: "AI Smart Entry (Natural Language + Voice)",
+    desc: "Type or speak \"Paid 320 for Blinkit groceries yesterday\" inside Add Transaction to auto-fill amount, type, category, date & merchant — powered by ExpensePro AI with hands-free voice confirmation and full privacy redaction.",
   },
   {
-    title: "Budgets, Savings Goals & Bill Reminders",
-    desc: "Monitor spending limits, track savings milestones, and get automatic bill reminder emails 7 days, 1 day, and on due dates.",
+    badge: "NEW",
+    badgeBg: "#dcfce7",
+    badgeColor: "#047857",
+    title: "Live India Mutual Fund & SIP NAV Tracker",
+    desc: "Search any Indian Mutual Fund via free MFapi.in data, track live daily AMFI NAVs, unrealized gains/returns, SIP commitments & portfolio allocation.",
   },
   {
-    title: "Group Expense Splitting & Settlements",
-    desc: "Split trips, roommate, or family bills fairly with transparent balances and simple settlement tracking.",
+    badge: "NEW",
+    badgeBg: "#fee2e2",
+    badgeColor: "#b91c1c",
+    title: "Debt, EMI & Loan Payoff Planner",
+    desc: "Compare Avalanche (lowest interest) vs Snowball (fastest wins) strategies, simulate extra monthly payments, and view full EMI amortization schedules.",
   },
   {
-    title: "CSV/Excel Import & PDF Reports",
-    desc: "Bulk-import transactions, run multi-filter searches, and export clean Excel spreadsheets or printable PDF summaries.",
+    badge: "NEW",
+    badgeBg: "#fef3c7",
+    badgeColor: "#b45309",
+    title: "Financial Health Score (0–100), Forecasts & Ctrl+K Palette",
+    desc: "Get a live 5-pillar Financial Health Score with actionable tips, budget burn-rate predictions, Z-score spending spike alerts, and a keyboard-first Ctrl+K quick jump bar.",
   },
   {
-    title: "Enhanced Security & Account Controls",
-    desc: "Google OAuth & OTP login, secondary email verification, searchable FAQ, and DPDP-compliant 7-day account deletion controls.",
+    badge: "NEW",
+    badgeBg: "#dbeafe",
+    badgeColor: "#1d4ed8",
+    title: "Accounts, Wallets, Transfers & Net Worth",
+    desc: "Track Bank Accounts, Cash, Credit Cards, Investments & Loans separately with credit limits, billing/due days, internal transfers excluded from Income/Expense, and live Net Worth charts.",
+  },
+  {
+    badge: "NEW",
+    badgeBg: "#dbeafe",
+    badgeColor: "#1d4ed8",
+    title: "Installable App (PWA) & Offline Support",
+    desc: "Install ExpensePro right on your Android, iOS, or Windows Home Screen with our custom app icon and instant branded offline experience.",
+  },
+  {
+    badge: "NEW",
+    badgeBg: "#dcfce7",
+    badgeColor: "#047857",
+    title: "Instant Push Notifications (VAPID)",
+    desc: "Get free browser & lock-screen alerts for Budget 80% / Over-Budget warnings, upcoming Bill Reminders (7d, tomorrow & today), and Group Expenses — with granular toggles.",
+  },
+  {
+    badge: "NEW",
+    badgeBg: "#e0e7ff",
+    badgeColor: "#4338ca",
+    title: "Multi-Currency & Indian / International Numbering",
+    desc: "Switch cleanly between 10 global currencies (INR, USD, EUR, GBP, AED, SGD, CAD, AUD, JPY, CHF) with live daily ECB rates and Lakhs/Crores or K/M/B formatting across all pages, charts, exports & forms.",
+  },
+  {
+    badge: "NEW",
+    badgeBg: "#fef3c7",
+    badgeColor: "#b45309",
+    title: "Recurring Transactions & Auto-Subscriptions",
+    desc: "Automate rent, salary, SIPs, EMIs, and subscriptions with zero duplicates — plus Skip Next Cycle, Pause/Resume, and Run Now controls.",
+  },
+  {
+    badge: "NEW",
+    badgeBg: "#fae8ff",
+    badgeColor: "#86198f",
+    title: "Smart Audit — Duplicate & Subscription Detector",
+    desc: "Automatically flags possible double-entries within 48 hours and detects repeating monthly or yearly subscriptions with total annual cost.",
+  },
+  {
+    badge: "NEW",
+    badgeBg: "#ccfbf1",
+    badgeColor: "#0f766e",
+    title: "UPI Settlement QR & Smart Debt Simplification",
+    desc: "Settle shared Group Expenses in one tap via GPay, PhonePe, Paytm, or BHIM QR codes, with min-cash-flow debt simplification to cut unnecessary transfers.",
+  },
+  {
+    badge: "UPGRADED",
+    badgeBg: "#f1f5f9",
+    badgeColor: "#334155",
+    title: "Nordic Trust UI, Dashboard & Analytics",
+    desc: "Refreshed Light & Dark modes, sticky collapsible sidebar, Last 1 Year default overview with Custom Range picker, interactive charts, CSV/Excel import, and printable PDF reports.",
+  },
+  {
+    badge: "SECURITY",
+    badgeBg: "#fee2e2",
+    badgeColor: "#b91c1c",
+    title: "WhatsApp OTP, 42-Country Validation & Account Controls",
+    desc: "Fast WhatsApp & SMS OTP verification, country-aware phone checks, Google OAuth, mandatory signup phone OTP, and DPDP-compliant 7-day account deletion.",
+  },
+];
+
+const UPCOMING_FEATURES = [
+  {
+    title: "AI Smart Entry (Voice & Natural Language)",
+    desc: "Type or speak \"Spent ₹240 on Zomato lunch yesterday\" to auto-fill amount, category, date, and reference in seconds.",
+  },
+  {
+    title: "AI Receipt & Bill Scanner (OCR)",
+    desc: "Snap a bill or restaurant receipt to extract totals & line items automatically — even for splitting items in Group Expenses.",
+  },
+  {
+    title: "WhatsApp Expense Logging Bot",
+    desc: "Log expenses, send receipt photos, and check monthly balance summaries directly from WhatsApp.",
+  },
+  {
+    title: "Monthly Financial Report Card",
+    desc: "Automated 1st-of-month email & push digest summarizing savings rate, top categories, spikes, and goal ETAs.",
   },
 ];
 
@@ -38,7 +131,7 @@ const productUpdateEmail = ({
   const trimmedIntro = String(customIntro || "").trim();
   const introText = trimmedIntro
     ? escapeHtml(trimmedIntro).replace(/\n/g, "<br />")
-    : "We have rolled out a major upgrade to <strong>ExpensePro</strong> with a brand-new modern design, smarter budgeting tools, interactive analytics, and improved security — all ready for you to explore today.";
+    : "We&rsquo;ve shipped our biggest upgrade to <strong>ExpensePro</strong> yet — including an <strong>installable mobile app (PWA)</strong>, <strong>free lock-screen Push Alerts</strong>, <strong>live Multi-Currency conversion</strong>, <strong>Recurring auto-entries</strong>, <strong>Smart Audit</strong>, and <strong>1-tap UPI QR settlements</strong>.";
 
   const testBanner = isTest
     ? `<div style="background:#fef3c7;border:1px solid #f59e0b;border-radius:8px;padding:10px 14px;margin-bottom:16px;font-size:12.5px;color:#92400e;">
@@ -48,24 +141,46 @@ const productUpdateEmail = ({
 
   const featuresHtml = FEATURE_HIGHLIGHTS.map(
     (f) => `<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px 15px;margin-bottom:10px;">
-        <div style="font-size:14px;font-weight:700;color:#0f172a;margin-bottom:3px;">&#10003; ${escapeHtml(f.title)}</div>
+        <div style="font-size:14px;font-weight:700;color:#0f172a;margin-bottom:4px;line-height:1.4;">
+          <span style="display:inline-block;background:${f.badgeBg};color:${f.badgeColor};font-size:10px;font-weight:800;letter-spacing:0.04em;padding:2px 7px;border-radius:999px;vertical-align:middle;margin-right:6px;">${escapeHtml(f.badge)}</span>
+          &#10003; ${escapeHtml(f.title)}
+        </div>
         <div style="font-size:13px;color:#475569;line-height:1.5;">${escapeHtml(f.desc)}</div>
       </div>`
   ).join("");
 
-  const safeUnsub = unsubscribeUrl ? escapeHtml(unsubscribeUrl) : `${CLIENT_URL}/user/user-profile?tab=security`;
+  const upcomingHtml = UPCOMING_FEATURES.map(
+    (u) => `<li style="margin-bottom:9px;color:#334155;font-size:13px;line-height:1.5;">
+        <strong style="color:#0f172a;">${escapeHtml(u.title)}</strong> &mdash; ${escapeHtml(u.desc)}
+      </li>`
+  ).join("");
+
+  const safeUnsub = unsubscribeUrl
+    ? escapeHtml(unsubscribeUrl)
+    : `${CLIENT_URL}/user/user-profile?tab=security`;
 
   const bodyHtml = `${testBanner}
     <p>Hi <strong style="color:#2563eb;">${safeName}</strong>,</p>
     <p style="font-size:14.5px;line-height:1.65;color:#334155;">${introText}</p>
 
-    <h3 style="font-size:15px;font-weight:700;color:#0f172a;margin:22px 0 12px;">What&rsquo;s New in ExpensePro</h3>
+    <h3 style="font-size:15px;font-weight:700;color:#0f172a;margin:22px 0 12px;">What&rsquo;s New &amp; Live Now</h3>
     ${featuresHtml}
 
-    <p style="text-align:center;margin:26px 0 12px;">
+    <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:14px 16px;margin:22px 0 18px;">
+      <div style="font-size:13.5px;font-weight:800;color:#1e3a8a;margin-bottom:8px;">
+        <span style="display:inline-block;background:#1d4ed8;color:#ffffff;font-size:10px;font-weight:800;letter-spacing:0.05em;padding:2px 7px;border-radius:999px;vertical-align:middle;margin-right:6px;">COMING SOON</span>
+        On Our Roadmap
+      </div>
+      <ul style="margin:0;padding-left:18px;">
+        ${upcomingHtml}
+      </ul>
+    </div>
+
+    <p style="text-align:center;margin:24px 0 12px;">
       <a href="${CLIENT_URL}/login" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;padding:13px 30px;border-radius:10px;font-weight:700;font-size:14.5px;">Explore Upgraded ExpensePro &rarr;</a>
     </p>
     <p style="text-align:center;font-size:12.5px;color:#64748b;margin:0 0 18px;">
+      Tip: Open <strong>My Profile</strong> to enable <strong>Push Alerts</strong>, pick your <strong>Display Currency</strong>, and add your <strong>UPI ID</strong> for 1-tap group settlements.<br />
       Have questions? Visit our <a href="${CLIENT_URL}/faq" style="color:#2563eb;text-decoration:none;">FAQ</a> or <a href="${CLIENT_URL}/contact-us" style="color:#2563eb;text-decoration:none;">Contact Support</a>.
     </p>
 
@@ -80,7 +195,7 @@ const productUpdateEmail = ({
   return wrapEmailTemplate({
     title: "What's New in ExpensePro",
     headerBg: "linear-gradient(135deg, #0b0e13 0%, #0f172a 58%, #1e3a8a 100%)",
-    headerTitle: "Welcome to the Upgraded ExpensePro",
+    headerTitle: "Big New Upgrade in ExpensePro",
     bodyHtml,
   });
 };

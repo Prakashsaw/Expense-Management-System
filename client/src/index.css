@@ -1330,6 +1330,9 @@ html {
   flex-direction: column;
   gap: 2px;
   box-shadow: var(--shadow-sm);
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
 }
 
 .tx-summary-label {
@@ -1341,9 +1344,15 @@ html {
 }
 
 .tx-summary-value {
-  font-size: 1.15rem;
+  font-size: clamp(0.9rem, 1.45vw, 1.2rem);
   font-weight: 800;
+  line-height: 1.22;
   color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .tx-summary-value.positive {
@@ -1493,7 +1502,65 @@ html {
 @media screen and (max-width: 768px) {
   .tx-summary-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
   }
+
+  .tx-summary-item {
+    padding: 10px 12px;
+  }
+
+  .tx-summary-value {
+    font-size: clamp(0.84rem, 3.3vw, 1.05rem);
+  }
+}
+
+/* ============================================
+   UNIFORM KPI AUTO-ADJUST RESILIENCE (ALL PAGES)
+   Prevents large currency totals from ever overflowing cards
+   ============================================ */
+.overview-kpi-card,
+.analytics-kpi-card,
+.acc-kpi-card,
+.debt-kpi-card,
+.inv-kpi-card,
+.recurring-kpi-card,
+.insights-kpi-card,
+.grp-kpi-card,
+.goal-kpi-card,
+.fc-horizon-card,
+.fhs-qm-box,
+.stat-card,
+.admin-kpi-tile,
+.ann-kpi-box {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.kpi-value,
+.analytics-kpi-value,
+.acc-kpi-val,
+.acc-balance-value,
+.debt-kpi-val,
+.inv-kpi-val,
+.recurring-kpi-val,
+.insights-kpi-val,
+.grp-kpi-value,
+.goal-kpi-value,
+.fc-horizon-net,
+.fc-hstat strong,
+.fhs-qm-box strong,
+.stat-value,
+.admin-kpi-val,
+.ann-kpi-value,
+.budget-summary-card .ant-statistic-content,
+.budget-summary-card .ant-statistic-content-value {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.22;
 }
 
 /* ============================================
@@ -2085,4 +2152,30 @@ html {
 .dark-mode .ant-dropdown-menu-item-divider {
   background-color: rgba(148, 163, 184, 0.2) !important;
   margin: 4px 0 !important;
+}
+
+/* Global InputNumber prefix focus-ring polish (prevents double border over ₹ / $ symbol) */
+.ant-input-number-affix-wrapper {
+  align-items: center;
+}
+
+.ant-input-number-affix-wrapper .ant-input-number,
+.ant-input-number-affix-wrapper .ant-input-number:focus,
+.ant-input-number-affix-wrapper .ant-input-number-focused,
+.ant-input-number-affix-wrapper input.ant-input-number-input {
+  border: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  outline: none !important;
+}
+
+.ant-input-number-affix-wrapper .ant-input-number-prefix {
+  margin-right: 6px;
+  color: var(--text-secondary, #64748b);
+  font-weight: 600;
+}
+
+.ant-input-number-affix-wrapper-focused {
+  border-color: var(--primary-color, #2563eb) !important;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.18) !important;
 }

@@ -76,9 +76,12 @@ const Analytics = ({ allTransection = [] }) => {
   useCurrency();
 
   const metrics = useMemo(() => {
-    const totalTransaction = allTransection.length;
-    const incomeTxs = allTransection.filter((t) => t.type === "Income");
-    const expenseTxs = allTransection.filter((t) => t.type === "Expense");
+    const ledgerTxs = allTransection.filter(
+      (t) => t.type === "Income" || t.type === "Expense"
+    );
+    const totalTransaction = ledgerTxs.length;
+    const incomeTxs = ledgerTxs.filter((t) => t.type === "Income");
+    const expenseTxs = ledgerTxs.filter((t) => t.type === "Expense");
 
     const totalIncome = incomeTxs.reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
     const totalExpense = expenseTxs.reduce((sum, t) => sum + (Number(t.amount) || 0), 0);

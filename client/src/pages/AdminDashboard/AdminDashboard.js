@@ -51,6 +51,12 @@ import {
   MessageOutlined,
   LeftOutlined,
   EditOutlined,
+  FileSearchOutlined,
+  CloudServerOutlined,
+  BarChartOutlined,
+  LockOutlined,
+  FlagOutlined,
+  ArrowRightOutlined,
 } from "@ant-design/icons";
 import {
   ResponsiveContainer,
@@ -83,6 +89,15 @@ import AnnouncementsPanel from "./AnnouncementsPanel";
 import SelectedAnnouncementPanel from "./SelectedAnnouncementPanel";
 import AdminTwoFactorModal from "./AdminTwoFactorModal";
 import AdminSessionModal from "../../components/common/AdminSessionModal";
+import {
+  AuditLogsPanel,
+  SystemHealthPanel,
+  PlatformAnalyticsPanel,
+  SecuritySessionsPanel,
+  FeatureFlagsPanel,
+  User360Drawer,
+  AdminCommandPalette,
+} from "./AdminOpsPanels";
 import logo from "../../Images/logo.png";
 import "./AdminDashboard.css";
 import "./AdminConsoleRedesign.css";
@@ -162,7 +177,23 @@ const AdminDashboard = () => {
   // Mobile hamburger drawer & desktop collapsible sidebar state
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [cmdkOpen, setCmdkOpen] = useState(false);
+  const [user360Id, setUser360Id] = useState(null);
+  const [ticketNotesDraft, setTicketNotesDraft] = useState({});
+  const [savingTicketId, setSavingTicketId] = useState(null);
   const adminContentRef = useRef(null);
+
+  // Global Ctrl+K / Cmd+K shortcut for Admin Command Palette
+  useEffect(() => {
+    const onKey = (e) => {
+      if ((e.ctrlKey || e.metaKey) && String(e.key).toLowerCase() === "k") {
+        e.preventDefault();
+        setCmdkOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   // Lock background page scroll while mobile admin sidebar drawer is open
   useEffect(() => {
@@ -184,6 +215,16 @@ const AdminDashboard = () => {
         return { title: "Deletion Requests", subtitle: "Scheduled 7-day account deletions (read-only)" };
       case "announcements":
         return { title: "Announcements", subtitle: "Verified batch email campaigns & unsubscribes" };
+      case "platform-analytics":
+        return { title: "Platform Analytics", subtitle: "Privacy-safe feature adoption & verification funnel" };
+      case "system-health":
+        return { title: "System Health", subtitle: "MongoDB ping, cron heartbeats, caches & provider readiness" };
+      case "audit-logs":
+        return { title: "Audit Logs", subtitle: "Immutable append-only admin action trail" };
+      case "security":
+        return { title: "Security & Sessions", subtitle: "Active refresh tokens, 2FA adoption & failed login tracking" };
+      case "feature-flags":
+        return { title: "Feature Flags", subtitle: "Runtime maintenance banner & kill-switches" };
       case "selected-announcement":
         return { title: "Send Selected Email", subtitle: "Targeted test & announcement delivery" };
       case "profile":
@@ -243,7 +284,7 @@ const AdminDashboard = () => {
   const hasPendingSelfDeactivation = Boolean(currentAdmin?.deactivationRequest?.isPending);
 
   const navigate = useNavigate();
-  const { isDark } = useTheme();
+  const { isDark, toggleTheme } = useTheme();
 
   // OTP cooldown ticker
   useEffect(() => {
@@ -455,7 +496,8 @@ const AdminDashboard = () => {
       !isSuperAdmin &&
       (activeTab === "deletions" ||
         activeTab === "announcements" ||
-        activeTab === "selected-announcement")
+        activeTab === "selected-announcement" ||
+        activeTab === "feature-flags")
     ) {
       setActiveTab("users");
     }
@@ -695,19 +737,56 @@ const AdminDashboard = () => {
 
   const filteredContactMessages = useMemo(() => {
     if (messageFilter === "OPEN") {
-      return contactMessages.filter((m) => (m.status || "OPEN") !== "REPLIED");
+      return contactMessages.filter((m) => (m.status || "OPEN") === "OPEN");
+    }
+    if (messageFilter === "IN_PROGRESS") {
+      return contactMessages.filter((m) => m.status === "IN_PROGRESS");
     }
     if (messageFilter === "REPLIED") {
       return contactMessages.filter((m) => m.status === "REPLIED");
+    }
+    if (messageFilter === "RESOLVED") {
+      return contactMessages.filter((m) => m.status === "RESOLVED");
     }
     return contactMessages;
   }, [contactMessages, messageFilter]);
 
   const openMessagesCount = useMemo(
-    () => contactMessages.filter((m) => (m.status || "OPEN") !== "REPLIED").length,
+    () => contactMessages.filter((m) => (m.status || "OPEN") === "OPEN").length,
     [contactMessages]
   );
-  const repliedMessagesCount = contactMessages.length - openMessagesCount;
+  const inProgressMessagesCount = useMemo(
+    () => contactMessages.filter((m) => m.status === "IN_PROGRESS").length,
+    [contactMessages]
+  );
+  const repliedMessagesCount = useMemo(
+    () => contactMessages.filter((m) => m.status === "REPLIED").length,
+    [contactMessages]
+  );
+  const resolvedMessagesCount = useMemo(
+    () => contactMessages.filter((m) => m.status === "RESOLVED").length,
+    [contactMessages]
+  );
+
+  const handleUpdateTicketMeta = async (messageId, patch) => {
+    try {
+      setSavingTicketId(messageId);
+      const session = getAdminSession();
+      const { data } = await axios.patch(
+        `${BASE_URL}/api/v1/admin/contact-messages/${messageId}/meta`,
+        patch,
+        { headers: { Authorization: `Bearer ${session.token}` } }
+      );
+      setContactMessages((prev) =>
+        prev.map((m) => (m._id === messageId ? { ...m, ...data.data } : m))
+      );
+      message.success(data.message || "Ticket updated.");
+    } catch (error) {
+      message.error(getResponseError(error, "Failed to update ticket."));
+    } finally {
+      setSavingTicketId(null);
+    }
+  };
 
   const handleRefreshAll = () => {
     syncCurrentAdminProfile();
@@ -1177,20 +1256,31 @@ const AdminDashboard = () => {
     {
       title: "Action",
       key: "action",
-      width: 90,
+      width: 155,
       render: (_, record) => (
-        <Button
-          type="primary"
-          size="small"
-          icon={<EyeOutlined />}
-          onClick={(e) => {
-            e.stopPropagation();
-            setSelectedUser(record);
-            setIsModalVisible(true);
-          }}
-        >
-          View
-        </Button>
+        <div style={{ display: "inline-flex", gap: 6 }}>
+          <Button
+            size="small"
+            onClick={(e) => {
+              e.stopPropagation();
+              setUser360Id(record.expenseAppUserId);
+            }}
+          >
+            360°
+          </Button>
+          <Button
+            type="primary"
+            size="small"
+            icon={<EyeOutlined />}
+            onClick={(e) => {
+              e.stopPropagation();
+              setSelectedUser(record);
+              setIsModalVisible(true);
+            }}
+          >
+            View
+          </Button>
+        </div>
       ),
     },
   ];
@@ -1199,6 +1289,7 @@ const AdminDashboard = () => {
     {
       title: "Applicant / Admin",
       key: "applicant",
+      width: 220,
       render: (_, r) => (
         <div className="admin-user-cell">
           <strong>{r.name}</strong>
@@ -1592,9 +1683,62 @@ const AdminDashboard = () => {
             </button>
           </div>
 
+          <div className="admin-sidebar-section">
+            <div className="admin-sidebar-section-title admin-sb-section-fade">Observability</div>
+            <button
+              type="button"
+              className={`admin-sidebar-link ${activeTab === "platform-analytics" ? "active" : ""}`}
+              onClick={() => setActiveTab("platform-analytics")}
+              title={sidebarCollapsed ? "Platform Analytics" : undefined}
+            >
+              <span className="admin-sidebar-link-icon"><BarChartOutlined /></span>
+              <span className="admin-sidebar-link-label admin-sb-fade">Platform Analytics</span>
+            </button>
+            <button
+              type="button"
+              className={`admin-sidebar-link ${activeTab === "system-health" ? "active" : ""}`}
+              onClick={() => setActiveTab("system-health")}
+              title={sidebarCollapsed ? "System Health" : undefined}
+            >
+              <span className="admin-sidebar-link-icon"><CloudServerOutlined /></span>
+              <span className="admin-sidebar-link-label admin-sb-fade">System Health</span>
+            </button>
+          </div>
+
+          <div className="admin-sidebar-section">
+            <div className="admin-sidebar-section-title admin-sb-section-fade">Governance</div>
+            <button
+              type="button"
+              className={`admin-sidebar-link ${activeTab === "audit-logs" ? "active" : ""}`}
+              onClick={() => setActiveTab("audit-logs")}
+              title={sidebarCollapsed ? "Audit Logs" : undefined}
+            >
+              <span className="admin-sidebar-link-icon"><FileSearchOutlined /></span>
+              <span className="admin-sidebar-link-label admin-sb-fade">Audit Logs</span>
+            </button>
+            <button
+              type="button"
+              className={`admin-sidebar-link ${activeTab === "security" ? "active" : ""}`}
+              onClick={() => setActiveTab("security")}
+              title={sidebarCollapsed ? "Security & Sessions" : undefined}
+            >
+              <span className="admin-sidebar-link-icon"><LockOutlined /></span>
+              <span className="admin-sidebar-link-label admin-sb-fade">Security &amp; Sessions</span>
+            </button>
+          </div>
+
           {isSuperAdmin && (
             <div className="admin-sidebar-section">
               <div className="admin-sidebar-section-title admin-sb-section-fade">Super Admin</div>
+              <button
+                type="button"
+                className={`admin-sidebar-link ${activeTab === "feature-flags" ? "active" : ""}`}
+                onClick={() => setActiveTab("feature-flags")}
+                title={sidebarCollapsed ? "Feature Flags" : undefined}
+              >
+                <span className="admin-sidebar-link-icon"><FlagOutlined /></span>
+                <span className="admin-sidebar-link-label admin-sb-fade">Feature Flags</span>
+              </button>
               <button
                 type="button"
                 className={`admin-sidebar-link ${activeTab === "deletions" ? "active" : ""}`}
@@ -1723,6 +1867,16 @@ const AdminDashboard = () => {
 
           {/* Desktop Controls */}
           <div className="admin-header-buttons">
+            <button
+              type="button"
+              className="admin-cmdk-btn"
+              onClick={() => setCmdkOpen(true)}
+              aria-label="Open admin command palette"
+            >
+              <SearchOutlined />
+              <span className="admin-cmdk-label">Jump</span>
+              <span className="admin-cmdk-kbd">Ctrl K</span>
+            </button>
             <button
               type="button"
               className="admin-hdr-ghost-btn"
@@ -1924,9 +2078,46 @@ const AdminDashboard = () => {
               <Badge count={summaryStats.contactMessageCount} style={{ backgroundColor: "#3b82f6" }} />
             )}
           </button>
+          <div className="admin-mobile-section-label" style={{ marginTop: 8 }}>Observability &amp; Governance</div>
+          <button
+            type="button"
+            className={`admin-mobile-nav-item ${activeTab === "platform-analytics" ? "active" : ""}`}
+            onClick={() => { setActiveTab("platform-analytics"); setMobileMenuOpen(false); }}
+          >
+            <span><BarChartOutlined /> Platform Analytics</span>
+          </button>
+          <button
+            type="button"
+            className={`admin-mobile-nav-item ${activeTab === "system-health" ? "active" : ""}`}
+            onClick={() => { setActiveTab("system-health"); setMobileMenuOpen(false); }}
+          >
+            <span><CloudServerOutlined /> System Health</span>
+          </button>
+          <button
+            type="button"
+            className={`admin-mobile-nav-item ${activeTab === "audit-logs" ? "active" : ""}`}
+            onClick={() => { setActiveTab("audit-logs"); setMobileMenuOpen(false); }}
+          >
+            <span><FileSearchOutlined /> Audit Logs</span>
+          </button>
+          <button
+            type="button"
+            className={`admin-mobile-nav-item ${activeTab === "security" ? "active" : ""}`}
+            onClick={() => { setActiveTab("security"); setMobileMenuOpen(false); }}
+          >
+            <span><LockOutlined /> Security &amp; Sessions</span>
+          </button>
+
           {isSuperAdmin && (
             <>
               <div className="admin-mobile-section-label" style={{ marginTop: 8 }}>Super Admin</div>
+              <button
+                type="button"
+                className={`admin-mobile-nav-item ${activeTab === "feature-flags" ? "active" : ""}`}
+                onClick={() => { setActiveTab("feature-flags"); setMobileMenuOpen(false); }}
+              >
+                <span><FlagOutlined /> Feature Flags</span>
+              </button>
               <button
                 type="button"
                 className={`admin-mobile-nav-item ${activeTab === "deletions" ? "active" : ""}`}
@@ -2044,6 +2235,28 @@ const AdminDashboard = () => {
 
       <div className="admin-dashboard-content" ref={adminContentRef}>
         <div className="admin-dashboard-container">
+          {/* Dynamic Admin Console Breadcrumb Bar */}
+          <nav className="admin-breadcrumb" aria-label="Breadcrumb">
+            <button
+              type="button"
+              className="admin-breadcrumb-link"
+              onClick={() => setActiveTab("users")}
+            >
+              Admin
+            </button>
+            {["feature-flags", "deletions", "announcements", "selected-announcement"].includes(activeTab) && (
+              <>
+                <ArrowRightOutlined className="admin-breadcrumb-sep" aria-hidden="true" />
+                <span className="admin-breadcrumb-link" style={{ cursor: "default" }}>
+                  Super Admin
+                </span>
+              </>
+            )}
+            <ArrowRightOutlined className="admin-breadcrumb-sep" aria-hidden="true" />
+            <span className="admin-breadcrumb-current" aria-current="page">
+              {activeSectionMeta.title}
+            </span>
+          </nav>
           {isSuperAdmin &&
             twoFactorStatus.loaded &&
             !twoFactorStatus.totpEnabled &&
@@ -2359,7 +2572,7 @@ const AdminDashboard = () => {
                   columns={userColumns}
                   dataSource={filteredUsers}
                   rowKey="userId"
-                  scroll={{ x: 900 }}
+                  scroll={{ x: "max-content" }}
                   pagination={{
                     pageSize: 10,
                     responsive: true,
@@ -2405,7 +2618,7 @@ const AdminDashboard = () => {
                 dataSource={adminRequests}
                 rowKey="adminId"
                 loading={requestsLoading}
-                scroll={{ x: 960 }}
+                scroll={{ x: "max-content" }}
                 locale={{ emptyText: <Empty description="No admin requests found." /> }}
                 className="admin-users-table"
               />
@@ -2435,7 +2648,7 @@ const AdminDashboard = () => {
                 dataSource={deletionRequests}
                 rowKey="requestId"
                 loading={deletionsLoading}
-                scroll={{ x: 900 }}
+                scroll={{ x: "max-content" }}
                 locale={{ emptyText: <Empty description="No user account deletion requests yet." /> }}
                 className="admin-users-table"
               />
@@ -2484,10 +2697,24 @@ const AdminDashboard = () => {
                     </button>
                     <button
                       type="button"
+                      className={`admin-filter-pill ${messageFilter === "IN_PROGRESS" ? "active" : ""}`}
+                      onClick={() => setMessageFilter("IN_PROGRESS")}
+                    >
+                      In Progress ({inProgressMessagesCount})
+                    </button>
+                    <button
+                      type="button"
                       className={`admin-filter-pill ${messageFilter === "REPLIED" ? "active" : ""}`}
                       onClick={() => setMessageFilter("REPLIED")}
                     >
                       Replied ({repliedMessagesCount})
+                    </button>
+                    <button
+                      type="button"
+                      className={`admin-filter-pill ${messageFilter === "RESOLVED" ? "active" : ""}`}
+                      onClick={() => setMessageFilter("RESOLVED")}
+                    >
+                      Resolved ({resolvedMessagesCount})
                     </button>
                   </div>
                   <Button icon={<ReloadOutlined />} onClick={fetchContactMessages} loading={messagesLoading}>
@@ -2511,8 +2738,25 @@ const AdminDashboard = () => {
                           <div>
                             <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                               <strong>{msg.name}</strong>
-                              <Tag color={isReplied ? "success" : "processing"} style={{ margin: 0 }}>
-                                {isReplied ? "Replied" : "Open"}
+                              <Tag
+                                color={
+                                  msg.status === "REPLIED"
+                                    ? "success"
+                                    : msg.status === "RESOLVED"
+                                    ? "cyan"
+                                    : msg.status === "IN_PROGRESS"
+                                    ? "warning"
+                                    : "processing"
+                                }
+                                style={{ margin: 0 }}
+                              >
+                                {msg.status === "IN_PROGRESS"
+                                  ? "In Progress"
+                                  : msg.status === "RESOLVED"
+                                  ? "Resolved"
+                                  : msg.status === "REPLIED"
+                                  ? "Replied"
+                                  : "Open"}
                               </Tag>
                             </div>
                             <a href={`mailto:${msg.email}`} className="admin-message-email">
@@ -2542,6 +2786,47 @@ const AdminDashboard = () => {
                           </div>
                         </div>
                         <p className="admin-message-body">{msg.message}</p>
+                        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
+                          <Select
+                            size="small"
+                            value={msg.status || "OPEN"}
+                            loading={savingTicketId === msg._id}
+                            onChange={(nextStatus) => handleUpdateTicketMeta(msg._id, { status: nextStatus })}
+                            style={{ minWidth: 135 }}
+                          >
+                            <Select.Option value="OPEN">Open</Select.Option>
+                            <Select.Option value="IN_PROGRESS">In Progress</Select.Option>
+                            <Select.Option value="REPLIED">Replied</Select.Option>
+                            <Select.Option value="RESOLVED">Resolved</Select.Option>
+                          </Select>
+                          <Input
+                            size="small"
+                            placeholder="Internal admin note (never sent to user)..."
+                            value={
+                              ticketNotesDraft[msg._id] !== undefined
+                                ? ticketNotesDraft[msg._id]
+                                : msg.internalNotes || ""
+                            }
+                            onChange={(e) =>
+                              setTicketNotesDraft((d) => ({ ...d, [msg._id]: e.target.value }))
+                            }
+                            style={{ flex: 1, minWidth: 200 }}
+                          />
+                          <Button
+                            size="small"
+                            loading={savingTicketId === msg._id}
+                            onClick={() =>
+                              handleUpdateTicketMeta(msg._id, {
+                                internalNotes:
+                                  ticketNotesDraft[msg._id] !== undefined
+                                    ? ticketNotesDraft[msg._id]
+                                    : msg.internalNotes || "",
+                              })
+                            }
+                          >
+                            Save Note
+                          </Button>
+                        </div>
                         {isReplied && msg.replyText && (
                           <div className="admin-message-reply-box">
                             <div className="admin-message-reply-meta">
@@ -2560,6 +2845,23 @@ const AdminDashboard = () => {
                 </div>
               )}
             </Card>
+          )}
+
+          {/* NEW OPS PANELS: A1, A2, A3, B1, B2 */}
+          {activeTab === "platform-analytics" && (
+            <PlatformAnalyticsPanel isDark={isDark} />
+          )}
+          {activeTab === "system-health" && (
+            <SystemHealthPanel isSuperAdmin={isSuperAdmin} />
+          )}
+          {activeTab === "audit-logs" && (
+            <AuditLogsPanel isSuperAdmin={isSuperAdmin} />
+          )}
+          {activeTab === "security" && (
+            <SecuritySessionsPanel isSuperAdmin={isSuperAdmin} />
+          )}
+          {isSuperAdmin && activeTab === "feature-flags" && (
+            <FeatureFlagsPanel />
           )}
 
           {/* TAB: DEDICATED ADMIN PROFILE PAGE */}
@@ -3506,6 +3808,30 @@ const AdminDashboard = () => {
           </div>
         )}
       </Modal>
+
+      {/* C1 — Privacy-Safe User 360° Summary Drawer */}
+      <User360Drawer
+        userId={user360Id}
+        open={Boolean(user360Id)}
+        onClose={() => setUser360Id(null)}
+        isSuperAdmin={isSuperAdmin}
+        onStatusChanged={fetchDashboardData}
+      />
+
+      {/* C3 — Admin Global Command Palette (Ctrl+K) */}
+      <AdminCommandPalette
+        open={cmdkOpen}
+        onClose={() => setCmdkOpen(false)}
+        onNavigateTab={(tab) => {
+          if (tab === "profile") {
+            handleViewProfile();
+          } else {
+            setActiveTab(tab);
+          }
+        }}
+        isSuperAdmin={isSuperAdmin}
+        onToggleTheme={toggleTheme}
+      />
     </div>
   );
 };

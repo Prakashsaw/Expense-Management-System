@@ -49,6 +49,21 @@ const transectionSchema = new mongoose.Schema(
       type: Number,
       default: 1,
     },
+    accountId: {
+      type: String,
+      default: null,
+      index: true,
+    },
+    toAccountId: {
+      type: String,
+      default: null,
+      index: true,
+    },
+    isTransfer: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
   },
   { timestamps: true }
 );

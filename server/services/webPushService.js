@@ -143,6 +143,8 @@ const getPublicVapidKey = async () => {
  * Send a JSON push payload to a single user's active devices matching the given preference key.
  * Automatically prunes expired (404/410) subscriptions.
  */
+const { getFeatureFlags } = require("./featureFlagService");
+
 const sendPushToUser = async (
   expenseAppUserId,
   payload,
@@ -151,6 +153,11 @@ const sendPushToUser = async (
   if (!expenseAppUserId) return { sent: 0, failed: 0, pruned: 0 };
 
   try {
+    const flags = await getFeatureFlags();
+    if (flags.enableWebPush === false) {
+      return { sent: 0, failed: 0, pruned: 0, skippedReason: "FEATURE_DISABLED" };
+    }
+
     await ensureVapidConfigured();
 
     const query = { expenseAppUserId, isActive: true };

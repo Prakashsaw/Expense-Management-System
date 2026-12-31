@@ -5,6 +5,11 @@ const userModel = require("../models/userModel");
 const GoogleAuthUserModel = require("../models/model.user.googleAuth");
 const sendMailThroughBrevo = require("./brevoEmailService");
 const { sendPushToUser } = require("./webPushService");
+const {
+  recordSchedulerStart,
+  recordSchedulerSuccess,
+  recordSchedulerError,
+} = require("./schedulerHealthStore");
 const billReminderEmail = require("../utils/emailTemplates/billReminderEmail");
 const moment = require("moment");
 
@@ -13,11 +18,13 @@ const moment = require("moment");
  * This function checks for bills that need reminders and sends emails
  */
 const checkAndSendReminders = async () => {
+  const startedAt = recordSchedulerStart("billReminderScheduler");
   try {
     if (mongoose.connection.readyState !== 1) {
       console.warn(
         `Skipping bill reminder check: MongoDB not connected (readyState=${mongoose.connection.readyState})`
       );
+      recordSchedulerSuccess("billReminderScheduler", startedAt, { skipped: true });
       return;
     }
 
@@ -138,8 +145,12 @@ const checkAndSendReminders = async () => {
     }
 
     console.log("Bill reminder check completed");
+    recordSchedulerSuccess("billReminderScheduler", startedAt, {
+      checkedBills: billsToCheck.length,
+    });
   } catch (error) {
     console.error("Error in bill reminder scheduler:", error);
+    recordSchedulerError("billReminderScheduler", startedAt, error);
   }
 };
 

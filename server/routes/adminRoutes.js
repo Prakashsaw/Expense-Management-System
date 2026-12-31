@@ -45,6 +45,23 @@ const {
   superAdminResetTwoFactor,
 } = require("../controllers/adminTwoFactorController");
 
+const {
+  getAuditLogs,
+  exportAuditLogsCsv,
+  getSystemHealth,
+  refreshFxCacheNow,
+  getPlatformMetrics,
+  getSecuritySummary,
+  revokeAdminSession,
+  revokeAllSessionsForAdmin,
+  getAdminFeatureFlags,
+  updateAdminFeatureFlags,
+  getUser360Summary,
+  suspendUserAccount,
+  unsuspendUserAccount,
+  updateContactMessageMeta,
+} = require("../controllers/adminOpsController");
+
 const checkAdminAuth = require("../middleware/adminAuth");
 const { checkSuperAdmin } = require("../middleware/adminAuth");
 
@@ -103,5 +120,35 @@ router.put("/admins/:adminId/reactivate", checkSuperAdmin, superAdminReactivateA
 router.post("/admins/:adminId/reset-2fa", checkSuperAdmin, superAdminResetTwoFactor);
 router.post("/deactivation-requests/:adminId/approve", checkSuperAdmin, approveDeactivationRequest);
 router.post("/deactivation-requests/:adminId/reject", checkSuperAdmin, rejectDeactivationRequest);
+
+// ============================================================
+// A1 — Immutable Admin Audit Logs (ADMIN: own, SUPER_ADMIN: all)
+// ============================================================
+router.get("/audit-logs", getAuditLogs);
+router.get("/audit-logs/export", checkSuperAdmin, exportAuditLogsCsv);
+
+// A2 — System Health, Cron Heartbeats & Cache Monitor
+router.get("/system-health", getSystemHealth);
+router.post("/system-health/refresh-fx", checkSuperAdmin, refreshFxCacheNow);
+
+// A3 — Platform Feature Adoption & Engagement Analytics
+router.get("/platform-metrics", getPlatformMetrics);
+
+// B1 — Active Admin Sessions & Security Center
+router.get("/security/summary", getSecuritySummary);
+router.delete("/sessions/:sessionId", revokeAdminSession);
+router.post("/sessions/revoke-all", revokeAllSessionsForAdmin);
+
+// B2 — Dynamic Feature Flags & Maintenance Controls (SUPER_ADMIN writes)
+router.get("/feature-flags", checkSuperAdmin, getAdminFeatureFlags);
+router.put("/feature-flags", checkSuperAdmin, updateAdminFeatureFlags);
+
+// C1 — Privacy-Safe User 360 Summary & Account Suspension
+router.get("/users/:userId/summary", getUser360Summary);
+router.put("/users/:userId/suspend", checkSuperAdmin, suspendUserAccount);
+router.put("/users/:userId/unsuspend", checkSuperAdmin, unsuspendUserAccount);
+
+// C2 — Contact Inbox Ticket Status & Internal Notes
+router.patch("/contact-messages/:messageId/meta", updateContactMessageMeta);
 
 module.exports = router;

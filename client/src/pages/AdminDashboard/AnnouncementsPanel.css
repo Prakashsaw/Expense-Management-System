@@ -155,10 +155,13 @@
 }
 
 .ann-kpi-value {
-  font-size: 1.45rem;
+  font-size: clamp(0.95rem, 1.55vw, 1.45rem);
   font-weight: 800;
+  line-height: 1.22;
   color: var(--text-primary);
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .ann-kpi-sub {

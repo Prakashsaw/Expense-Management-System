@@ -30,7 +30,7 @@ import "./AnnouncementsPanel.css";
 
 const MAX_SELECTED_EMAILS = 50;
 const DEFAULT_SUBJECT =
-  "Introducing the Upgraded ExpensePro — New Features & Modern UI";
+  "Big Update in ExpensePro: PWA, Push Alerts, Multi-Currency, UPI QR & More";
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/i;
 
 const parseEmailsInput = (rawText) => {

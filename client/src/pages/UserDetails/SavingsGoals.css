@@ -42,9 +42,13 @@
 }
 
 .goal-kpi-value {
-  font-size: 1.55rem;
+  font-size: clamp(1.05rem, 1.75vw, 1.55rem);
   font-weight: 800;
+  line-height: 1.2;
   color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .goal-kpi-sub {

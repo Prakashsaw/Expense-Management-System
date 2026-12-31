@@ -15,6 +15,7 @@ const OTPVerificationEmail = require("../utils/emailTemplates/OTPVerificationEma
 const axios = require("axios");
 const UserPhoneNumberModel = require("../models/userPhoneNumberModel");
 const { parsePhoneInput } = require("../utils/phoneUtils");
+const { getFeatureFlags } = require("../services/featureFlagService");
 const {
   OTP_RESEND_COOLDOWN_SECONDS,
   OTP_MAX_VERIFY_ATTEMPTS,
@@ -79,6 +80,15 @@ const registerController = async (req, res) => {
   const { name, email, phoneNumber, phoneCountryCode, password, acceptedTerms, termsVersion } = req.body;
 
   try {
+    // Check dynamic runtime signup flag controlled by Super Admin
+    const flags = await getFeatureFlags();
+    if (!flags.allowNewRegistrations) {
+      return res.status(503).json({
+        status: "failed",
+        message: "New user registrations are temporarily paused. Please try again later.",
+      });
+    }
+
     // Require explicit acceptance of Terms & Conditions and Privacy Policy
     if (acceptedTerms !== true) {
       return res.status(400).json({
@@ -477,6 +487,17 @@ const loginControllerThroughEmail = async (req, res) => {
       return res.status(400).json({
         Status: "failed",
         message: "Invalid email or Password...!",
+      });
+    }
+
+    if (user.isSuspended) {
+      return res.status(403).json({
+        status: "failed",
+        Status: "failed",
+        code: "ACCOUNT_SUSPENDED",
+        message: user.suspendedReason
+          ? `Your account is temporarily suspended: ${user.suspendedReason}`
+          : "Your account is temporarily suspended. Please contact support.",
       });
     }
 
